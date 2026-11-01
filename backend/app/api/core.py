@@ -1,0 +1,288 @@
+"""Core feature routes: resumes, profile, roles, scores, roadmaps, chat, jobs, drafts, transliteration, admin."""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy import or_, select, text
+from sqlalchemy.orm import Session
+
+from ..core.config import settings
+from ..core.db import get_db
+from ..core.deps import ai_user, current_user, require_role, resolve_lang
+from ..core.errors import AppError
+from ..core.ratelimit import check_ai
+from ..llm.language import detect_lang
+from ..models import Application, ChatSession, Job, OutreachDraft, Resume, ResumeScore, Roadmap, Role, User
+from ..schemas.api import (
+    AdminJobIn, ApplicationIn, ChatMessageIn, ChatSessionIn, DraftIn, ProfileTextIn, RoadmapIn, ScoreIn, SkillsPatch,
+    TranslitAcceptIn, TranslitIn,
+)
+from ..services import guidance, jobs as job_svc, resumes as resume_svc, scoring_service, skills as skill_svc
+from ..translit import service as translit_svc
+
+router = APIRouter()
+
+
+def _uuid(v: str, field: str = "id") -> uuid.UUID:
+    try:
+        return uuid.UUID(str(v))
+    except ValueError as exc:
+        raise AppError("validation_error", detail=field) from exc
+
+
+# ── Resumes and profile ─────────────────────────────────────────────────────
+@router.post("/resumes", status_code=201)
+async def upload_resume(file: UploadFile = File(...), user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
+        raise AppError("file_too_large")
+    name = (file.filename or "resume").replace("\\", "/").split("/")[-1]
+    if not name.lower().endswith((".pdf", ".docx")):
+        raise AppError("unsupported_type")
+    return resume_svc.upload(db, user, data, name)
+
+
+@router.post("/profile/from-text", status_code=201)
+def profile_from_text(body: ProfileTextIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    return resume_svc.from_text(db, user, body.text, resolve_lang(body.lang, user))
+
+
+@router.get("/resumes/current")
+def get_current_resume(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = resume_svc.current_resume(db, user.id)
+    if not r:
+        raise AppError("no_resume")
+    return resume_svc.resume_view(db, r)
+
+
+@router.patch("/resumes/{resume_id}/skills")
+def patch_skills(resume_id: str, body: SkillsPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return resume_svc.update_skills(db, user, _uuid(resume_id), [s.model_dump() for s in body.skills], body.remove)
+
+
+@router.get("/skills/search")
+def search_skills(q: str = Query(min_length=1, max_length=60), db: Session = Depends(get_db),
+                  _user: User = Depends(current_user)):
+    return skill_svc.search_aliases(db, q)
+
+
+# ── Roles ───────────────────────────────────────────────────────────────────
+@router.get("/roles")
+def list_roles(q: str | None = Query(default=None, max_length=80), db: Session = Depends(get_db)):
+    stmt = select(Role)
+    if q and q.strip():
+        term = q.strip()
+        stmt = stmt.where(or_(Role.title_en.ilike(f"%{term}%"), Role.title_as.ilike(f"%{term}%"),
+                              text("similarity(roles.title_en, :t) > 0.2 OR similarity(roles.title_as, :t) > 0.2"))
+                          ).params(t=term)
+    rows = db.execute(stmt.order_by(Role.title_en)).scalars().all()
+    return [{"id": str(r.id), "title_en": r.title_en, "title_as": r.title_as, "role_family": r.role_family,
+             "region": r.region, "notes_en": (r.config or {}).get("notes_en"), "notes_as": (r.config or {}).get("notes_as")}
+            for r in rows]
+
+
+# ── Scores ──────────────────────────────────────────────────────────────────
+@router.post("/scores", status_code=201)
+def create_score(body: ScoreIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    lang = resolve_lang(body.lang, user)
+    score = scoring_service.create_score(db, user, _uuid(body.role_id, "role_id"), lang,
+                                         job_id=_uuid(body.job_id) if body.job_id else None,
+                                         resume_id=_uuid(body.resume_id) if body.resume_id else None)
+    return scoring_service.score_view(db, score, lang, str(user.id))
+
+
+@router.get("/scores/{score_id}")
+def get_score(score_id: str, lang: str | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    score = db.get(ResumeScore, _uuid(score_id))
+    resume = db.get(Resume, score.resume_id) if score else None
+    if not score or not resume or resume.user_id != user.id:
+        raise AppError("not_found")
+    return scoring_service.score_view(db, score, resolve_lang(lang, user), str(user.id))
+
+
+# ── Roadmaps ────────────────────────────────────────────────────────────────
+@router.post("/roadmaps", status_code=201)
+def create_roadmap(body: RoadmapIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    rm = guidance.create_roadmap(db, user, _uuid(body.role_id, "role_id"), resolve_lang(body.lang, user),
+                                 _uuid(body.score_id) if body.score_id else None)
+    return guidance.roadmap_view(db, rm)
+
+
+@router.get("/roadmaps/{roadmap_id}")
+def get_roadmap(roadmap_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rm = db.get(Roadmap, _uuid(roadmap_id))
+    if not rm or rm.user_id != user.id:
+        raise AppError("not_found")
+    return guidance.roadmap_view(db, rm)
+
+
+# ── Counsellor chat ─────────────────────────────────────────────────────────
+@router.post("/chat/sessions", status_code=201)
+def new_chat(body: ChatSessionIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    s = guidance.new_session(db, user, resolve_lang(body.lang, user))
+    return guidance.session_view(db, s)
+
+
+@router.get("/chat/sessions")
+def list_chats(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(select(ChatSession).where(ChatSession.user_id == user.id).order_by(ChatSession.created_at.desc())
+                      .limit(20)).scalars().all()
+    return [{"id": str(s.id), "lang": s.lang, "created_at": s.created_at.isoformat()} for s in rows]
+
+
+@router.get("/chat/sessions/{session_id}")
+def get_chat(session_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s = db.get(ChatSession, _uuid(session_id))
+    if not s or s.user_id != user.id:
+        raise AppError("not_found")
+    return guidance.session_view(db, s)
+
+
+@router.post("/chat/sessions/{session_id}/messages")
+def send_message(session_id: str, body: ChatMessageIn, stream: bool = True, user: User = Depends(ai_user),
+                 db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    sid = _uuid(session_id)
+    s = db.get(ChatSession, sid)
+    if not s or s.user_id != user.id:
+        raise AppError("not_found")
+    lang = body.lang or s.lang
+    events = guidance.ask(db, user, sid, body.content, lang)
+    if not stream:
+        final = None
+        for ev in events:
+            if ev["type"] == "done":
+                final = ev
+        return final
+
+    def sse():
+        for ev in events:
+            yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+    return StreamingResponse(sse(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ── Jobs and drafts ─────────────────────────────────────────────────────────
+@router.get("/jobs/recommended")
+def recommended(lang: str | None = None, role_id: str | None = None, location: str | None = None,
+                assam_only: bool = False, limit: int = Query(default=10, ge=1, le=25),
+                user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    return job_svc.recommended(db, user, resolve_lang(lang, user), role_id=role_id, location=location,
+                               assam_only=assam_only, limit=limit)
+
+
+@router.get("/jobs/{job_id}")
+def job_detail(job_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return job_svc.job_detail(db, user, _uuid(job_id))
+
+
+@router.post("/drafts", status_code=201)
+def create_draft(body: DraftIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    check_ai(str(user.id))
+    d = job_svc.create_draft(db, user, _uuid(body.job_id, "job_id"), resolve_lang(body.lang, user), body.draft_type, body.tone)
+    return job_svc.draft_view(d)
+
+
+@router.get("/drafts/{draft_id}")
+def get_draft(draft_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    d = db.get(OutreachDraft, _uuid(draft_id))
+    if not d or d.user_id != user.id:
+        raise AppError("not_found")
+    return job_svc.draft_view(d)
+
+
+# ── Application tracker (could-have) ────────────────────────────────────────
+@router.get("/applications")
+def list_applications(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(select(Application, Job).join(Job, Job.id == Application.job_id)
+                      .where(Application.user_id == user.id).order_by(Application.updated_at.desc())).all()
+    return [{"id": str(a.id), "job_id": str(j.id), "title": j.title, "stage": a.stage, "notes": a.notes,
+             "deadline": a.deadline.isoformat() if a.deadline else None} for a, j in rows]
+
+
+@router.post("/applications", status_code=201)
+def upsert_application(body: ApplicationIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    jid = _uuid(body.job_id, "job_id")
+    if not db.get(Job, jid):
+        raise AppError("not_found")
+    row = db.execute(select(Application).where(Application.user_id == user.id, Application.job_id == jid)).scalar_one_or_none()
+    if not row:
+        row = Application(user_id=user.id, job_id=jid)
+        db.add(row)
+    row.stage, row.notes = body.stage, body.notes
+    row.deadline = date.fromisoformat(body.deadline) if body.deadline else None
+    db.commit()
+    return {"id": str(row.id), "stage": row.stage}
+
+
+# ── History ─────────────────────────────────────────────────────────────────
+@router.get("/history")
+def history(lang: str | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    lang = resolve_lang(lang, user)
+    resumes = db.execute(select(Resume).where(Resume.user_id == user.id).order_by(Resume.created_at.desc())).scalars().all()
+    rids = [r.id for r in resumes]
+    roles = {r.id: r for r in db.execute(select(Role)).scalars()}
+    scores = db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(rids)).order_by(ResumeScore.created_at.desc())
+                        ).scalars().all() if rids else []
+    roadmaps = db.execute(select(Roadmap).where(Roadmap.user_id == user.id).order_by(Roadmap.created_at.desc())).scalars().all()
+    chats = db.execute(select(ChatSession).where(ChatSession.user_id == user.id).order_by(ChatSession.created_at.desc())).scalars().all()
+    drafts = db.execute(select(OutreachDraft).where(OutreachDraft.user_id == user.id).order_by(OutreachDraft.created_at.desc())).scalars().all()
+    t = (lambda r: r.title_as if lang == "as" else r.title_en)
+    return {
+        "resumes": [{"id": str(r.id), "source": r.parsed.get("source"), "is_current": r.is_current,
+                     "created_at": r.created_at.isoformat()} for r in resumes],
+        "scores": [{"id": str(s.id), "role": t(roles[s.role_id]), "role_id": str(s.role_id), "total": float(s.total),
+                    "created_at": s.created_at.isoformat()} for s in scores],
+        "roadmaps": [{"id": str(r.id), "role": t(roles[r.role_id]), "lang": r.lang, "weeks": len(r.plan),
+                      "created_at": r.created_at.isoformat()} for r in roadmaps],
+        "chats": [{"id": str(c.id), "lang": c.lang, "created_at": c.created_at.isoformat()} for c in chats],
+        "drafts": [{"id": str(d.id), "draft_type": d.draft_type, "lang": d.lang, "created_at": d.created_at.isoformat()}
+                   for d in drafts],
+    }
+
+
+# ── Transliteration ─────────────────────────────────────────────────────────
+@router.post("/transliterate")
+def transliterate(body: TranslitIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return translit_svc.transliterate(db, body.text, body.topk)
+
+
+@router.post("/transliterate/accept")
+def transliterate_accept(body: TranslitAcceptIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    translit_svc.record_accept(db, body.roman, body.assamese)
+    return {"ok": True}
+
+
+@router.post("/detect-lang")
+def detect(body: ProfileTextIn, user: User = Depends(current_user)):
+    return {"lang": detect_lang(body.text, user.preferred_lang)}
+
+
+# ── Placement cell ──────────────────────────────────────────────────────────
+@router.get("/admin/cohort")
+def admin_cohort(lang: str | None = None, user: User = Depends(require_role("placement_officer", "admin")),
+                 db: Session = Depends(get_db)):
+    return job_svc.cohort(db, user, resolve_lang(lang, user))
+
+
+@router.post("/admin/jobs", status_code=201)
+def admin_post_job(body: AdminJobIn, user: User = Depends(require_role("placement_officer", "admin")),
+                   db: Session = Depends(get_db)):
+    return job_svc.post_job(db, user, body.model_dump())
+
+
+@router.get("/admin/drift")
+def admin_drift(user: User = Depends(require_role("placement_officer", "admin")), db: Session = Depends(get_db)):
+    """Bengali-drift badge data for the admin view (spec section 3, rule 4)."""
+    row = db.execute(text("SELECT count(*) FILTER (WHERE lang = 'as') AS total, "
+                          "count(*) FILTER (WHERE lang = 'as' AND drift_flag) AS drift FROM llm_calls")).first()
+    return {"assamese_calls": int(row.total or 0), "drift_flags": int(row.drift or 0)}

@@ -1,0 +1,160 @@
+"""Market-fit scoring (module M4-lite): DB rows -> ScoringEngine -> resume_scores.
+
+The rubric call is language-independent (its cache key carries no lang), so the same resume gives the identical
+total whichever language the student reads it in. Explanations are generated per language and stored in
+explanation_as / explanation_en; the one not yet asked for is written on first GET in that language.
+"""
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core.errors import AppError
+from ..llm import gateway
+from ..llm.untrusted import neutralise_lines, numbered
+from ..models import (
+    Resume, ResumeScore, ResumeSkill, Role, RoleSkill, ScoringConfig, SkillAlias, SkillTaxonomy, User,
+)
+from ..scoring import texts
+from ..scoring.engine import ResumeFacts, ResumeSkill as RS, RoleProfile, RoleSkill as RoleSk, Rubric, ScoringEngine
+from .resumes import current_resume
+
+
+def latest_config(db: Session, family: str) -> ScoringConfig:
+    cfg = db.execute(select(ScoringConfig).where(ScoringConfig.role_family == family)
+                     .order_by(ScoringConfig.version.desc()).limit(1)).scalar_one_or_none()
+    if not cfg:
+        raise AppError("not_found", detail=f"no scoring config for {family}")
+    return cfg
+
+
+def role_profile(db: Session, role: Role) -> RoleProfile:
+    cfg = latest_config(db, role.role_family)
+    rows = db.execute(select(RoleSkill, SkillTaxonomy).join(SkillTaxonomy, SkillTaxonomy.id == RoleSkill.skill_id)
+                      .where(RoleSkill.role_id == role.id)).all()
+    ids = [s.id for _, s in rows]
+    aliases: dict = {}
+    for a, sid, script in db.execute(select(SkillAlias.alias, SkillAlias.skill_id, SkillAlias.script)
+                                     .where(SkillAlias.skill_id.in_(ids))).all():
+        aliases.setdefault(sid, []).append(a)
+    skills = [RoleSk(skill_id=str(s.id), name_en=s.name_en, name_as=s.name_as, weight=float(rs.weight),
+                     must_have=rs.must_have, aliases=aliases.get(s.id, [])) for rs, s in rows]
+    skills.sort(key=lambda x: (-x.weight, x.name_en))
+    return RoleProfile(role_id=str(role.id), title_en=role.title_en, title_as=role.title_as, role_family=role.role_family,
+                       skills=skills, config=role.config or {}, weights=cfg.weights, config_id=str(cfg.id),
+                       config_version=cfg.version, confidence="medium")
+
+
+def resume_facts(db: Session, resume: Resume, role: RoleProfile, user_id: str | None = None) -> ResumeFacts:
+    lines = neutralise_lines(resume.raw_text.split("\n"))
+    rows = db.execute(select(ResumeSkill, SkillTaxonomy).join(SkillTaxonomy, SkillTaxonomy.id == ResumeSkill.skill_id)
+                      .where(ResumeSkill.resume_id == resume.id)).all()
+    skills = [RS(skill_id=str(s.id), name_en=s.name_en, evidence_line=rs.evidence_line, level=rs.level,
+                 confirmed=rs.confirmed) for rs, s in sorted(rows, key=lambda r: r[1].name_en)]
+    role_ids = {s.skill_id for s in role.skills}
+    rubric_inputs = {
+        "role": role.title_en,
+        "skills": [{"skill_id": s.skill_id, "name": s.name_en, "evidence_line": s.evidence_line}
+                   for s in skills if s.skill_id in role_ids],
+        "lines": numbered(lines),
+    }
+    res = gateway.generate("score_rubric", rubric_inputs, "en", user_id=user_id)
+    out = res.output if isinstance(res.output, dict) else {}
+    rubric = Rubric(evidence={str(k): int(v) for k, v in (out.get("evidence") or {}).items()},
+                    recency_depth=int(out.get("recency_depth", 0)), clarity=int(out.get("clarity", 0)),
+                    source="llm" if res.source in ("llm", "cache") else "heuristic")
+    p = resume.parsed or {}
+    return ResumeFacts(raw_text=resume.raw_text, lines=lines, sections=dict(p.get("sections") or {}), skills=skills,
+                       rubric=rubric, hidden_text=list(p.get("hidden_text") or []),
+                       unreadable_reasons=list(p.get("unreadable_reasons") or []), page_count=int(p.get("page_count") or 1),
+                       has_tables=bool(p.get("has_tables")), has_images=bool(p.get("has_images")),
+                       contact=dict(p.get("contact") or {}), is_text_profile=p.get("source") == "text")
+
+
+def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_id: str | None) -> str:
+    summary = {
+        "as": texts.summary_lines("as", float(score.total), role, score.components, score.top_fixes),
+        "en": texts.summary_lines("en", float(score.total), role, score.components, score.top_fixes),
+    }
+    inputs = {
+        "role": role.title_as if lang == "as" else role.title_en,
+        "total": float(score.total),
+        "components": {k: {"name": texts.COMPONENT_NAMES[k][1 if lang == "as" else 0], "score": v["score"],
+                           "weight": v["weight"]} for k, v in score.components.items()},
+        "top_fixes": [{"title": f["title_as"] if lang == "as" else f["title_en"], "gain": f["gain"]} for f in score.top_fixes],
+        "matched_skills": [m["name_en"] for m in result_json.get("matched_skills", [])],
+        "missing_skills": [m["name_en"] for m in result_json.get("missing_skills", [])],
+        "confidence": result_json.get("confidence"),
+        "summary_lines": summary,
+    }
+    res = gateway.generate("score_explain", inputs, lang, user_id=user_id)
+    return res.output if isinstance(res.output, str) and res.output.strip() else "\n".join(summary[lang])
+
+
+def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id: uuid.UUID | None = None,
+                 resume_id: uuid.UUID | None = None) -> ResumeScore:
+    role = db.get(Role, role_id)
+    if not role:
+        raise AppError("not_found", detail="role")
+    resume = db.get(Resume, resume_id) if resume_id else current_resume(db, user.id)
+    if not resume or resume.user_id != user.id:
+        raise AppError("no_resume")
+    profile = role_profile(db, role)
+    facts = resume_facts(db, resume, profile, str(user.id))
+    result = ScoringEngine().score(facts, profile, lang)
+    data = result.to_json()
+    components = data["components"]
+    components["_meta"] = {"matched_skills": data["matched_skills"], "missing_skills": data["missing_skills"],
+                           "confidence": data["confidence"], "config_version": profile.config_version,
+                           "rubric_source": facts.rubric.source, "hidden_text_found": bool(facts.hidden_text)}
+    score = ResumeScore(resume_id=resume.id, role_id=role.id, job_id=job_id, config_id=uuid.UUID(profile.config_id),
+                        total=result.total, components=components, top_fixes=data["top_fixes"])
+    db.add(score)
+    db.flush()
+    comps = {k: v for k, v in components.items() if not k.startswith("_")}
+    view_score = _ScoreView(score, comps)
+    text = explain(view_score, role, lang, data, str(user.id))
+    if lang == "as":
+        score.explanation_as = text
+    else:
+        score.explanation_en = text
+    db.commit()
+    return score
+
+
+class _ScoreView:
+    """A ResumeScore with `_meta` removed from components, for the explanation."""
+
+    def __init__(self, score: ResumeScore, comps: dict):
+        self.total, self.components, self.top_fixes = score.total, comps, score.top_fixes
+
+
+def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None = None) -> dict:
+    role = db.get(Role, score.role_id)
+    comps = {k: v for k, v in score.components.items() if not k.startswith("_")}
+    meta = score.components.get("_meta", {})
+    explanation = score.explanation_as if lang == "as" else score.explanation_en
+    if not explanation:
+        explanation = explain(_ScoreView(score, comps), role, lang, meta, user_id)
+        if lang == "as":
+            score.explanation_as = explanation
+        else:
+            score.explanation_en = explanation
+        db.commit()
+    i = 1 if lang == "as" else 0
+    return {
+        "id": str(score.id), "resume_id": str(score.resume_id), "role_id": str(score.role_id),
+        "role_title": role.title_as if lang == "as" else role.title_en, "lang": lang,
+        "total": float(score.total),
+        "components": [{"key": k, "name": texts.COMPONENT_NAMES[k][i], "score": v["score"], "weight": v["weight"],
+                        "points": v["points"], "details": v.get("details", {})} for k, v in comps.items()],
+        "top_fixes": [{"code": f["code"], "title": f["title_as"] if lang == "as" else f["title_en"],
+                       "gain": f["gain"], "skill": f.get("skill")} for f in score.top_fixes],
+        "matched_skills": meta.get("matched_skills", []), "missing_skills": meta.get("missing_skills", []),
+        "confidence": meta.get("confidence"), "config_version": meta.get("config_version"),
+        "rubric_source": meta.get("rubric_source"), "hidden_text_found": meta.get("hidden_text_found", False),
+        "explanation": explanation,
+        "created_at": score.created_at.isoformat() if score.created_at else None,
+    }

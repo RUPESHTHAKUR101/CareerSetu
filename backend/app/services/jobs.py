@@ -1,0 +1,237 @@
+"""Jobs (M6 seeded), drafts (M8 stretch) and the placement-cell cohort view (M10 basic)."""
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from ..core.deps import audit, latest_consent
+from ..core.errors import AppError
+from ..llm import gateway
+from ..llm.untrusted import neutralise_lines, numbered
+from ..models import (
+    Company, Job, JobSkill, JobSource, OutreachDraft, Resume, ResumeScore, Roadmap, Role, SkillTaxonomy,
+    StudentProfile, User,
+)
+from . import resumes as resume_svc
+from .embeddings import embed_one
+
+
+def _student_skill_ids(db: Session, user: User) -> tuple[set, list[str]]:
+    resume = resume_svc.current_resume(db, user.id)
+    if not resume:
+        return set(), []
+    view = resume_svc.resume_view(db, resume)
+    return {s["skill_id"] for s in view["skills"]}, [s["name_en"] for s in view["skills"]]
+
+
+def _job_skills(db: Session, job_ids: list) -> dict:
+    out: dict = {}
+    rows = db.execute(select(JobSkill, SkillTaxonomy).join(SkillTaxonomy, SkillTaxonomy.id == JobSkill.skill_id)
+                      .where(JobSkill.job_id.in_(job_ids))).all()
+    for js, s in rows:
+        out.setdefault(js.job_id, []).append({"skill_id": str(s.id), "name_en": s.name_en, "name_as": s.name_as,
+                                              "must_have": js.must_have})
+    return out
+
+
+def _fit(have: set, skills: list[dict]) -> tuple[float, list[str], list[str]]:
+    if not skills:
+        return 0.0, [], []
+    w = {True: 2.0, False: 1.0}
+    total = sum(w[s["must_have"]] for s in skills)
+    got = sum(w[s["must_have"]] for s in skills if s["skill_id"] in have)
+    matched = [s["name_en"] for s in skills if s["skill_id"] in have]
+    missing = [s["name_en"] for s in sorted(skills, key=lambda s: not s["must_have"]) if s["skill_id"] not in have]
+    return 100.0 * got / total, matched, missing
+
+
+def recommended(db: Session, user: User, lang: str, *, role_id: str | None = None, location: str | None = None,
+                assam_only: bool = False, limit: int = 10) -> dict:
+    have, names = _student_skill_ids(db, user)
+    prof = db.get(StudentProfile, user.id)
+    target = None
+    if role_id:
+        target = db.get(Role, uuid.UUID(role_id))
+    elif prof and prof.target_role_ids:
+        target = db.get(Role, prof.target_role_ids[0])
+    query_text = " ".join(filter(None, [target.title_en if target else "", " ".join(names[:20]),
+                                        " ".join((prof.interests or []) if prof else [])])) or "graduate job in Assam"
+    vec = embed_one(query_text, "query")
+    sql = ("SELECT j.id, 1 - (j.embedding <=> CAST(:v AS vector)) AS sim FROM jobs j "
+           "LEFT JOIN companies c ON c.id = j.company_id "
+           "WHERE j.is_live AND (j.expires_at IS NULL OR j.expires_at > now()) AND j.embedding IS NOT NULL")
+    params: dict = {"v": str(vec)}
+    if location:
+        sql += " AND j.location ILIKE :loc"
+        params["loc"] = f"%{location}%"
+    if assam_only:
+        sql += " AND c.is_assam"
+    sql += " ORDER BY j.embedding <=> CAST(:v AS vector) LIMIT 50"
+    rows = db.execute(text(sql), params).all()
+    ids = [r.id for r in rows]
+    sims = {r.id: float(r.sim) for r in rows}
+    jobs = {j.id: j for j in db.execute(select(Job).where(Job.id.in_(ids))).scalars()} if ids else {}
+    comps = {c.id: c for c in db.execute(select(Company)).scalars()}
+    sources = {s.id: s.name for s in db.execute(select(JobSource)).scalars()}
+    jskills = _job_skills(db, ids) if ids else {}
+    now = datetime.now(UTC)
+    ranked = []
+    for jid in ids:
+        j = jobs[jid]
+        fit, matched, missing = _fit(have, jskills.get(jid, []))
+        age = (now - j.posted_at).days if j.posted_at else 30
+        recency = max(0.0, 1 - age / 60)
+        comp = comps.get(j.company_id)
+        boost = 1.0 if (comp and comp.is_assam) else 0.0
+        same_role = 1.0 if (target and j.role_id == target.id) else 0.0
+        rank = 0.45 * fit / 100 + 0.25 * sims[jid] + 0.10 * recency + 0.05 * boost + 0.15 * same_role
+        ranked.append((rank, j, comp, fit, matched, missing))
+    ranked.sort(key=lambda t: -t[0])
+    top = ranked[:limit]
+    reasons_in = {"student": {"skills": names[:20], "target_role": target.title_en if target else None,
+                              "location_pref": prof.location_pref if prof else None},
+                  "jobs": [{"id": str(j.id), "title": j.title, "company": c.name if c else "", "location": j.location,
+                            "matched_skills": m, "missing_skills": mi[:4], "fit": round(f)} for _, j, c, f, m, mi in top]}
+    reasons = {}
+    if top:
+        res = gateway.generate("job_reasons", reasons_in, lang, user_id=str(user.id))
+        valid = {str(j.id) for _, j, *_ in top}
+        reasons = {r["id"]: r["reason"] for r in (res.output or {}).get("reasons", []) if r.get("id") in valid}
+    out = []
+    for rank, j, c, fit, matched, missing in top:
+        next_action = "apply" if fit >= 70 else ("tailor" if fit >= 45 else "learn")
+        out.append({"id": str(j.id), "title": j.title, "company": c.name if c else None, "is_assam": bool(c and c.is_assam),
+                    "location": j.location, "posted_at": j.posted_at.isoformat() if j.posted_at else None,
+                    "fit": round(fit, 1), "rank": round(rank, 4), "matched_skills": matched, "missing_skills": missing,
+                    "reason": reasons.get(str(j.id)) or "", "next_action": next_action, "original_url": j.original_url,
+                    "is_demo": sources.get(j.source_id) == "seed"})
+    return {"jobs": out, "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
+
+
+def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
+    j = db.get(Job, job_id)
+    if not j:
+        raise AppError("not_found")
+    c = db.get(Company, j.company_id) if j.company_id else None
+    src = db.get(JobSource, j.source_id)
+    have, _ = _student_skill_ids(db, user)
+    skills = _job_skills(db, [j.id]).get(j.id, [])
+    fit, matched, missing = _fit(have, skills)
+    return {"id": str(j.id), "title": j.title, "company": c.name if c else None, "location": j.location,
+            "description": j.description, "original_url": j.original_url, "source": src.name if src else None,
+            "posted_at": j.posted_at.isoformat() if j.posted_at else None, "fit": round(fit, 1),
+            "skills": skills, "matched_skills": matched, "missing_skills": missing,
+            "role_id": str(j.role_id) if j.role_id else None, "is_demo": bool(src and src.name == "seed")}
+
+
+def post_job(db: Session, officer: User, body: dict) -> dict:
+    src = db.execute(select(JobSource).where(JobSource.name == "employer")).scalar_one_or_none()
+    if not src:
+        src = JobSource(name="employer", tier=1)
+        db.add(src)
+        db.flush()
+    company = db.execute(select(Company).where(func.lower(Company.name) == body["company"].lower())).scalar_one_or_none()
+    if not company:
+        company = Company(name=body["company"], website=body.get("original_url"), is_assam=bool(body.get("is_assam", True)))
+        db.add(company)
+        db.flush()
+    dedupe = hashlib.sha256(f"{company.name}|{body['title']}|{body.get('location', '')}".lower().encode()).hexdigest()
+    if db.execute(select(Job).where(Job.dedupe_hash == dedupe)).scalar_one_or_none():
+        raise AppError("bad_request", detail="duplicate job")
+    from .embeddings import embed
+    job = Job(source_id=src.id, company_id=company.id, title=body["title"], location=body.get("location"),
+              description=body["description"], lang=body.get("lang", "en"), original_url=body["original_url"],
+              dedupe_hash=dedupe, posted_at=datetime.now(UTC), institution_id=officer.institution_id,
+              role_id=uuid.UUID(body["role_id"]) if body.get("role_id") else None,
+              embedding=embed([f"{body['title']}. {body['description']}"])[0])
+    db.add(job)
+    db.flush()
+    from . import skills as skill_svc
+    for f in skill_svc.scan_lines(db, body["description"].split("\n")):
+        db.add(JobSkill(job_id=job.id, skill_id=f.skill_id, must_have=False))
+    audit(db, officer.id, "admin.post_job", f"job:{job.id}", {"title": job.title})
+    db.commit()
+    return {"id": str(job.id)}
+
+
+# ── Drafts ──────────────────────────────────────────────────────────────────
+def create_draft(db: Session, user: User, job_id: uuid.UUID, lang: str, draft_type: str = "cover_letter",
+                 tone: str = "formal") -> OutreachDraft:
+    job = db.get(Job, job_id)
+    if not job:
+        raise AppError("not_found")
+    resume = resume_svc.current_resume(db, user.id)
+    if not resume:
+        raise AppError("no_resume")
+    lines = neutralise_lines(resume.raw_text.split("\n"))
+    company = db.get(Company, job.company_id) if job.company_id else None
+    inputs = {"draft_type": draft_type, "tone": tone, "student_name": user.full_name,
+              "job": {"title": job.title, "company": company.name if company else "", "location": job.location,
+                      "description": job.description[:3000]},
+              "resume_lines": numbered(lines)}
+    res = gateway.generate("draft", inputs, lang, user_id=str(user.id))
+    out = res.output if isinstance(res.output, dict) else {"body": "", "claims": []}
+    claims = []
+    for c in out.get("claims", []):
+        ln = c.get("line")
+        if isinstance(ln, int) and 1 <= ln <= len(lines) and lines[ln - 1].strip():
+            claims.append({"claim": c.get("claim", ""), "line": ln, "resume_line": lines[ln - 1].strip()})
+        else:
+            claims.append({"claim": c.get("claim", ""), "line": None, "resume_line": None, "unsupported": True})
+    draft = OutreachDraft(user_id=user.id, job_id=job.id, draft_type=draft_type, lang=lang, body=out.get("body", ""),
+                          claims=claims)
+    db.add(draft)
+    db.commit()
+    return draft
+
+
+def draft_view(d: OutreachDraft) -> dict:
+    return {"id": str(d.id), "job_id": str(d.job_id) if d.job_id else None, "draft_type": d.draft_type, "lang": d.lang,
+            "body": d.body, "claims": d.claims, "all_claims_supported": all(not c.get("unsupported") for c in d.claims),
+            "created_at": d.created_at.isoformat() if d.created_at else None}
+
+
+# ── Placement-cell cohort ───────────────────────────────────────────────────
+def cohort(db: Session, officer: User, lang: str) -> dict:
+    q = select(User).where(User.role == "student", User.deleted_at.is_(None))
+    if officer.role != "admin" and officer.institution_id:
+        q = q.where(User.institution_id == officer.institution_id)
+    students = db.execute(q).scalars().all()
+    consented = [s for s in students if latest_consent(db, s.id, "share_with_placement_cell")]
+    per_role: dict = {}
+    gap_counts: dict[str, dict] = {}
+    for s in consented:
+        resume_ids = [r.id for r in db.execute(select(Resume).where(Resume.user_id == s.id)).scalars()]
+        if not resume_ids:
+            continue
+        latest: dict = {}
+        for sc in db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(resume_ids))
+                             .order_by(ResumeScore.created_at)).scalars():
+            latest[sc.role_id] = sc
+        for role_id, sc in latest.items():
+            per_role.setdefault(role_id, []).append(float(sc.total))
+            for m in sc.components.get("_meta", {}).get("missing_skills", []):
+                if m.get("must_have"):
+                    g = gap_counts.setdefault(m["name_en"], {"skill": m["name_en"], "skill_as": m.get("name_as"),
+                                                             "students": set()})
+                    g["students"].add(s.id)
+        rm = db.execute(select(Roadmap).where(Roadmap.user_id == s.id).order_by(Roadmap.created_at.desc()).limit(1)
+                        ).scalar_one_or_none()
+        if rm:
+            for g in rm.gaps.get("must_have", []):
+                gg = gap_counts.setdefault(g["skill"], {"skill": g["skill"], "skill_as": g.get("skill_as"), "students": set()})
+                gg["students"].add(s.id)
+    roles = {r.id: r for r in db.execute(select(Role)).scalars()}
+    role_rows = [{"role_id": str(rid), "role": roles[rid].title_as if lang == "as" else roles[rid].title_en,
+                  "students": len(v), "average_score": round(sum(v) / len(v), 2)} for rid, v in per_role.items()]
+    role_rows.sort(key=lambda r: -r["students"])
+    gaps = sorted(gap_counts.values(), key=lambda g: (-len(g["students"]), g["skill"]))[:5]
+    audit(db, officer.id, "admin.view_cohort", f"institution:{officer.institution_id}",
+          {"students_total": len(students), "students_consented": len(consented)})
+    db.commit()
+    return {"students_total": len(students), "students_consented": len(consented), "roles": role_rows,
+            "top_gaps": [{"skill": g["skill"], "skill_as": g["skill_as"], "students": len(g["students"])} for g in gaps]}

@@ -1,0 +1,71 @@
+"""Bilingual errors: every error response is {"error": {"code", "message_en", "message_as"}} (spec 11)."""
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
+
+MESSAGES: dict[str, tuple[int, str, str]] = {
+    "bad_request": (400, "The request is not valid.", "অনুৰোধটো সঠিক নহয়।"),
+    "validation_error": (422, "Some fields are missing or not valid.", "কিছুমান তথ্য নাই বা সঠিক নহয়।"),
+    "unauthorized": (401, "Please log in again.", "অনুগ্ৰহ কৰি পুনৰ লগ ইন কৰক।"),
+    "invalid_credentials": (401, "Email or password is wrong.", "ইমেইল বা পাছৱৰ্ড ভুল।"),
+    "token_expired": (401, "Your session has expired. Please log in again.", "আপোনাৰ ছেছনৰ ম্যাদ উকলিল। পুনৰ লগ ইন কৰক।"),
+    "forbidden": (403, "You do not have access to this.", "এইটো চোৱাৰ অনুমতি আপোনাৰ নাই।"),
+    "consent_required": (403, "Please accept AI processing consent first.", "প্ৰথমে AI প্ৰক্ৰিয়াকৰণৰ সন্মতি দিয়ক।"),
+    "not_found": (404, "Not found.", "বিচৰা বস্তুটো পোৱা নগ'ল।"),
+    "email_taken": (409, "An account with this email already exists.", "এই ইমেইলেৰে এটা একাউণ্ট আগৰে পৰা আছে।"),
+    "file_too_large": (413, "The file is larger than 5 MB.", "ফাইলটো 5 MB তকৈ ডাঙৰ।"),
+    "unsupported_type": (415, "Please upload a PDF or DOCX file.", "অনুগ্ৰহ কৰি PDF বা DOCX ফাইল আপলোড কৰক।"),
+    "bad_file": (422, "The file could not be read.", "ফাইলটো পঢ়িব পৰা নগ'ল।"),
+    "empty_file": (422, "The file is empty.", "ফাইলটো খালী।"),
+    "too_many_pages": (422, "The file has too many pages for a resume.", "ৰিজিউমৰ বাবে ফাইলটোৰ পৃষ্ঠা বেছি।"),
+    "no_resume": (409, "Upload a resume or write about yourself first.", "প্ৰথমে ৰিজিউম আপলোড কৰক বা নিজৰ বিষয়ে লিখক।"),
+    "rate_limited": (429, "Too many requests. Please wait a minute.", "বহুত বেছি অনুৰোধ। এক মিনিট অপেক্ষা কৰক।"),
+    "ai_unavailable": (503, "The AI service is busy. Please try again.", "AI সেৱা ব্যস্ত। পুনৰ চেষ্টা কৰক।"),
+    "internal": (500, "Something went wrong. Please try again.", "কিবা এটা ভুল হ'ল। পুনৰ চেষ্টা কৰক।"),
+}
+
+
+class AppError(Exception):
+    def __init__(self, code: str, status: int | None = None, detail: str | None = None):
+        self.code = code if code in MESSAGES else "internal"
+        default_status, self.message_en, self.message_as = MESSAGES[self.code]
+        self.status = status or default_status
+        self.detail = detail
+        super().__init__(detail or code)
+
+
+def error_body(code: str, detail: str | None = None) -> dict:
+    _, en, as_ = MESSAGES.get(code, MESSAGES["internal"])
+    body = {"error": {"code": code, "message_en": en, "message_as": as_}}
+    if detail:
+        body["error"]["detail"] = detail
+    return body
+
+
+def install(app: FastAPI) -> None:
+    @app.exception_handler(AppError)
+    async def _app_error(_req: Request, exc: AppError):
+        return JSONResponse(error_body(exc.code, exc.detail), status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_req: Request, exc: RequestValidationError):
+        fields = ", ".join(".".join(str(p) for p in e.get("loc", [])[1:]) for e in exc.errors()[:5])
+        return JSONResponse(error_body("validation_error", fields or None), status_code=422)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(_req: Request, exc: StarletteHTTPException):
+        code = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "bad_request", 413: "file_too_large",
+                429: "rate_limited"}.get(exc.status_code, "bad_request")
+        return JSONResponse(error_body(code), status_code=exc.status_code)
+
+    @app.exception_handler(Exception)
+    async def _any(_req: Request, exc: Exception):
+        logger.exception("unhandled error: %s", exc)
+        return JSONResponse(error_body("internal"), status_code=500)

@@ -1,0 +1,35 @@
+"""Career Setu API. OpenAPI docs at /docs."""
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from .api import auth, core
+from .core.config import settings
+from .core.db import engine
+from .core.errors import install as install_errors
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+app = FastAPI(title="Career Setu API", version="0.1.0",
+              description="Bilingual (Assamese + English) career and placement navigator.")
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+install_errors(app)
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(core.router, prefix="/api/v1")
+
+
+@app.get("/api/v1/health")
+def health():
+    db_ok = True
+    try:
+        with engine.connect() as c:
+            c.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001
+        db_ok = False
+    return {"ok": db_ok, "db": db_ok, "llm_provider": settings.llm_provider if settings.llm_enabled else "mock",
+            "embeddings": settings.embeddings_backend}
