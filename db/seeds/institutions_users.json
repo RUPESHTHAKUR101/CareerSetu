@@ -1,0 +1,16 @@
+{
+"institutions": [
+  {"key": "duiet", "name_en": "DUIET, Dibrugarh University", "name_as": "ডিব্ৰুগড় বিশ্ববিদ্যালয় অভিযান্ত্ৰিক আৰু প্ৰযুক্তি প্ৰতিষ্ঠান (DUIET)", "district": "Dibrugarh", "flag": "REVIEW_AS"},
+  {"key": "du", "name_en": "Dibrugarh University", "name_as": "ডিব্ৰুগড় বিশ্ববিদ্যালয়", "district": "Dibrugarh"}
+],
+"_users_note": "Demo accounts. The password comes from SEED_DEMO_PASSWORD in .env; if unset, the seeder generates one and prints it once.",
+"users": [
+  {"email": "student.as@demo.careersetu.in", "full_name": "অনুপমা বৰুৱা", "role": "student", "preferred_lang": "as", "institution": "du",
+   "profile": {"degree": "B.Sc", "branch": "Computer Science", "grad_year": 2027, "bio_lang": "as",
+               "bio_text": "মই ডিব্ৰুগড় বিশ্ববিদ্যালয়ৰ কম্পিউটাৰ বিজ্ঞানৰ ছাত্ৰী। মই পাইথন আৰু SQL জানো। ডাটা এনালিষ্ট হ'ব বিচাৰো।"}},
+  {"email": "student.en@demo.careersetu.in", "full_name": "Rahul Gogoi", "role": "student", "preferred_lang": "en", "institution": "duiet",
+   "profile": {"degree": "B.Tech", "branch": "Computer Science", "grad_year": 2026, "bio_lang": "en",
+               "bio_text": "Final-year CSE student at DUIET who builds web apps and wants a software developer role."}},
+  {"email": "officer@demo.careersetu.in", "full_name": "Placement Cell, DUIET", "role": "placement_officer", "preferred_lang": "en", "institution": "duiet"}
+]
+}
