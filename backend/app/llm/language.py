@@ -1,0 +1,151 @@
+"""Language engine: script detection, romanized-Assamese detection and the Bengali-drift check (spec 12.3).
+
+Assamese and Bengali share the Unicode block U+0980-U+09FF. The cheap, reliable signal that separates them
+in writing is the letter RA: Assamese writes ৰ (U+09F0) and ৱ (U+09F1); Bengali writes র (U+09B0) and has no ৱ.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+ASSAMESE_RA = "ৰ"   # ৰ
+ASSAMESE_WA = "ৱ"   # ৱ
+BENGALI_RA = "র"    # র
+
+_BLOCK_RE = re.compile(r"[ঀ-৿]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+_WORD_RE = re.compile(r"[ঀ-৿‌‍]+|[A-Za-z']+")
+
+# Words that are Bengali, not Assamese (Assamese equivalent in the comment). Words containing র are already
+# caught by the RA rule, so this list targets drift that has no র in it.
+BENGALI_ONLY_WORDS = frozenset({
+    "এবং",      # আৰু
+    "জন্য",     # বাবে
+    "নেই",      # নাই
+    "সাথে",     # লগত
+    "কেমন",     # কেনে
+    "কোথায়",    # ক'ত
+    "গুলো",     # বোৰ
+    "গুলি",     # বোৰ / সমূহ
+    "হবে",      # হ'ব
+    "দিয়ে",     # দি
+    "হয়েছে",    # হৈছে
+    "আপনি",     # আপুনি
+    "একটি",     # এটা
+    "এটি",      # এইটো
+    "তাহলে",    # তেন্তে
+    "শুধু",      # কেৱল
+    "খুব",      # বৰ / অতি
+    "কিছু",     # কিছুমান
+    "পেতে",     # পাবলৈ
+    "দেখুন",    # চাওক
+    "যাবে",     # যাব
+    "নিন",      # লওক
+})
+
+# Frequent romanized-Assamese words (WhatsApp style). Two or more of them mark a Latin text as Assamese.
+ROMANIZED_AS_MARKERS = frozenset({
+    "moi", "mur", "mor", "mok", "apuni", "apunar", "tumi", "tomar", "ami", "amar",
+    "hobo", "hob", "hoi", "hoy", "nohoy", "nohoi", "bisaru", "bisarû", "bichoru", "bisari", "bisaro",
+    "kene", "kenekoi", "kenekua", "kiman", "kot", "kio", "kiyo", "ki",
+    "kori", "koru", "korim", "koribo", "korisu", "kora", "kam", "kaam",
+    "ase", "asu", "ase", "nai", "aru", "babe", "buli", "lagi", "lage", "lagibo",
+    "pora", "porhi", "porhim", "porhibo", "porisu", "xikhim", "sikhim", "xikhibo", "sikhibo", "xikhu", "sikhu",
+    "sakori", "chakori", "sakoti", "bhal", "bhaal", "jano", "janu", "jani", "paru", "pari", "parim",
+    "etiya", "ekhon", "dorkar", "lobo", "lom", "prostuti", "prastuti", "porikha", "porikkha", "pariksha",
+    "biswabidyalay", "bishwabidyalay", "xutro", "chatra", "satro", "hoi", "kenedore", "kiba",
+})
+
+
+def assamese_ratio(text: str) -> float:
+    """Share of letters (Assamese/Bengali block + Latin) that are in the Assamese/Bengali block."""
+    block = len(_BLOCK_RE.findall(text or ""))
+    latin = len(_LATIN_RE.findall(text or ""))
+    total = block + latin
+    return block / total if total else 0.0
+
+
+def script_of(text: str) -> str:
+    """'assamese' | 'latin' | 'mixed' | 'none'."""
+    block = len(_BLOCK_RE.findall(text or ""))
+    latin = len(_LATIN_RE.findall(text or ""))
+    if block == 0 and latin == 0:
+        return "none"
+    ratio = block / (block + latin)
+    if ratio >= 0.6:
+        return "assamese"
+    if ratio <= 0.1:
+        return "latin"
+    return "mixed"
+
+
+def looks_romanized_assamese(text: str) -> bool:
+    """True when Latin text reads as romanized Assamese ('moi data analyst hobo bisaru')."""
+    words = [w.lower() for w in re.findall(r"[A-Za-z']+", text or "")]
+    if not words:
+        return False
+    hits = sum(1 for w in words if w in ROMANIZED_AS_MARKERS)
+    return hits >= 2 and hits / len(words) >= 0.25
+
+
+def detect_lang(text: str, session_lang: str | None = None) -> str:
+    """'as' or 'en'.
+
+    * Assamese/Bengali block letters dominate -> 'as'.
+    * Latin text inside an Assamese session -> 'as' (romanized Assamese).
+    * Latin text that reads as romanized Assamese -> 'as' even in an English session.
+    * Otherwise 'en'.
+    """
+    script = script_of(text)
+    if script == "assamese":
+        return "as"
+    if script == "mixed":
+        return "as" if assamese_ratio(text) >= 0.35 or session_lang == "as" else "en"
+    if script == "latin":
+        if session_lang == "as" or looks_romanized_assamese(text):
+            return "as"
+        return "en"
+    return session_lang or "en"
+
+
+def input_kind(text: str, session_lang: str | None = None) -> str:
+    """'assamese' | 'romanized_as' | 'english' | 'mixed' (used to tell the LLM how to read the input)."""
+    script = script_of(text)
+    if script == "assamese":
+        return "assamese"
+    if script == "latin":
+        return "romanized_as" if detect_lang(text, session_lang) == "as" else "english"
+    if script == "mixed":
+        return "mixed"
+    return "english"
+
+
+def bengali_drift(text: str) -> bool:
+    """True if Assamese-script text shows Bengali drift.
+
+    Rule (spec 12.3 step 4): Bengali র (U+09B0) present and Assamese ৰ (U+09F0) absent, OR any Bengali-only word.
+    """
+    if not text:
+        return False
+    t = unicodedata.normalize("NFC", text)
+    if BENGALI_RA in t and ASSAMESE_RA not in t:
+        return True
+    words = set(_WORD_RE.findall(t))
+    return bool(words & BENGALI_ONLY_WORDS)
+
+
+def drift_details(text: str) -> dict:
+    t = unicodedata.normalize("NFC", text or "")
+    words = sorted(set(_WORD_RE.findall(t)) & BENGALI_ONLY_WORDS)
+    return {
+        "bengali_ra": t.count(BENGALI_RA),
+        "assamese_ra": t.count(ASSAMESE_RA),
+        "assamese_wa": t.count(ASSAMESE_WA),
+        "bengali_words": words,
+        "drift": bengali_drift(t),
+    }
+
+
+def repair_ra(text: str) -> str:
+    """Char-level repair: in Assamese script, Bengali র is always a mis-encoding of ৰ."""
+    return (text or "").replace(BENGALI_RA, ASSAMESE_RA)
