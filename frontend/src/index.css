@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply font-sans antialiased; line-height: 1.6; }
+  /* Assamese: Noto Sans Bengali first (covers ৰ U+09F0 and ৱ U+09F1) and a more generous line height for matras. */
+  html[data-lang='as'] body, [lang='as'] { font-family: 'Noto Sans Bengali', 'Noto Sans', system-ui, sans-serif; line-height: 1.8; }
+  h1, h2, h3 { line-height: 1.35; }
+  html[data-lang='as'] h1, html[data-lang='as'] h2, html[data-lang='as'] h3 { line-height: 1.5; }
+  :focus-visible { outline-offset: 2px; }
+}
