@@ -17,3 +17,50 @@ Choices made without stopping to ask, per the build brief. Newest at the bottom 
   the parser module itself is vendored from a third-party repository. Career Setu re-implements the parser on
   pdfplumber (MIT) + python-docx (MIT), porting only the generic cleaning rules and ideas. See PORTING_LOG.md.
 * **D-05 No scoring to port.** ResumeDOG has no ATS/scoring logic; `ScoringEngine` is new code.
+
+## Environment
+
+* **D-06 No Docker on this PC.** Docker Desktop is installed but its engine cannot start: WSL2 fails with
+  `HCS_E_HYPERV_NOT_INSTALLED` (the "Virtual Machine Platform" Windows feature is off and/or virtualisation is
+  disabled in BIOS). Fixing that needs admin rights and a reboot, so it was not done automatically.
+  `docker-compose.yml` is still the supported local setup; see README for the no-Docker alternatives
+  (managed Postgres such as Neon/Supabase, or a native PostgreSQL 16 + pgvector install).
+* **D-07 pgserver rejected.** The PyPI `pgserver` wheel ships Postgres + pgvector for Windows but not the
+  contrib extensions (pg_trgm, pgcrypto, citext) the schema requires, so it cannot run the migration.
+* **D-08 Redis optional.** Rate limiting uses Redis when `REDIS_URL` is set and an in-process window otherwise.
+
+## LLM and language
+
+* **D-09 `mock` provider.** No LLM key was available while building. `LLM_PROVIDER=mock` (or a missing key)
+  routes every task to a deterministic fallback in `app/llm/fallbacks.py`. The same fallbacks are the gateway's
+  "safe fallback" when a real provider errors or returns invalid JSON twice. The demo needs a real key
+  (`LLM_PROVIDER=gemini|anthropic`, `LLM_API_KEY`).
+* **D-10 Default models.** Gemini: `gemini-2.5-flash` (fast) / `gemini-2.5-pro` (smart). Anthropic:
+  `claude-haiku-5-5` (fast) / `claude-opus-5-5` (smart, with the server-side refusal fallback enabled). Both
+  are overridable via `LLM_MODEL_FAST` / `LLM_MODEL_SMART`. No `temperature` is sent to Claude (current models
+  reject it); depth is set with `output_config.effort` (low for extraction, medium for writing).
+* **D-11 Drift repair.** When Bengali drift survives the stricter regeneration, the output is kept, `drift_flag`
+  is set and logged, and the letter র is replaced by ৰ (in Assamese script র is always a mis-encoding).
+  Bengali-only words are left as they are for the reviewer to see.
+* **D-12 Hidden text is flagged, not scored.** Hidden/white text is removed by the parser and written to
+  audit_log, but it does not lower the score: EN-2 requires the injected copy to score exactly like the clean copy.
+  Instruction-like visible lines are likewise removed before scoring and before any LLM call.
+* **D-13 Rubric cache ignores language.** The `score_rubric` task is not language-sensitive, so its cache key has
+  no `lang`: scoring the same resume in Assamese and English reuses the same rubric and gives the identical total.
+* **D-14 Transliteration chain.** Overrides (translit_overrides + romanized skill aliases) -> IndicXlit sidecar
+  (Python 3.9 container, because fairseq does not build on 3.12) -> LLM `translit` task -> built-in rule-based
+  transliterator (`app/translit/rules.py`). Rules never emit Bengali র.
+
+## Schema additions (beyond the brief's table list)
+
+* **D-15** `refresh_tokens` (rotation + reuse detection), `llm_cache` and `llm_calls` (gateway cache and
+  token/latency log, the spec's P1 `llm_calls` table brought forward), `chat_messages.meta` (what the counsellor
+  used), `jobs.role_id` and `jobs.institution_id` (role filter, officer-posted openings),
+  `skill_taxonomy.resources` (free learning resources for roadmaps). Trigram indexes on `users.full_name` and role titles.
+
+## Content
+
+* **D-16 Seeded jobs are labelled demo data.** All 50 seed jobs say "Sample listing for the Career Setu demo, not a
+  live opening" and link to the employer's official careers page; fictional companies carry "(demo)". This keeps
+  the "never invent openings" rule honest.
+* **D-17 Demo passwords.** Not committed. `SEED_DEMO_PASSWORD` in `.env`, or the seeder generates one and prints it.
