@@ -73,7 +73,7 @@ export default function Chat() {
                 {(m.converted || m.meta?.original) && (
                   <p className="mt-1 text-xs opacity-80">{t('chat.converted', { text: m.converted || m.content })}</p>
                 )}
-                {m.sender === 'assistant' && !m.streaming && m.meta?.used?.length > 0 && (
+                {m.sender === 'assistant' && !m.streaming && m.meta?.used?.length > 0 && !/(Used:|ব্যৱহৃত তথ্য:)/.test(m.content) && (
                   <p className="mt-2 text-xs text-slate-600">{t('chat.used')}: {m.meta.used.join(', ')}</p>
                 )}
                 {m.drift_flag && <p className="mt-1"><Badge tone="amber">{t('chat.drift')}</Badge></p>}

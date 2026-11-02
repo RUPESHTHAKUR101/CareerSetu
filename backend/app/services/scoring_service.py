@@ -66,7 +66,10 @@ def resume_facts(db: Session, resume: Resume, role: RoleProfile, user_id: str | 
                     recency_depth=int(out.get("recency_depth", 0)), clarity=int(out.get("clarity", 0)),
                     source="llm" if res.source in ("llm", "cache") else "heuristic")
     p = resume.parsed or {}
-    return ResumeFacts(raw_text=resume.raw_text, lines=lines, sections=dict(p.get("sections") or {}), skills=skills,
+    sections = dict(p.get("sections") or {})
+    if p.get("source") == "text" and any(e.get("degree") or e.get("branch") for e in (p.get("education") or [])):
+        sections.setdefault("education", "(from profile)")   # education stated in the written profile
+    return ResumeFacts(raw_text=resume.raw_text, lines=lines, sections=sections, skills=skills,
                        rubric=rubric, hidden_text=list(p.get("hidden_text") or []),
                        unreadable_reasons=list(p.get("unreadable_reasons") or []), page_count=int(p.get("page_count") or 1),
                        has_tables=bool(p.get("has_tables")), has_images=bool(p.get("has_images")),

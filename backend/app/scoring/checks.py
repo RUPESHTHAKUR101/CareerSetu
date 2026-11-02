@@ -19,6 +19,11 @@ def word_count(r) -> int:
 def parseability_items(r) -> list[dict]:
     words = word_count(r)
     present = [s for s in CORE_SECTIONS if s in r.sections]
+    if r.is_text_profile:
+        # A written profile (no-resume path) has no file to parse: format checks do not apply, so they neither
+        # lower the score nor produce "fix your layout" advice.
+        return [{"key": k, "ok": True, "points": p} for k, p in
+                (("text_layer", 3.0), ("sections", 2.0), ("length", 1.5), ("pages", 1.0), ("simple_layout", 0.5))]
     items = [
         # Hidden text is stripped by the parser and flagged in audit_log, but never scored: an injected copy must
         # score exactly like the clean copy (test EN-2).

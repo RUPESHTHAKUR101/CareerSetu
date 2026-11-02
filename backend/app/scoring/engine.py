@@ -23,7 +23,7 @@ COMPONENTS = (
     "parseability", "language_clarity", "completeness",
 )
 MAX_CLARITY_WEIGHT = 0.10
-MUST_HAVE_PENALTY = 12.0         # points of the coverage sub-score lost per missing must-have skill
+MUST_HAVE_PENALTY = 0.35         # coverage is scaled down by up to 35% as the share of missing must-haves rises
 MENTION_ONLY_CREDIT = 0.5        # a role skill only mentioned in the text (not confirmed) earns half weight
 
 DEFAULT_WEIGHTS = {
@@ -179,7 +179,10 @@ class ScoringEngine:
                                 "must_have": rs.must_have, "weight": rs.weight})
                 if rs.must_have:
                     missing_must += 1
-        coverage = max(0.0, 100.0 * got_w / total_w - MUST_HAVE_PENALTY * missing_must)
+        # Multiplicative must-have penalty: a subtraction could wipe out real partial coverage (2 of 4 must-haves
+        # used to give 0), which tells the student nothing.
+        must_total = sum(1 for rs in role.skills if rs.must_have) or 1
+        coverage = 100.0 * got_w / total_w * (1 - MUST_HAVE_PENALTY * missing_must / must_total)
 
         # Evidence strength: rubric 0-5 per matched role skill, weighted by role weight.
         ev_num = ev_den = 0.0

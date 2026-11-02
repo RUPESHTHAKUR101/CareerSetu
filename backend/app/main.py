@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,7 +15,14 @@ from .core.errors import install as install_errors
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-app = FastAPI(title="Career Setu API", version="0.1.0",
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    from .services.embeddings import warm_up
+    warm_up()
+    yield
+
+
+app = FastAPI(title="Career Setu API", version="0.1.0", lifespan=lifespan,
               description="Bilingual (Assamese + English) career and placement navigator.")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])

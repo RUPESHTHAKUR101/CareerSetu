@@ -47,19 +47,19 @@ export default function Header() {
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
           <span className="text-lg">{t('app.name')}</span>
         </Link>
-        <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
+        <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Main">
           {links.map(([to, key]) => <NavLink key={to} to={to} className={linkCls}>{t(key)}</NavLink>)}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <LanguageToggle />
           {user ? (
-            <button className="hidden rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 md:block"
+            <button className="hidden rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 lg:block"
               onClick={() => { logout(); nav('/') }}>{t('nav.logout')}</button>
           ) : (
             <Link to="/login" className="hidden rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 sm:block">{t('nav.login')}</Link>
           )}
           {user && (
-            <button className="rounded-lg p-2 hover:bg-white/10 md:hidden" aria-expanded={open} aria-controls="mobile-nav"
+            <button className="rounded-lg p-2 hover:bg-white/10 lg:hidden" aria-expanded={open} aria-controls="mobile-nav"
               aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
               <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
@@ -67,7 +67,7 @@ export default function Header() {
         </div>
       </div>
       {user && open && (
-        <nav id="mobile-nav" className="space-y-1 border-t border-white/10 px-4 pb-3 pt-2 md:hidden" aria-label="Main">
+        <nav id="mobile-nav" className="space-y-1 border-t border-white/10 px-4 pb-3 pt-2 lg:hidden" aria-label="Main">
           {links.map(([to, key]) => <NavLink key={to} to={to} className={linkCls} onClick={() => setOpen(false)}>{t(key)}</NavLink>)}
           <button className="block w-full rounded-lg px-3 py-2 text-left font-medium text-brand-50 hover:bg-white/10"
             onClick={() => { setOpen(false); logout(); nav('/') }}>{t('nav.logout')}</button>

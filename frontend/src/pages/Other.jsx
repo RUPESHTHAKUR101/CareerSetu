@@ -120,8 +120,8 @@ export function Officer() {
             <h2 className="mb-3 text-lg font-semibold">{t('officer.gaps')}</h2>
             {data.top_gaps.length ? (
               <ol className="space-y-2">{data.top_gaps.map((g) => (
-                <li key={g.skill} className="flex justify-between"><span>{lang === 'as' && g.skill_as ? `${g.skill_as} (${g.skill})` : g.skill}</span>
-                  <Badge tone="amber">{t('officer.gap_students', { n: g.students })}</Badge></li>))}</ol>
+                <li key={g.skill} className="flex justify-between"><span>{g.skill}</span>
+                  <Badge tone="amber">{t('officer.gap_students', { count: g.students })}</Badge></li>))}</ol>
             ) : <p className="text-slate-600">{t('officer.none')}</p>}
           </Card>
         </div>

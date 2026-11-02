@@ -102,7 +102,8 @@ export function ConfirmSkills() {
   }, [q])
   if (loading) return <Loading />
   if (error) return <ErrorBox error={error} onRetry={reload} />
-  const name = (s) => (i18n.language === 'as' && s.name_as ? `${s.name_as} (${s.name_en})` : s.name_en)
+  // English skill name first (as students write it), Assamese spelling as a hint in the Assamese UI.
+  const name = (s) => (i18n.language === 'as' && s.name_as ? `${s.name_en} · ${s.name_as}` : s.name_en)
   const toggle = (id) => setRemoved((r) => { const n = new Set(r); n.has(id) ? n.delete(id) : n.add(id); return n })
   const save = async () => {
     setBusy(true); setErr(null)

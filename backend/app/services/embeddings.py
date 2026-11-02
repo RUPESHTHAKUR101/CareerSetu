@@ -26,8 +26,18 @@ def _e5():
         if _model is None:
             from sentence_transformers import SentenceTransformer
             logger.info("loading embedding model %s", settings.embeddings_model)
-            _model = SentenceTransformer(settings.embeddings_model, device="cpu")
+            try:  # cached copy first: no network round trips on a flaky venue connection
+                _model = SentenceTransformer(settings.embeddings_model, device="cpu", local_files_only=True)
+            except Exception:  # noqa: BLE001 — not cached yet: download once
+                _model = SentenceTransformer(settings.embeddings_model, device="cpu")
     return _model
+
+
+def warm_up() -> None:
+    """Load the model in the background at API start, so the first job search does not wait ~a minute for it."""
+    if settings.embeddings_backend != "e5":
+        return
+    threading.Thread(target=lambda: embed(["warm up"]), name="e5-warmup", daemon=True).start()
 
 
 def _hash_vec(text: str) -> list[float]:

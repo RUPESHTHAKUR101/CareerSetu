@@ -61,8 +61,15 @@ def test_same_total_in_both_languages():
 def test_missing_must_have_penalised():
     e = ScoringEngine()
     with_dsa = facts(skills=facts().skills + [ResumeSkill("dsa", "Data Structures and Algorithms", "x", 3)])
-    assert e.score(with_dsa, role()).components["skill_coverage"]["score"] > \
-        e.score(facts(), role()).components["skill_coverage"]["score"] + 12
+    without = e.score(facts(), role()).components["skill_coverage"]
+    assert e.score(with_dsa, role()).components["skill_coverage"]["score"] > without["score"] + 12
+    assert without["details"]["missing_must_have"] == 1
+
+
+def test_partial_coverage_never_zeroed_by_penalty():
+    # Two of the role's skills present but most must-haves missing: coverage must stay above zero.
+    f = facts(skills=[ResumeSkill("py", "Python", "x", 3), ResumeSkill("sql", "SQL", "x", 3)])
+    assert ScoringEngine().score(f, role()).components["skill_coverage"]["score"] > 10
 
 
 def test_top_fixes_ranked_by_gain_and_positive():

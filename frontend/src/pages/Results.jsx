@@ -34,7 +34,8 @@ export function Score() {
       nav(`/roadmap/${rm.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
-  const skillName = (m) => (lang === 'as' && m.name_as ? m.name_as : m.name_en)
+  // Skill names stay in English in both languages (spec: how Assamese students actually write them).
+  const skillName = (m) => m.name_en
   return (
     <div className="space-y-5">
       <PageTitle title={t('score.title')} subtitle={t('score.for_role', { role: s.role_title })} />
@@ -111,7 +112,7 @@ export function Roadmap() {
       nav(`/roadmap/${n.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
-  const gapName = (g) => (lang === 'as' && g.skill_as ? `${g.skill_as} (${g.skill})` : g.skill)
+  const gapName = (g) => g.skill
   return (
     <div className="space-y-5" lang={rm.lang}>
       <PageTitle title={t('roadmap.title')} subtitle={t('roadmap.for_role', { role: rm.role_title })} />

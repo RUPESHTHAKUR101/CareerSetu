@@ -23,6 +23,9 @@ cd backend && python -m venv .venv && .venv/Scripts/pip install -r requirements-
 cd ../frontend && npm install && npm run dev        # 7. app on http://localhost:5173
 ```
 
+For the placement-cell dashboard demo, also run `.venv/Scripts/python -m scripts.seed_demo_cohort` (ten fictional
+DUIET students, eight of whom share with the placement cell).
+
 Optional: `docker compose --profile xlit up -d xlit` starts the IndicXlit transliteration service (first build is
 slow; it downloads the Assamese model). Without it, transliteration falls back to the curated dictionary, then
 the LLM, then built-in rules, so typing in English letters always works.
@@ -59,6 +62,12 @@ Unit tests (language detection, Bengali-drift, transliteration, NFC, scoring mat
 retry/drift) always run with a mocked LLM. The six scenario tests (AS-1..3, EN-1..3) in `tests/test_scenarios.py`
 run when `TEST_DATABASE_URL` is set (the test database is wiped and re-seeded) and use the real LLM when a key is set.
 `npm run check:i18n` in `frontend/` checks that as.json and en.json have the same keys.
+
+Browser check (API and Vite running): `.venv/Scripts/python -m tests.e2e_browser` drives the Assamese flow, the
+English flow and the officer dashboard in the installed Microsoft Edge, checks there is no horizontal scroll at 360,
+768 and 1280 px, and saves screenshots to `backend/var/e2e/`.
+
+Assamese strings for native review: `python -m scripts.assamese_review` regenerates `docs/ASSAMESE_REVIEW.md`.
 
 ## Layout
 
