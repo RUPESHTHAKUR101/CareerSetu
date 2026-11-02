@@ -77,3 +77,19 @@ Choices made without stopping to ask, per the build brief. Newest at the bottom 
 * **D-20 Text-layer check counts visible characters only, and needs >= 10 unmapped glyphs.** Hidden text had been
   diluting the cid ratio, so an injected copy scored higher than the clean one; a few unmapped bullet glyphs no
   longer mark a whole PDF as unreadable.
+
+## Real LLM (added 2 Nov 2026)
+
+* **D-21 Gemini models.** The key supplied is a Gemini (Google AI Studio) key. `gemini-2.5-pro` is closed to new
+  keys and the 3.x pro models have no free-tier quota, so: `LLM_MODEL_FAST=gemini-2.5-flash` (extraction, rubric,
+  job reasons; thinking off) and `LLM_MODEL_SMART=gemini-3.6-flash` (explanations, roadmap, counsellor, drafts; low
+  thinking). Picked on the AS-2 counsellor prompt: both wrote correct Assamese (ৰ throughout, no র, no Bengali-only words).
+* **D-22 Gemini thinking eats the output cap.** Thinking tokens count against `max_output_tokens`, which truncated
+  JSON (many `invalid` outcomes in the first real run). Gemini calls now get >= 8192 output tokens.
+* **D-23 Busy/over-quota handling.** On 503/429 the provider retries once, then tries the other tier's model; a
+  per-day quota error marks that model as skipped until Gemini's retryDelay, so later requests fall back at once.
+* **D-24 Free-tier limit.** The free tier allows 20 requests per day per model; one full student flow uses about
+  8-12. Enough for a check, not for rehearsals plus a live demo: enable billing on the Google AI project (flash
+  pricing is low) or use a paid key for 4 Nov.
+* **D-25 Counsellor scope.** The counsellor now also receives any role the question names (`mentioned_roles`), may
+  give general, well-known study advice, and still never states specific dates, vacancies, cut-offs or salaries.

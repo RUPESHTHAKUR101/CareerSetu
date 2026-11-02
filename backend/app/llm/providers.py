@@ -13,7 +13,7 @@ from ..core.config import settings
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODELS = {
-    "gemini": {"fast": "gemini-2.5-flash", "smart": "gemini-2.5-pro"},
+    "gemini": {"fast": "gemini-2.5-flash", "smart": "gemini-3.6-flash"},
     "anthropic": {"fast": "claude-haiku-5-5", "smart": "claude-opus-5-5"},
 }
 
@@ -43,38 +43,100 @@ class GeminiProvider:
         self._genai = genai
         self._client = genai.Client(api_key=settings.llm_api_key)
 
-    def _config(self, system: str, want_json: bool, tier: str):
+    def _config(self, system: str, want_json: bool, tier: str, model: str, max_tokens: int):
+        """Gemini 2.5+/3.x think by default and thinking tokens count against max_output_tokens, which cut JSON
+        answers off mid-object. So: a generous output cap, no thinking for fast extraction on 2.5, low on 3.x."""
         types = self._genai.types
-        kw = {"system_instruction": system, "temperature": 0.2 if tier == "smart" else 0.0}
+        kw = {"system_instruction": system, "temperature": 0.2 if tier == "smart" else 0.0,
+              "max_output_tokens": max(max_tokens, 8192)}
         if want_json:
             kw["response_mime_type"] = "application/json"
+        if model.startswith("gemini-2.5"):
+            kw["thinking_config"] = types.ThinkingConfig(thinking_budget=0 if "flash" in model and tier == "fast" else 1024)
+        elif model.startswith("gemini-3"):
+            kw["thinking_config"] = types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
         return types.GenerateContentConfig(**kw)
 
+    # model -> unix time until which it is skipped (its daily quota is used up)
+    _exhausted_until: dict[str, float] = {}
+
+    @staticmethod
+    def _transient(exc: Exception) -> bool:
+        s = str(exc)
+        return any(code in s for code in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "500", "DEADLINE", "timed out"))
+
+    @classmethod
+    def _note_quota(cls, model: str, exc: Exception) -> bool:
+        """A per-DAY quota error (free tier: 20 requests/day/model) will not clear on retry: skip the model until
+        Gemini's retryDelay passes, so users get the fallback at once instead of after several slow retries."""
+        import re
+        import time
+        s = str(exc)
+        if "PerDay" not in s:
+            return False
+        m = re.search(r"'retryDelay': '(\d+)s'", s)
+        cls._exhausted_until[model] = time.time() + (int(m.group(1)) if m else 3600)
+        logger.warning("gemini %s daily quota exhausted; skipping it for %s s", model, m.group(1) if m else 3600)
+        return True
+
+    @classmethod
+    def _usable(cls, model: str) -> bool:
+        import time
+        return cls._exhausted_until.get(model, 0) <= time.time()
+
+    @staticmethod
+    def _models(tier: str) -> list[str]:
+        """This tier's model, then the other tier's: Gemini models return 503 "high demand" spikes, and a second
+        model usually answers. The gateway's deterministic fallback is the last resort."""
+        first = model_for(tier)
+        other = model_for("smart" if tier == "fast" else "fast")
+        return [first] + ([other] if other and other != first else [])
+
     def complete(self, system: str, user: str, *, tier: str, want_json: bool, max_tokens: int) -> Completion:
-        model = model_for(tier)
-        cfg = self._config(system, want_json, tier)
-        cfg.max_output_tokens = max_tokens
-        try:
-            resp = self._client.models.generate_content(model=model, contents=user, config=cfg)
-        except Exception as exc:  # noqa: BLE001
-            raise ProviderError(f"gemini: {type(exc).__name__}: {exc}") from exc
-        usage = getattr(resp, "usage_metadata", None)
-        return Completion(
-            text=resp.text or "", model=model,
-            input_tokens=int(getattr(usage, "prompt_token_count", 0) or 0),
-            output_tokens=int(getattr(usage, "candidates_token_count", 0) or 0),
-        )
+        import time
+        last: Exception | None = None
+        for model in self._models(tier):
+            if not self._usable(model):
+                continue
+            cfg = self._config(system, want_json, tier, model, max_tokens)
+            for attempt in range(2):
+                try:
+                    resp = self._client.models.generate_content(model=model, contents=user, config=cfg)
+                    usage = getattr(resp, "usage_metadata", None)
+                    return Completion(
+                        text=resp.text or "", model=model,
+                        input_tokens=int(getattr(usage, "prompt_token_count", 0) or 0),
+                        output_tokens=int(getattr(usage, "candidates_token_count", 0) or 0),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    last = exc
+                    if self._note_quota(model, exc) or not self._transient(exc):
+                        break
+                    logger.info("gemini %s busy (%s), attempt %d", model, type(exc).__name__, attempt + 1)
+                    if attempt == 0:
+                        time.sleep(1.5)
+        raise ProviderError(f"gemini: {type(last).__name__ if last else 'quota'}: {str(last)[:200] if last else 'all models over daily quota'}")
 
     def stream(self, system: str, user: str, *, tier: str, max_tokens: int) -> Iterator[str]:
-        model = model_for(tier)
-        cfg = self._config(system, False, tier)
-        cfg.max_output_tokens = max_tokens
-        try:
-            for chunk in self._client.models.generate_content_stream(model=model, contents=user, config=cfg):
-                if chunk.text:
-                    yield chunk.text
-        except Exception as exc:  # noqa: BLE001
-            raise ProviderError(f"gemini stream: {type(exc).__name__}: {exc}") from exc
+        last: Exception | None = None
+        for model in self._models(tier):
+            if not self._usable(model):
+                continue
+            cfg = self._config(system, False, tier, model, max_tokens)
+            started = False
+            try:
+                for chunk in self._client.models.generate_content_stream(model=model, contents=user, config=cfg):
+                    if chunk.text:
+                        started = True
+                        yield chunk.text
+                return
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+                self._note_quota(model, exc)
+                if started or not self._transient(exc):
+                    break   # never splice two models' answers together
+                logger.info("gemini stream %s busy (%s), trying next model", model, type(exc).__name__)
+        raise ProviderError(f"gemini stream: {type(last).__name__ if last else 'quota'}: {str(last)[:200] if last else 'all models over daily quota'}")
 
 
 class AnthropicProvider:

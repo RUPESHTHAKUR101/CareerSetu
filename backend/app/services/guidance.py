@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from ..core.errors import AppError
 from ..llm import gateway
 from ..llm.language import input_kind
-from ..models import ChatMessage, ChatSession, ResumeScore, Roadmap, Role, SkillTaxonomy, StudentProfile, User
+from ..models import (
+    ChatMessage, ChatSession, ResumeScore, Roadmap, Role, RoleSkill, SkillTaxonomy, StudentProfile, User,
+)
 from ..translit.service import transliterate_sentence
 from . import resumes as resume_svc
 from .scoring_service import create_score, score_view
@@ -109,6 +111,23 @@ def _context(db: Session, user: User, lang: str, session: ChatSession) -> dict:
     }
 
 
+def _mentioned_roles(db: Session, question: str, lang: str, current: dict | None) -> list[dict]:
+    """Roles/exams the question names (e.g. "APSC CCE ..." from a Data Analyst student), with their must-have
+    skills and notes, so the counsellor answers the question asked instead of only the target role."""
+    from ..llm.fallbacks import match_role
+    roles = list(db.execute(select(Role)).scalars())
+    rid = match_role(question, [{"id": str(r.id), "title_en": r.title_en, "title_as": r.title_as} for r in roles])
+    role = next((r for r in roles if str(r.id) == rid), None)
+    if not role or (current and current.get("title") in (role.title_en, role.title_as)):
+        return []
+    rows = db.execute(select(SkillTaxonomy.name_en, RoleSkill.must_have).join(RoleSkill, RoleSkill.skill_id == SkillTaxonomy.id)
+                      .where(RoleSkill.role_id == role.id).order_by(RoleSkill.weight.desc())).all()
+    cfg = role.config or {}
+    return [{"title": role.title_as if lang == "as" else role.title_en,
+             "must_have": [n for n, m in rows if m], "nice_to_have": [n for n, m in rows if not m][:6],
+             "notes": cfg.get("notes_as" if lang == "as" else "notes_en", "")}]
+
+
 def new_session(db: Session, user: User, lang: str) -> ChatSession:
     s = ChatSession(user_id=user.id, lang=lang)
     db.add(s)
@@ -128,6 +147,7 @@ def ask(db: Session, user: User, session_id: uuid.UUID, question: str, lang: str
     converted = transliterate_sentence(db, question) if kind == "romanized_as" else None
     ctx = _context(db, user, lang, session)
     ctx["question"] = question if not converted else f"{question}\n(Assamese script: {converted})"
+    ctx["mentioned_roles"] = _mentioned_roles(db, f"{question} {converted or ''}", lang, ctx.get("role"))
     ctx["question_kind"] = kind
     db.add(ChatMessage(session_id=session.id, sender="user", content=converted or question, lang=lang,
                        meta={"input_kind": kind, "original": question if converted else None}))
