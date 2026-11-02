@@ -42,6 +42,8 @@ BENGALI_ONLY_WORDS = frozenset({
     "যাবে",     # যাব
     "নিন",      # লওক
 })
+# Text is checked in NFC (য়, ড় stay decomposed), so the word list must be NFC too.
+BENGALI_ONLY_WORDS = frozenset(unicodedata.normalize("NFC", w) for w in BENGALI_ONLY_WORDS)
 
 # Frequent romanized-Assamese words (WhatsApp style). Two or more of them mark a Latin text as Assamese.
 ROMANIZED_AS_MARKERS = frozenset({

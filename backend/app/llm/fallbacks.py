@@ -8,6 +8,7 @@ Assamese strings are listed in docs/ASSAMESE_REVIEW.md.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from ..scoring import rubric_fallback as rf
 from ..translit.rules import transliterate_word
@@ -49,9 +50,15 @@ INSTITUTIONS = [
 ]
 
 
+def _n(s: str) -> str:
+    # Inputs are NFC (য়, ড় stay decomposed: composition exclusions); normalise our literals the same way.
+    return unicodedata.normalize("NFC", s or "")
+
+
 def _first(pats, text: str) -> str | None:
+    text = _n(text)
     for p, name in pats:
-        if re.search(p, text, re.IGNORECASE):
+        if re.search(_n(p), text, re.IGNORECASE):
             return name
     return None
 
@@ -83,10 +90,10 @@ ROLE_KEYWORDS = {
 
 
 def match_role(text: str, roles: list[dict]) -> str | None:
-    low = (text or "").lower()
+    low = _n(text).lower()
     for r in roles:
         for kw in [r.get("title_en", ""), r.get("title_as", ""), *ROLE_KEYWORDS.get(r.get("title_en", ""), [])]:
-            if kw and kw.lower() in low:
+            if kw and _n(kw).lower() in low:
                 return r["id"]
     return None
 

@@ -64,3 +64,16 @@ Choices made without stopping to ask, per the build brief. Newest at the bottom 
   live opening" and link to the employer's official careers page; fictional companies carry "(demo)". This keeps
   the "never invent openings" rule honest.
 * **D-17 Demo passwords.** Not committed. `SEED_DEMO_PASSWORD` in `.env`, or the seeder generates one and prints it.
+
+## Local database without Docker (added after verification)
+
+* **D-18 Assembled PostgreSQL 16.2.** `scripts/local_pg.py` combines the `pgserver` wheel's PostgreSQL 16.2 server
+  and pgvector 0.6.2 with EnterpriseDB 16.2's pg_trgm, pgcrypto and citext. Each half alone fails: EDB's server
+  lacks the `pg_strtof` export pgserver's vector.dll imports, and pg_trgm from later 16.x minors imports symbols
+  16.2 does not export. Verified: all four extensions load, the migration and seed run, HNSW index created.
+* **D-19 LC_CTYPE must be Unicode-aware.** Collation stays `C` (stable sort), but the ctype must classify Assamese
+  letters: with `LC_CTYPE=C`, pg_trgm builds no trigrams for Assamese text (similarity 0). Docker uses `C.UTF-8`;
+  the Windows local cluster uses `--lc-ctype=en-US`. Managed Postgres must also use a UTF-8 ctype (Neon/Supabase do).
+* **D-20 Text-layer check counts visible characters only, and needs >= 10 unmapped glyphs.** Hidden text had been
+  diluting the cid ratio, so an injected copy scored higher than the clean one; a few unmapped bullet glyphs no
+  longer mark a whole PDF as unreadable.

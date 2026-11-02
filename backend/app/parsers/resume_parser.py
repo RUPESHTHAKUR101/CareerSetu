@@ -28,6 +28,7 @@ MAX_PAGES = 10
 _CID_RE = re.compile(r"\(cid:\d+\)")
 _TOFU = "□�"
 MIN_HIDDEN_FONT_PT = 2.0
+MIN_UNMAPPED_GLYPHS = 10
 
 
 class ParseError(ValueError):
@@ -175,7 +176,8 @@ class ResumeParser:
                         txt = left + "\n" + right
                     else:
                         txt = visible.extract_text() or ""
-                    raw = "".join(c.get("text") or "" for c in page.chars)
+                    # Visible characters only: hidden text must not move any metric (EN-2).
+                    raw = "".join(c.get("text") or "" for c in page.chars if not self._hidden_char(c, w, h))
                     total_cid += len(_CID_RE.findall(raw))
                     total_chars += len(raw.strip())
                     total_tofu += sum(raw.count(t) for t in _TOFU)
@@ -189,7 +191,8 @@ class ResumeParser:
         except Exception as exc:  # noqa: BLE001
             logger.warning("PDF extraction failed: %s", exc)
             raise ParseError("bad_file", f"PDF could not be read: {type(exc).__name__}") from exc
-        if total_chars and total_cid / total_chars * 1000 > 3.0:
+        # "Beyond a trace": a handful of unmapped bullet glyphs is not an unreadable text layer.
+        if total_cid >= MIN_UNMAPPED_GLYPHS and total_chars and total_cid / total_chars * 1000 > 3.0:
             meta["unreadable_reasons"].append(f"{total_cid} unmapped glyphs")
         if total_chars and total_tofu / total_chars > 0.02:
             meta["unreadable_reasons"].append("tofu characters in the text layer")

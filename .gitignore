@@ -15,3 +15,8 @@ dist/
 backend/var/
 backend/.cache/
 *.log
+
+# local no-Docker Postgres, downloads
+.local/
+# frontend build
+frontend/dist/

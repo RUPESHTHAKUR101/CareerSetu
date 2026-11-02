@@ -12,6 +12,14 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
+# Pick up TEST_DATABASE_URL / LLM settings from the repo-root .env without exporting them by hand.
+_env = BACKEND.parent / ".env"
+if _env.exists():
+    for _line in _env.read_text(encoding="utf-8").splitlines():
+        _k, _, _v = _line.partition("=")
+        if _k.strip() in ("TEST_DATABASE_URL", "LLM_PROVIDER", "LLM_API_KEY", "SEED_DEMO_PASSWORD") and _v.strip():
+            os.environ.setdefault(_k.strip(), _v.strip())
+
 REAL_LLM = bool(os.environ.get("LLM_API_KEY")) and os.environ.get("LLM_PROVIDER", "") in ("gemini", "anthropic")
 if not REAL_LLM:
     os.environ["LLM_PROVIDER"] = "mock"
