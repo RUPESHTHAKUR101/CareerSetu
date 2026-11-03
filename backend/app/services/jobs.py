@@ -325,7 +325,7 @@ def cohort(db: Session, officer: User, lang: str) -> dict:
     role_rows = [{"role_id": str(rid), "role": t(rid), "students": len(v["scores"]),
                   "average_score": round(sum(v["scores"]) / len(v["scores"]), 2) if v["scores"] else None,
                   "average_readiness": round(sum(v["readiness"]) / len(v["readiness"]), 2) if v["readiness"] else None}
-                 for rid, v in per_role.items()]
+                 for rid, v in per_role.items() if v["scores"]]   # only roles with a scored, consenting student
     role_rows.sort(key=lambda r: (-r["students"], r["role"]))
     gaps = sorted(gap_counts.values(), key=lambda g: (-len(g["students"]), g["skill"]))
     latest_scores = [r["latest_score"] for r in rows if r["latest_score"] is not None]

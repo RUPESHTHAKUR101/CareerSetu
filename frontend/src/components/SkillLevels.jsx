@@ -21,13 +21,17 @@ export default function SkillLevels({ data, compact = false }) {
       </ul>
       <ul className="divide-y divide-line">
         {rows.map((r) => (
-          <li key={r.skill_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-            <span className="min-w-0 flex-1 font-medium">{r.name_en}{r.must_have && <span className="ml-1.5 text-xs text-muted">· {t('score.must')}</span>}</span>
-            <span className="flex gap-0.5" aria-hidden="true">
-              {[1, 2, 3, 4].map((i) => <span key={i} className={cx('h-2 w-5 rounded-full', i <= LEVEL_FILL[r.level] ? (r.level === 'strong' ? 'bg-tea-500' : 'bg-ink-700') : 'bg-ink-50 ring-1 ring-inset ring-line')} />)}
-            </span>
-            <Badge tone={LEVEL_TONE[r.level]} className="w-28 justify-center">{t(`levels.${r.level}`)}</Badge>
-            <Badge tone={PRIO_TONE[r.priority]} className="w-28 justify-center">{t(`levels.p_${r.priority}`)}</Badge>
+          <li key={r.skill_id} className="py-2.5">
+            <div className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 font-medium">{r.name_en}{r.must_have && <span className="ml-1.5 text-xs font-normal text-muted">· {t('score.must')}</span>}</span>
+              <span className="flex shrink-0 gap-0.5" aria-hidden="true">
+                {[1, 2, 3, 4].map((i) => <span key={i} className={cx('h-1.5 w-4 rounded-full', i <= LEVEL_FILL[r.level] ? (r.level === 'strong' ? 'bg-tea-500' : 'bg-ink-700') : 'bg-ink-50 ring-1 ring-inset ring-line')} />)}
+              </span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <Badge tone={LEVEL_TONE[r.level]} className="!text-xs">{t(`levels.${r.level}`)}</Badge>
+              <Badge tone={PRIO_TONE[r.priority]} className="!text-xs">{t(`levels.p_${r.priority}`)}</Badge>
+            </div>
           </li>
         ))}
       </ul>

@@ -216,7 +216,15 @@ def seed_market(db) -> int:
     if db.execute(select(RoleMarketSnapshot.id).limit(1)).first():
         return 0
     invalidate_cache()
-    return len(market.refresh(db, [market.FileAdapter(SEEDS / "market_corpus.json", sample=True)]))
+    from app.models import MarketRun
+    adapter = market.FileAdapter(SEEDS / "market_corpus.json", sample=True)
+    postings = sum(1 for _ in adapter.postings())
+    snaps = market.refresh(db, [adapter])
+    # Record it as a run so the placement-cell Market card shows where the current weights came from.
+    db.add(MarketRun(source="sample", status="done", is_sample=True, postings=postings, snapshots=len(snaps),
+                     finished_at=datetime.now(UTC)))
+    db.commit()
+    return len(snaps)
 
 
 def main() -> None:

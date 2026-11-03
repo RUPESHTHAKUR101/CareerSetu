@@ -63,7 +63,7 @@ export function PublicLayout() {
   const home = user ? (user.role === 'student' ? '/dashboard' : '/officer') : null
   const links = [['/#how', 'landing.nav_how'], ['/#features', 'landing.nav_features'], ['/#paths', 'landing.nav_paths'], ['/#trust', 'landing.nav_trust']]
   return (
-    <div className="min-h-screen bg-page">
+    <div className="relative min-h-screen overflow-x-clip bg-page">
       <SkipLink />
       <header className="sticky top-0 z-30 border-b border-line/70 bg-page/85 backdrop-blur">
         <div className="mx-auto flex max-w-content items-center gap-3 px-4 py-3">
@@ -161,7 +161,7 @@ export function AppShell() {
     isActive ? 'bg-white/10 text-white' : 'text-ink-100/80 hover:bg-white/5 hover:text-white', collapsed && 'justify-center px-0')
 
   return (
-    <div className="min-h-screen bg-page lg:flex">
+    <div className="relative min-h-screen overflow-x-clip bg-page lg:flex">
       <SkipLink />
       {/* Sidebar (desktop) */}
       <div className={cx('hidden shrink-0 bg-ink-900 lg:block', collapsed ? 'w-[76px]' : 'w-64')}>
@@ -222,7 +222,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-content flex-1 px-4 pb-28 pt-6 focus:outline-none sm:pt-8 lg:pb-12">
+        <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-content flex-1 px-4 pb-28 pt-6 focus:outline-none sm:pt-8 lg:pb-12">
           <Outlet />
         </main>
       </div>
