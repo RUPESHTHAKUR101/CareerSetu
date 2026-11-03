@@ -8,16 +8,42 @@ export function AuthProvider({ children }) {
   const { i18n } = useTranslation()
   const [user, setUser] = useState(null)
   const [ready, setReady] = useState(false)
+  const [serverDown, setServerDown] = useState(false)
 
   const adopt = useCallback((u) => {
     setUser(u)
     if (u?.preferred_lang && u.preferred_lang !== i18n.language) i18n.changeLanguage(u.preferred_lang)
   }, [i18n])
 
-  useEffect(() => {
+  // Only the server saying the session is over logs anyone out. A blip is retried, then shown as "can't reach the server".
+  const loadMe = useCallback(async () => {
+    setServerDown(false)
     if (!tokens.access) { setReady(true); return }
-    api('/me').then(adopt).catch(() => tokens.clear()).finally(() => setReady(true))
+    setReady(false) // while retrying, a page must wait rather than decide nobody is logged in
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        adopt(await api('/me'))
+        setReady(true)
+        return
+      } catch (ex) {
+        if (ex.status === 401) { tokens.clear(); setReady(true); return }
+        if (attempt < 2) await new Promise((done) => { setTimeout(done, 800 * (attempt + 1)) })
+      }
+    }
+    setServerDown(true)
+    setReady(true)
   }, [adopt])
+
+  useEffect(() => { loadMe() }, [loadMe])
+
+  // The session ended underneath us (or in another tab): show that, rather than buttons that silently fail.
+  useEffect(() => {
+    const signedOut = () => setUser(null)
+    const otherTab = (e) => { if (e.key === 'cs_access' && !e.newValue) setUser(null) }
+    window.addEventListener('cs:signed-out', signedOut)
+    window.addEventListener('storage', otherTab)
+    return () => { window.removeEventListener('cs:signed-out', signedOut); window.removeEventListener('storage', otherTab) }
+  }, [])
 
   const login = useCallback(async (email, password) => {
     const t = await api('/auth/login', { method: 'POST', body: { email, password } })
@@ -52,8 +78,8 @@ export function AuthProvider({ children }) {
 
   const refreshMe = useCallback(async () => setUser(await api('/me')), [])
 
-  const value = useMemo(() => ({ user, ready, login, register, logout, setLang, refreshMe, setUser }),
-    [user, ready, login, register, logout, setLang, refreshMe])
+  const value = useMemo(() => ({ user, ready, serverDown, retryMe: loadMe, login, register, logout, setLang, refreshMe, setUser }),
+    [user, ready, serverDown, loadMe, login, register, logout, setLang, refreshMe])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

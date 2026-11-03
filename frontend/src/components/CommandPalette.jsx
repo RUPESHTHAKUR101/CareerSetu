@@ -32,7 +32,7 @@ export default function CommandPalette({ open, onClose, items }) {
         <Command className="size-5 shrink-0 text-nav-accent" aria-hidden="true" />
         <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0) }} onKeyDown={onKey} placeholder={t('nav.search_placeholder')} aria-label={t('nav.search_placeholder')}
           role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={shown[active] ? `palette-${active}` : undefined}
-          className="h-14 w-full bg-transparent text-on-pill outline-none focus:!shadow-none placeholder:text-text-subtle" />
+          className="h-14 w-full bg-transparent text-on-pill outline-none focus:!shadow-none placeholder:text-on-pill-muted" />
       </div>
       <ul id="palette-list" role="listbox" aria-label={t('nav.search')} className="max-h-72 overflow-y-auto p-2">
         {shown.map((item, i) => (

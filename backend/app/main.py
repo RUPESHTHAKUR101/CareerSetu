@@ -22,10 +22,32 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+class SecurityHeaders:
+    """Plain ASGI middleware, so the counsellor's streaming replies are not buffered."""
+
+    HEADERS = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"), (b"referrer-policy", b"strict-origin-when-cross-origin")]
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.inner(scope, receive, send)
+            return
+
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message.get("headers", []), *self.HEADERS]
+            await send(message)
+
+        await self.inner(scope, receive, with_headers)
+
+
 app = FastAPI(title="Career Setu API", version="0.1.0", lifespan=lifespan,
               description="Bilingual (Assamese + English) career and placement navigator.")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(SecurityHeaders)
 install_errors(app)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(core.router, prefix="/api/v1")

@@ -272,10 +272,17 @@ def resume_view(db: Session, resume: Resume) -> dict:
     }
 
 
+def _skill_id(value: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(str(value))
+    except ValueError as exc:
+        raise AppError("validation_error", detail="skill_id") from exc
+
+
 def update_skills(db: Session, user: User, resume_id: uuid.UUID, items: list[dict], remove: list[str]) -> dict:
     resume = owned_resume(db, user, resume_id)
     for sid in remove:
-        row = db.get(ResumeSkill, (resume.id, uuid.UUID(sid)))
+        row = db.get(ResumeSkill, (resume.id, _skill_id(sid)))
         if row:
             db.delete(row)
     for it in items:
@@ -285,8 +292,8 @@ def update_skills(db: Session, user: User, resume_id: uuid.UUID, items: list[dic
             sid = str(mapped) if mapped else None
         if not sid:
             continue
-        key = (resume.id, uuid.UUID(sid))
-        row = db.get(ResumeSkill, key) or ResumeSkill(resume_id=resume.id, skill_id=uuid.UUID(sid))
+        key = (resume.id, _skill_id(sid))
+        row = db.get(ResumeSkill, key) or ResumeSkill(resume_id=resume.id, skill_id=key[1])
         row.confirmed = bool(it.get("confirmed", True))
         if it.get("level"):
             row.level = max(1, min(5, int(it["level"])))

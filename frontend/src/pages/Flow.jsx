@@ -106,6 +106,7 @@ export function ConfirmSkills() {
     return () => clearTimeout(id)
   }, [q])
   if (loading) return <Loading />
+  if (error?.code === 'no_resume') return <Navigate to="/onboarding" replace />
   if (error) return <ErrorBox error={error} onRetry={reload} />
   // English skill name first (as students write it), Assamese spelling as a hint in the Assamese UI.
   const name = (s) => (i18n.language === 'as' && s.name_as ? `${s.name_en} · ${s.name_as}` : s.name_en)
@@ -200,7 +201,10 @@ export function PickRole() {
       refreshMe().catch(() => {})
       const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang: i18n.language } })
       nav(`/score/${s.id}`)
-    } catch (ex) { setErr(ex) } finally { setBusy(false) }
+    } catch (ex) {
+      if (ex.code === 'no_resume') nav('/onboarding')
+      else setErr(ex)
+    } finally { setBusy(false) }
   }
   // Keyboard: one Tab stop for the whole group (the selected role, or the first), arrows move between roles.
   const tabStop = roles.some((r) => r.id === selected) ? selected : roles[0]?.id

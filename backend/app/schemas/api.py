@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -17,6 +18,15 @@ class _NFC(BaseModel):
         return nfc(v)
 
 
+def _web_link(v: str) -> str:
+    """Only http(s) links with a host: a javascript: or data: link would run code when a student clicks it."""
+    url = str(v).strip()
+    parts = urlsplit(url)
+    if parts.scheme.lower() not in ("http", "https") or not parts.netloc or " " in url:
+        raise ValueError("must be an http or https link")
+    return url
+
+
 class RegisterIn(_NFC):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
@@ -25,6 +35,13 @@ class RegisterIn(_NFC):
     institution_id: str | None = None
     consent_ai_processing: bool = False
     consent_share_with_placement_cell: bool = False
+
+    @field_validator("full_name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("name is empty")
+        return v.strip()
 
 
 class LoginIn(_NFC):
@@ -138,6 +155,11 @@ class AdminJobIn(_NFC):
     role_id: str | None = None
     lang: Lang = "en"
     is_assam: bool = True
+
+    @field_validator("original_url")
+    @classmethod
+    def _safe_link(cls, v: str) -> str:
+        return _web_link(v)
 
 
 class ApplicationIn(BaseModel):

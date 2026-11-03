@@ -26,5 +26,8 @@ if not REAL_LLM:
     os.environ["LLM_API_KEY"] = ""
 os.environ.setdefault("EMBEDDINGS_BACKEND", "hash")
 os.environ.setdefault("XLIT_URL", "")
+# The suite signs up many accounts from one address, and tries wrong passwords on purpose.
+os.environ.setdefault("REGISTER_RATE_LIMIT_PER_MINUTE", "0")
+os.environ.setdefault("LOGIN_FAILURES_ALLOWED", "0")
 if os.environ.get("TEST_DATABASE_URL"):
     os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]

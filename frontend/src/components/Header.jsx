@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion'
+import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion'
 import { Bot, Briefcase, ChevronDown, Command, Gauge, History, LogOut, Map, Menu, Moon, Sun, User, X } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMedia } from '../hooks'
@@ -23,7 +23,7 @@ const panelVariants = {
 const rowVariants = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: spring } }
 
 const iconBtn = 'relative grid size-10 shrink-0 place-items-center rounded-full text-on-pill-icon transition-colors hover:bg-on-pill/5 hover:text-on-pill'
-const linkCls = 'whitespace-nowrap text-[15px] font-semibold transition-colors duration-200'
+const linkCls = 'whitespace-nowrap py-3 text-[15px] font-semibold transition-colors duration-200'
 const navLinkCls = ({ isActive }) => `${linkCls} ${isActive ? 'text-on-pill' : 'text-on-pill-muted hover:text-on-pill'}`
 const glass = 'border border-pill-line bg-pill shadow-nav'
 const cta = 'inline-flex items-center justify-center whitespace-nowrap rounded-full bg-nav-accent font-semibold text-on-nav-accent transition-[transform,background-color,height] duration-150 ease-out hover:bg-accent-hover active:scale-[0.96]'
@@ -118,7 +118,7 @@ function ToolsMenu({ label, items, pathname }) {
       <AnimatePresence>
         {p.open && (
           // The padding bridges the gap to the trigger, so a mouse crossing it does not close the panel.
-          <div id="tools-menu" className="absolute left-1/2 top-full z-10 w-[260px] -translate-x-1/2 pt-7">
+          <div id="tools-menu" className="absolute left-1/2 top-full z-10 w-[260px] -translate-x-1/2 pt-4">
             <motion.div variants={panelVariants} initial="hidden" animate="show" exit="hidden" className={`rounded-2xl p-2 ${glass}`}>
               <ToolLinks items={items} onPick={() => p.setOpen(false)} />
             </motion.div>
@@ -172,6 +172,8 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false)
   const [palette, setPalette] = useState(false)
   const { scrollY, scrollYProgress } = useScroll()
+  // Unseen until the page has moved: on a page too short to scroll, the progress would read as a full, meaningless line.
+  const lineOpacity = useTransform(scrollY, [0, 16], [0, 0.8])
   const sm = useMedia('(min-width: 640px)')
   const isStudent = user?.role === 'student'
 
@@ -204,8 +206,10 @@ export default function Header() {
   const toolsLabel = t(user ? 'nav.my_plan' : 'nav.what_you_get')
   const before = !user ? [['/#features', 'nav.features'], ['/#how', 'nav.how']] : []
   const after = !user ? [] : isStudent ? [['/chat', 'nav.chat', true], ['/jobs', 'nav.jobs'], ['/history', 'nav.history']] : [['/officer', 'nav.dashboard']]
-  const ctaTo = !user ? '/language' : isStudent ? '/start' : '/officer'
-  const ctaLabel = t(!user ? 'landing.cta' : isStudent ? 'nav.continue' : 'nav.dashboard')
+  const ctaTo = !user ? '/language' : '/start'
+  const ctaLabel = t(!user ? 'landing.cta' : 'nav.continue')
+  // An officer's only page is already in the bar, so a button to it would just repeat it.
+  const showCta = !user || isStudent
 
   const commands = useMemo(() => {
     const go = (to) => () => nav(to)
@@ -264,13 +268,13 @@ export default function Header() {
               ? <AccountMenu user={user} onLogout={doLogout} pathname={pathname} />
               : <Link to="/login" aria-label={t('nav.login')} className={iconBtn}><User className="size-5" aria-hidden="true" /></Link>}
           </div>
-          <Link to={ctaTo} className={`${cta} h-10 px-5 text-sm lg:px-6 lg:text-[15px] ${scrolled ? '' : 'sm:h-11'}`}>{ctaLabel}</Link>
+          {showCta && <Link to={ctaTo} className={`${cta} h-10 px-5 text-sm lg:px-6 lg:text-[15px] ${scrolled ? '' : 'sm:h-11'}`}>{ctaLabel}</Link>}
           <button type="button" className={`${iconBtn} lg:hidden`} aria-expanded={open} aria-controls="mobile-nav" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>
             {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
           </button>
         </motion.div>
         {/* How far down the page you are. */}
-        <motion.span style={{ scaleX: scrollYProgress }} className="pointer-events-none absolute inset-x-8 bottom-0 h-0.5 origin-left bg-nav-accent/80 will-change-transform" aria-hidden="true" />
+        <motion.span style={{ scaleX: scrollYProgress, opacity: lineOpacity }} className="pointer-events-none absolute inset-x-8 bottom-0 h-0.5 origin-left bg-nav-accent will-change-transform" aria-hidden="true" />
       </motion.div>
       </motion.div>
 
@@ -317,7 +321,7 @@ export default function Header() {
                 : <Link to="/login" aria-label={t('nav.login')} onClick={() => setOpen(false)} className={iconBtn}><User className="size-5" aria-hidden="true" /></Link>}
             </motion.div>
             <motion.div variants={rowVariants} className="mt-3">
-              <Link to={ctaTo} onClick={() => setOpen(false)} className={`${cta} h-11 w-full`}>{ctaLabel}</Link>
+              {showCta && <Link to={ctaTo} onClick={() => setOpen(false)} className={`${cta} h-11 w-full`}>{ctaLabel}</Link>}
             </motion.div>
           </motion.nav>
         )}

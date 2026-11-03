@@ -31,7 +31,7 @@ export function ButtonLink({ variant = 'primary', className = '', ...props }) {
 }
 
 export function Card({ className = '', children, as: Tag = 'section', ...props }) {
-  return <Tag className={`rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6 ${className}`} {...props}>{children}</Tag>
+  return <Tag className={`rounded-xl border border-line bg-surface p-4 shadow-card [overflow-wrap:anywhere] sm:p-6 ${className}`} {...props}>{children}</Tag>
 }
 
 export function Field({ id, label, hint, error, children, required }) {
@@ -48,7 +48,7 @@ export function Field({ id, label, hint, error, children, required }) {
 }
 
 export const inputClass =
-  'min-h-[44px] w-full rounded-lg border border-line-strong bg-subtle px-3 py-2 text-fg transition-colors placeholder:text-text-subtle hover:border-muted focus:border-accent aria-[invalid=true]:border-danger'
+  'min-h-[44px] w-full rounded-lg border border-text-subtle bg-subtle px-3 py-2 text-fg transition-colors placeholder:text-muted hover:border-muted focus:border-accent aria-[invalid=true]:border-danger'
 
 export function Spinner({ small }) {
   return (
@@ -87,6 +87,15 @@ export function Notice({ tone = 'info', className = '', children, ...props }) {
 export function ErrorBox({ error, onRetry }) {
   const { t, i18n } = useTranslation()
   if (!error) return null
+  // A page that does not exist will not appear by trying again, so offer the way out instead.
+  if (onRetry && (error.code === 'not_found' || error.code === 'validation_error')) {
+    return (
+      <Notice tone="danger">
+        <p>{t('common.not_found')}</p>
+        <Link to="/" className={`mt-1 inline-block ${linkClass}`}>{t('common.go_home')}</Link>
+      </Notice>
+    )
+  }
   const msg = typeof error.text === 'function' ? error.text(i18n.language) : t('common.error')
   return (
     <Notice tone="danger">
@@ -112,8 +121,8 @@ export function Badge({ tone = 'slate', children }) {
 export function PageTitle({ title, subtitle }) {
   return (
     <header className="mb-6 space-y-1">
-      <h1 className="text-2xl font-bold text-fg sm:text-3xl">{title}</h1>
-      {subtitle && <p className="text-muted">{subtitle}</p>}
+      <h1 className="text-2xl font-bold text-fg [overflow-wrap:anywhere] sm:text-3xl">{title}</h1>
+      {subtitle && <p className="text-muted [overflow-wrap:anywhere]">{subtitle}</p>}
     </header>
   )
 }
@@ -151,9 +160,18 @@ export function ConfirmDialog({ open, title, message, confirmLabel, busy, onConf
 }
 
 export function RequireAuth({ children, role }) {
-  const { user, ready } = useAuth()
+  const { user, ready, serverDown, retryMe } = useAuth()
+  const { t } = useTranslation()
   const loc = useLocation()
   if (!ready) return <Loading />
+  if (serverDown) {
+    return (
+      <Notice tone="danger">
+        <p>{t('common.server_down')}</p>
+        <button type="button" className={`mt-1 ${linkClass}`} onClick={retryMe}>{t('common.retry')}</button>
+      </Notice>
+    )
+  }
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
   if (role && !role.includes(user.role)) return <Navigate to="/" replace />
   return children

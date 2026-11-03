@@ -30,6 +30,7 @@ MESSAGES: dict[str, tuple[int, str, str]] = {
     "resume_limit": (409, "You can keep up to 10 resumes. Delete one to add another.",
                      "আপুনি বেছিকৈ 10 খন ৰিজিউম ৰাখিব পাৰে। আন এখন যোগ কৰিবলৈ এখন মচি পেলাওক।"),
     "no_resume": (409, "Upload a resume or write about yourself first.", "প্ৰথমে ৰিজিউম আপলোড কৰক বা নিজৰ বিষয়ে লিখক।"),
+    "login_limited": (429, "Too many wrong passwords. Please wait a few minutes and try again.", "বহুতবাৰ ভুল পাছৱৰ্ড দিয়া হৈছে। কেইমিনিটমান অপেক্ষা কৰি পুনৰ চেষ্টা কৰক।"),
     "rate_limited": (429, "Too many requests. Please wait a minute.", "বহুত বেছি অনুৰোধ। এক মিনিট অপেক্ষা কৰক।"),
     "ai_unavailable": (503, "The AI service is busy. Please try again.", "AI সেৱা ব্যস্ত। পুনৰ চেষ্টা কৰক।"),
     "internal": (500, "Something went wrong. Please try again.", "কিবা এটা ভুল হ'ল। পুনৰ চেষ্টা কৰক।"),

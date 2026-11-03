@@ -367,7 +367,10 @@ def upsert_application(body: ApplicationIn, user: User = Depends(current_user), 
         row = Application(user_id=user.id, job_id=jid)
         db.add(row)
     row.stage, row.notes = body.stage, body.notes
-    row.deadline = date.fromisoformat(body.deadline) if body.deadline else None
+    try:
+        row.deadline = date.fromisoformat(body.deadline) if body.deadline else None
+    except ValueError as exc:
+        raise AppError("validation_error", detail="deadline") from exc
     row.updated_at = func.now()
     db.commit()
     return {"id": str(row.id), "stage": row.stage}

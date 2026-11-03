@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Play } from 'lucide-react'
 import { api } from '../api'
@@ -180,8 +180,9 @@ export function Landing() {
 
 export function LanguagePick() {
   const { t } = useTranslation()
-  const { setLang } = useAuth()
+  const { user, setLang } = useAuth()
   const nav = useNavigate()
+  if (user) return <Navigate to={homeFor(user)} replace />
   const pick = async (l) => { await setLang(l); nav('/signup') }
   const option = 'rounded-xl border border-line-strong bg-surface p-6 text-left shadow-card transition-colors hover:border-accent hover:bg-accent-soft'
   return (
@@ -212,8 +213,9 @@ const signupErrors = (f, t) => {
 
 export function Signup() {
   const { t, i18n } = useTranslation()
-  const { register } = useAuth()
+  const { user, register } = useAuth()
   const nav = useNavigate()
+  const submitting = useRef(false)
   const [f, setF] = useState({ full_name: '', email: '', password: '', institution_id: '', ai: false, share: false })
   const [insts, setInsts] = useState([])
   const [err, setErr] = useState(null)
@@ -231,12 +233,14 @@ export function Signup() {
     if (first) document.getElementById(first)?.focus()
     if (first || !f.ai) return
     setBusy(true); setErr(null)
+    submitting.current = true
     try {
       await register({ full_name: f.full_name, email: f.email, password: f.password, preferred_lang: i18n.language,
         institution_id: f.institution_id || null, consent_ai_processing: f.ai, consent_share_with_placement_cell: f.share })
       nav('/onboarding')
-    } catch (ex) { setErr(ex) } finally { setBusy(false) }
+    } catch (ex) { setErr(ex); submitting.current = false } finally { setBusy(false) }
   }
+  if (user && !submitting.current) return <Navigate to={homeFor(user)} replace />
   return (
     <div className="mx-auto max-w-xl">
       <PageTitle title={t('auth.signup_title')} />
@@ -282,20 +286,23 @@ export function Signup() {
 
 export function Login() {
   const { t } = useTranslation()
-  const { login } = useAuth()
+  const { user, login } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
+  const submitting = useRef(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr(null)
+    submitting.current = true
     try {
       const u = await login(email, password)
       nav(loc.state?.from || homeFor(u), { replace: true })
-    } catch (ex) { setErr(ex) } finally { setBusy(false) }
+    } catch (ex) { setErr(ex); submitting.current = false } finally { setBusy(false) }
   }
+  if (user && !submitting.current) return <Navigate to={loc.state?.from || homeFor(user)} replace />
   return (
     <div className="mx-auto max-w-md">
       <PageTitle title={t('auth.login_title')} />

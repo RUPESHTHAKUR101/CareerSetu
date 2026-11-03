@@ -37,19 +37,28 @@ export const tokens = {
   get access() { return get(ACCESS) },
   get refresh() { return get(REFRESH) },
   save(t) { set(ACCESS, t.access_token); set(REFRESH, t.refresh_token) },
-  clear() { set(ACCESS, null); set(REFRESH, null) },
+  clear() {
+    set(ACCESS, null); set(REFRESH, null)
+    window.dispatchEvent(new Event('cs:signed-out'))
+  },
 }
 
+const unreachable = () => new ApiError(0, { error: { code: 'network', message_en: 'Cannot reach the server. Check your connection.',
+  message_as: 'চাৰ্ভাৰৰ সৈতে সংযোগ কৰিব পৰা নাই। আপোনাৰ ইণ্টাৰনেট পৰীক্ষা কৰক।' } })
+
+// True when the session was renewed, false when it has truly ended. A server error or lost connection throws instead:
+// that says nothing about the session, so the student stays logged in and can try again.
 let refreshing = null
 async function refreshTokens() {
   if (!tokens.refresh) return false
   refreshing ||= fetch(`${BASE}/auth/refresh`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: tokens.refresh }),
   }).then(async (r) => {
+    if (r.status >= 500) throw unreachable()
     if (!r.ok) { tokens.clear(); return false }
     tokens.save(await r.json())
     return true
-  }).catch(() => false).finally(() => { refreshing = null })
+  }).catch((err) => { throw err instanceof ApiError ? err : unreachable() }).finally(() => { refreshing = null })
   return refreshing
 }
 
@@ -64,8 +73,7 @@ export async function api(path, { method = 'GET', body, form, retry = true, sign
     res = await fetch(`${BASE}${path}`, { method, headers, body: payload, signal })
   } catch (err) {
     if (err.name === 'AbortError') throw err
-    throw new ApiError(0, { error: { code: 'network', message_en: 'Cannot reach the server. Check your connection.',
-      message_as: 'চাৰ্ভাৰৰ সৈতে সংযোগ কৰিব পৰা নাই। আপোনাৰ ইণ্টাৰনেট পৰীক্ষা কৰক।' } })
+    throw unreachable()
   }
   if (res.status === 401 && retry && tokens.refresh && !path.startsWith('/auth/')) {
     if (await refreshTokens()) return api(path, { method, body, form, retry: false, signal })

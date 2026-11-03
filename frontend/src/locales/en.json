@@ -255,8 +255,9 @@
     "empty": "Nothing here yet.",
     "weeks": "{{n}} weeks",
     "current": "current",
-    "upload": "uploaded",
-    "text": "written"
+    "upload": "Uploaded resume",
+    "text": "Written profile",
+    "chat_in": "Conversation in {{lang}}"
   },
   "officer": {
     "title": "Placement cell dashboard",
@@ -301,7 +302,10 @@
     "required": "Required",
     "or": "or",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "not_found": "We can't find this page. It may have been removed, or the link may be wrong.",
+    "go_home": "Go to the home page",
+    "server_down": "We can't reach the server right now. Your work is safe. Please try again in a moment."
   },
   "components": {
     "skill_coverage": "Skill coverage",

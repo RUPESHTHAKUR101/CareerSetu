@@ -322,4 +322,12 @@ class ScoringEngine:
                 continue
             ranked.append({**fix, "gain": gain, **texts.fix_text(fix)})
         ranked.sort(key=lambda f: (-f["gain"], f["code"], f.get("skill", "")))
-        return ranked[:n]
+        # Two section fixes can both boil down to "add a Projects section": keep the one worth more.
+        unique, projects_seen = [], False
+        for f in ranked:
+            about_projects = not f.get("skill_id") and "projects" in f["title_en"].lower()
+            if about_projects and projects_seen:
+                continue
+            projects_seen = projects_seen or about_projects
+            unique.append(f)
+        return unique[:n]

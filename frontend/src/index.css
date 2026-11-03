@@ -66,9 +66,9 @@
   html[data-lang='as'] body, [lang='as'] { font-family: 'Noto Sans Bengali', 'Inter Variable', system-ui, sans-serif; line-height: 1.8; }
   h1, h2, h3 { line-height: 1.3; }
   html[data-lang='as'] h1, html[data-lang='as'] h2, html[data-lang='as'] h3 { line-height: 1.5; }
-  /* One focus ring for every control. The transparent outline still shows in Windows high-contrast mode, where shadows do not.
-     !important because a shadow utility on the control would otherwise replace the ring. */
-  :focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring) !important; }
+  /* One focus style for every control: the soft ring, plus a solid outline so it is clearly visible (the ring alone is
+     below the 3:1 that focus needs). !important because a shadow utility on the control would otherwise replace the ring. */
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring) !important; }
   ::selection { background-color: var(--tint); }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }

@@ -54,6 +54,8 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173"
     ai_rate_limit_per_minute: int = 20
+    login_failures_allowed: int = 10   # wrong passwords per email in 5 minutes; 0 turns the limit off
+    register_rate_limit_per_minute: int = 60   # new accounts per address, high enough for a class on one network; 0 turns the limit off
     max_upload_mb: int = 5
 
     var_dir: Path = BACKEND_DIR / "var"

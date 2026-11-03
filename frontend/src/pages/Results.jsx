@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { num, safeUrl } from '../format'
 import { useLoad } from '../hooks'
 import ScoreRing, { Bar } from '../components/ScoreRing'
 import { Badge, BusyNote, Button, ButtonLink, Card, ErrorBox, linkClass, Loading, Notice, PageTitle } from '../components/ui'
@@ -66,7 +67,7 @@ export function Score() {
               <li key={`${f.code}-${i}`} className="flex items-start gap-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-fg">{i + 1}</span>
                 <p className="flex-1 font-semibold text-fg">{f.title}</p>
-                <span className="shrink-0"><Badge tone="green">{t('score.gain', { g: f.gain })}</Badge></span>
+                <span className="shrink-0"><Badge tone="green">{t('score.gain', { g: num(f.gain) })}</Badge></span>
               </li>
             ))}
           </ol>
@@ -154,8 +155,8 @@ export function Roadmap() {
               <ul className="mt-1 list-disc space-y-1 pl-5">{w.goals.map((g, i) => <li key={i}>{g}</li>)}</ul>
               {w.resources?.length > 0 && (<>
                 <h4 className="mt-3 text-sm font-semibold text-muted">{t('roadmap.resources')}</h4>
-                <ul className="mt-1 space-y-1">{w.resources.map((r) => (
-                  <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer" className={linkClass}>{r.title}</a></li>
+                <ul className="mt-1 space-y-1">{w.resources.filter((r) => safeUrl(r.url)).map((r) => (
+                  <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer" className={`inline-block py-1 ${linkClass}`}>{r.title}</a></li>
                 ))}</ul>
               </>)}
               {w.outcome && <p className="mt-3 text-sm"><span className="font-semibold">{t('roadmap.outcome')}: </span>{w.outcome}</p>}

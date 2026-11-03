@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { num } from '../format'
 import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
@@ -53,7 +54,7 @@ export function History() {
         {section(t('history.scores'), data.scores, (s) => (
           <li key={s.id} className={row}>
             <Link to={`/score/${s.id}`} className={linkClass}>{s.role}</Link>
-            <span className="flex items-center gap-2 text-sm text-muted"><Badge tone="green">{s.total}</Badge>{when(s.created_at, lang)}</span>
+            <span className="flex items-center gap-2 text-sm text-muted"><Badge tone="green">{num(s.total)}</Badge>{when(s.created_at, lang)}</span>
           </li>))}
         {section(t('history.roadmaps'), data.roadmaps, (r) => (
           <li key={r.id} className={row}>
@@ -66,7 +67,7 @@ export function History() {
             <span className="text-sm text-muted">{when(r.created_at, lang)}</span>
           </li>))}
         {section(t('history.chats'), data.chats, (c) => (
-          <li key={c.id} className={row}><span>{t(`lang.${c.lang}`)}</span>
+          <li key={c.id} className={row}><span>{t('history.chat_in', { lang: t(`lang.${c.lang}`) })}</span>
             <span className="text-sm text-muted">{when(c.created_at, lang)}</span></li>))}
       </div>
       <Card>
@@ -124,7 +125,7 @@ export function Officer() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead><tr className="text-sm text-muted"><th scope="col" className="py-1 pr-3 font-semibold">{t('officer.role')}</th><th scope="col" className="pr-3 text-right font-semibold">{t('officer.count')}</th><th scope="col" className="text-right font-semibold">{t('officer.average')}</th></tr></thead>
-                  <tbody>{data.roles.map((r) => <tr key={r.role_id} className="border-t border-line"><td className="py-2 pr-3">{r.role}</td><td className="pr-3 text-right">{r.students}</td><td className="text-right font-semibold">{r.average_score}</td></tr>)}</tbody>
+                  <tbody>{data.roles.map((r) => <tr key={r.role_id} className="border-t border-line"><td className="py-2 pr-3">{r.role}</td><td className="pr-3 text-right">{r.students}</td><td className="text-right font-semibold tabular-nums">{num(r.average_score)}</td></tr>)}</tbody>
                 </table>
               </div>
             ) : <p className="text-muted">{t('officer.none')}</p>}

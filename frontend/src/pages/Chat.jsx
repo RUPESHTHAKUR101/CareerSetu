@@ -32,7 +32,9 @@ export default function Chat() {
       setSession(s); setMessages(s.messages || [])
     } catch (ex) { setErr(ex) } finally { setLoading(false) }
   }
-  useEffect(() => { start() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Once only: React's development mode runs effects twice, which would otherwise open two empty conversations.
+  const started = useRef(false)
+  useEffect(() => { if (!started.current) { started.current = true; start() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: motion(), block: 'end' }) }, [messages])
 
   const send = async (text) => {

@@ -84,7 +84,7 @@ def summary_lines(lang: str, total: float, role, components: dict, fixes: list[d
             f"আটাইতকৈ দুৰ্বল দিশ: {COMPONENT_NAMES[worst][i]} ({round(components[worst]['score'], 1):g}/100)।",
         ]
         for n, f in enumerate(fixes, 1):
-            lines.append(f"{n}. {f['title_as']} (+{f['gain']:g})")
+            lines.append(f"{n}. {f['title_as']} (+{round(f['gain'], 1):g})")
     else:
         lines = [
             f"Your market-fit score for {role.title_en} is {round(total, 1):g} out of 100.",
@@ -92,5 +92,5 @@ def summary_lines(lang: str, total: float, role, components: dict, fixes: list[d
             f"Weakest area: {COMPONENT_NAMES[worst][i]} ({round(components[worst]['score'], 1):g}/100).",
         ]
         for n, f in enumerate(fixes, 1):
-            lines.append(f"{n}. {f['title_en']} (+{f['gain']:g})")
+            lines.append(f"{n}. {f['title_en']} (+{round(f['gain'], 1):g})")
     return lines

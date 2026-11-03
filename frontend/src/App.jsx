@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import BackButton from './components/BackButton'
 import Header from './components/Header'
@@ -11,10 +12,19 @@ import { History, Officer } from './pages/Other'
 import { LanguagePick, Landing, Login, Signup } from './pages/Public'
 import { Latest, Roadmap, Score } from './pages/Results'
 
+// The browser tab says which page this is. Matched on the first part of the path, so /jobs/123 counts as /jobs.
+const TITLES = { language: 'pick.title', signup: 'auth.signup_title', login: 'auth.login_title', onboarding: 'onboarding.title', confirm: 'confirm.title',
+  role: 'role.title', score: 'score.title', roadmap: 'roadmap.title', chat: 'chat.title', jobs: 'jobs.title', history: 'history.title', officer: 'officer.title' }
+
 const student = (el) => <RequireAuth role={['student']}>{el}</RequireAuth>
 
 export default function App() {
   const { pathname, hash } = useLocation()
+  const { t, i18n } = useTranslation()
+  useEffect(() => {
+    const key = TITLES[pathname.split('/')[1]]
+    document.title = key ? `${t(key)} · ${t('app.name')}` : t('app.name')
+  }, [pathname, i18n.language, t])
   // A new page starts at the top; a link like /#how goes to its section instead.
   useEffect(() => startSmoothScroll(), [])
   useEffect(() => {

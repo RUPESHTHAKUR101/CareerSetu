@@ -5,23 +5,31 @@ import uuid
 from datetime import UTC, datetime
 
 import jwt
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
 from ..core.deps import audit, current_user, latest_consent
 from ..core.errors import AppError
+from ..core.ratelimit import check_login, check_register, note_login_failure
 from ..core.security import (
     create_access_token, create_refresh_token, decode_token, hash_password, hash_token, verify_password,
 )
 from ..models import (
-    ChatSession, Consent, Institution, OutreachDraft, RefreshToken, Resume, ResumeScore, Roadmap, StudentProfile, User,
+    Application, ChatSession, Consent, Institution, OutreachDraft, RefreshToken, Resume, ResumeScore, Roadmap, StudentProfile, User,
 )
 from ..schemas.api import ConsentIn, LoginIn, MePatch, RefreshIn, RegisterIn
 
 router = APIRouter()
 POLICY_VERSION = "2026-11-01"
+
+
+def _id(value: str, field: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(str(value))
+    except ValueError as exc:
+        raise AppError("validation_error", detail=field) from exc
 
 
 def _tokens(db: Session, user: User, family: str | None = None) -> dict:
@@ -49,10 +57,11 @@ def me_view(db: Session, user: User) -> dict:
 
 
 @router.post("/auth/register", status_code=201)
-def register(body: RegisterIn, db: Session = Depends(get_db)):
+def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    check_register(request.client.host if request.client else "unknown")
     if db.execute(select(User).where(User.email == body.email)).scalar_one_or_none():
         raise AppError("email_taken")
-    inst_id = uuid.UUID(body.institution_id) if body.institution_id else None
+    inst_id = _id(body.institution_id, "institution_id") if body.institution_id else None
     if inst_id and not db.get(Institution, inst_id):
         raise AppError("validation_error", detail="institution_id")
     user = User(email=body.email, password_hash=hash_password(body.password), full_name=body.full_name.strip(),
@@ -69,8 +78,10 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 
 @router.post("/auth/login")
 def login(body: LoginIn, db: Session = Depends(get_db)):
+    check_login(body.email)
     user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
     if not user or user.deleted_at is not None or not verify_password(body.password, user.password_hash):
+        note_login_failure(body.email)
         raise AppError("invalid_credentials")
     return _tokens(db, user)
 
@@ -124,7 +135,7 @@ def patch_me(body: MePatch, user: User = Depends(current_user), db: Session = De
     if data.get("preferred_lang"):
         user.preferred_lang = data["preferred_lang"]
     if "institution_id" in data:
-        user.institution_id = uuid.UUID(data["institution_id"]) if data["institution_id"] else None
+        user.institution_id = _id(data["institution_id"], "institution_id") if data["institution_id"] else None
     prof = db.get(StudentProfile, user.id)
     if prof is None and user.role == "student":
         prof = StudentProfile(user_id=user.id)
@@ -136,7 +147,7 @@ def patch_me(body: MePatch, user: User = Depends(current_user), db: Session = De
         if "interests" in data and data["interests"] is not None:
             prof.interests = [i[:60] for i in data["interests"]][:10]
         if "target_role_ids" in data and data["target_role_ids"] is not None:
-            prof.target_role_ids = [uuid.UUID(r) for r in data["target_role_ids"]][:3]
+            prof.target_role_ids = [_id(r, "target_role_ids") for r in data["target_role_ids"]][:3]
         prof.updated_at = datetime.now(UTC)
     db.commit()
     return me_view(db, user)
@@ -180,6 +191,12 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
         "roadmaps": [{"id": str(r.id), "lang": r.lang, "plan": r.plan}
                      for r in db.execute(select(Roadmap).where(Roadmap.user_id == user.id)).scalars()],
         "chat_sessions": [{"id": str(s.id), "lang": s.lang, "messages": messages.get(s.id, [])} for s in sessions],
+        "applications": [{"id": str(x.id), "job_id": str(x.job_id), "stage": x.stage, "notes": x.notes,
+                          "deadline": x.deadline.isoformat() if x.deadline else None}
+                         for x in db.execute(select(Application).where(Application.user_id == user.id)).scalars()],
+        "consents": [{"purpose": x.purpose, "granted": x.granted, "policy_version": x.policy_version,
+                      "created_at": x.created_at.isoformat() if x.created_at else None}
+                     for x in db.execute(select(Consent).where(Consent.user_id == user.id).order_by(Consent.created_at)).scalars()],
         "drafts": [{"id": str(d.id), "body": d.body}
                    for d in db.execute(select(OutreachDraft).where(OutreachDraft.user_id == user.id)).scalars()],
     }

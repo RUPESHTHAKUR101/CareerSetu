@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
+import { safeUrl } from '../format'
 import { api } from '../api'
 import { useLoad } from '../hooks'
 import { Badge, BusyNote, Button, ButtonLink, Card, checkboxClass, Empty, ErrorBox, linkClass, Loading, PageTitle } from '../components/ui'
@@ -22,7 +23,7 @@ export function Jobs() {
       </label>
       {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : !data.jobs.length ? <Empty>{t('jobs.none')}</Empty> : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {data.jobs.map((j) => (
+          {[...data.jobs].sort((a, b) => b.fit - a.fit).map((j) => (
             <li key={j.id}>
               <Card className="flex h-full flex-col">
                 <div className="flex items-start justify-between gap-2">
@@ -116,7 +117,7 @@ export function JobDetail() {
       <Card>
         <h2 className="mb-2 text-xl font-semibold">{t('job.description')}</h2>
         <p className="whitespace-pre-line text-fg" lang="en">{j.description}</p>
-        <a href={j.original_url} target="_blank" rel="noreferrer" className={`mt-3 inline-block ${linkClass}`}>{t('job.original')}</a>
+        {safeUrl(j.original_url) && <a href={j.original_url} target="_blank" rel="noreferrer" className={`mt-3 inline-block py-1 ${linkClass}`}>{t('job.original')}</a>}
       </Card>
     </div>
   )
