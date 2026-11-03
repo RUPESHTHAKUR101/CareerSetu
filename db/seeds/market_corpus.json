@@ -1,0 +1,1014 @@
+{
+ "is_sample": true,
+ "note": "Sample corpus for the Career Setu demo. Written from each role's skill list with a fixed seed; not real job postings and not live market data.",
+ "postings": [
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst - Remote (Fresher).\nMust know SQL, Python, Power BI.\nNice to have: Data Visualization.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst (Trainee) - Silchar.\nWe are looking for a Data Analyst to join a growing team.\nRequired: SQL, Microsoft Excel, Python, Power BI.\nGood to have: Statistics, Data Cleaning, Communication."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst - Remote (Trainee).\nMust know SQL, Python, Power BI.\nNice to have: Machine Learning.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst (Junior) - Remote.\nWe are looking for a Data Analyst to join a growing team.\nRequired: Microsoft Excel, Python, Power BI, Data Cleaning, Tableau, Communication.\nGood to have: Pandas."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Hiring: Fresher Data Analyst, Guwahati.\nYou will work with SQL, Power BI, Pandas. Experience with Problem Solving, Machine Learning is a plus."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst (Trainee) - Silchar.\nWe are looking for a Data Analyst to join a growing team.\nRequired: SQL.\nGood to have: Pandas."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst (Fresher) - Bengaluru.\nWe are looking for a Data Analyst to join a growing team.\nRequired: SQL, Python, Data Cleaning.\nGood to have: Data Visualization."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst - Remote (Junior).\nMust know SQL, Python, Data Visualization, Data Cleaning.\nNice to have: Microsoft Excel.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst (Trainee) - Tezpur.\nWe are looking for a Data Analyst to join a growing team.\nRequired: SQL, Microsoft Excel, Python, Data Cleaning.\nGood to have: Problem Solving, Machine Learning."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Hiring: Trainee Data Analyst, Kolkata.\nYou will work with SQL, Microsoft Excel, Python, Power BI, Problem Solving. Experience with Statistics, Data Cleaning, Communication, Machine Learning is a plus."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Data Analyst (Junior) - Tezpur.\nWe are looking for a Data Analyst to join a growing team.\nRequired: SQL, Python, Power BI.\nGood to have: Pandas, Machine Learning."
+  },
+  {
+   "role": "Data Analyst",
+   "title": "Data Analyst",
+   "url": null,
+   "text": "Hiring: Junior Data Analyst, Dibrugarh.\nYou will work with SQL, Python, Statistics, Power BI, Tableau. Experience with Microsoft Excel, Communication is a plus."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Tezpur (Fresher).\nMust know Git, REST APIs.\nNice to have: Python, System Design.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Hiring: Trainee Software Developer, Jorhat.\nYou will work with Git, DBMS, REST APIs, Operating Systems, Linux. Experience with Object-Oriented Programming, Problem Solving is a plus."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Dibrugarh (Junior).\nMust know Git, Python, SQL, REST APIs, Unit Testing.\nNice to have: Data Structures and Algorithms, Object-Oriented Programming, DBMS, Operating Systems.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer (Junior) - Jorhat.\nWe are looking for a Software Developer to join a growing team.\nRequired: Java, SQL, REST APIs, Computer Networks, System Design.\nGood to have: Python, Operating Systems."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer (Junior) - Silchar.\nWe are looking for a Software Developer to join a growing team.\nRequired: Git, REST APIs, System Design.\nGood to have: Data Structures and Algorithms, Object-Oriented Programming, C++, DBMS, Unit Testing."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer (Junior) - Jorhat.\nWe are looking for a Software Developer to join a growing team.\nRequired: Object-Oriented Programming, Git, Unit Testing.\nGood to have: Computer Networks."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Bengaluru (Fresher).\nMust know SQL, REST APIs.\nNice to have: Python, DBMS, System Design.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Dibrugarh (Fresher).\nMust know Git, DBMS, REST APIs.\nNice to have: Object-Oriented Programming, Python.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Jorhat (Junior).\nMust know Git, SQL, REST APIs.\nNice to have: Data Structures and Algorithms, Java, Operating Systems, Computer Networks.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Silchar (Junior).\nMust know Git, Java, REST APIs, System Design.\nNice to have: Object-Oriented Programming, Problem Solving, Linux.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Remote (Trainee).\nMust know Data Structures and Algorithms, Git, Python, REST APIs, Unit Testing.\nNice to have: Operating Systems.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Software Developer",
+   "title": "Software Developer",
+   "url": null,
+   "text": "Software Developer - Silchar (Fresher).\nMust know Data Structures and Algorithms, Object-Oriented Programming, Git, REST APIs, System Design.\nNice to have: Operating Systems.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer - Tezpur (Trainee).\nMust know HTML, JavaScript, React, Responsive Design.\nNice to have: CSS, Git, TypeScript, MongoDB.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer (Junior) - Dibrugarh.\nWe are looking for a Web Developer to join a growing team.\nRequired: React, Responsive Design, Node.js, REST APIs.\nGood to have: CSS."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Hiring: Junior Web Developer, Dibrugarh.\nYou will work with CSS, JavaScript, Git, React, Responsive Design, REST APIs, SQL. Experience with MongoDB is a plus."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Hiring: Trainee Web Developer, Silchar.\nYou will work with JavaScript, React, Node.js, Tailwind CSS. Experience with Git is a plus."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer (Trainee) - Silchar.\nWe are looking for a Web Developer to join a growing team.\nRequired: JavaScript, React, Responsive Design, Node.js, TypeScript, Tailwind CSS.\nGood to have: MongoDB, SQL."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer - Bengaluru (Junior).\nMust know React, Responsive Design.\nNice to have: REST APIs.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Hiring: Junior Web Developer, Kolkata.\nYou will work with JavaScript, React, Responsive Design. Experience with HTML, Tailwind CSS is a plus."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer (Trainee) - Jorhat.\nWe are looking for a Web Developer to join a growing team.\nRequired: JavaScript, Git, React.\nGood to have: REST APIs, MongoDB."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer (Junior) - Remote.\nWe are looking for a Web Developer to join a growing team.\nRequired: JavaScript, React, Responsive Design.\nGood to have: Git, SQL."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Hiring: Fresher Web Developer, Bengaluru.\nYou will work with CSS, JavaScript, React, Responsive Design, Node.js. Experience with MongoDB is a plus."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Hiring: Fresher Web Developer, Remote.\nYou will work with JavaScript, React, Responsive Design. Experience with CSS is a plus."
+  },
+  {
+   "role": "Web Developer",
+   "title": "Web Developer",
+   "url": null,
+   "text": "Web Developer - Silchar (Trainee).\nMust know CSS, JavaScript, React, Responsive Design, TypeScript.\nNice to have: REST APIs.\nFreshers with projects may apply."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer - Dibrugarh (Trainee).\nMust know Figma, Prototyping, User Research, Visual Design.\nNice to have: Design Systems, Web Accessibility, Communication.\nFreshers with projects may apply."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer (Fresher) - Kolkata.\nWe are looking for a UI/UX Designer to join a growing team.\nRequired: Figma, Prototyping, User Research.\nGood to have: Typography, Design Systems, Web Accessibility, CSS."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer (Fresher) - Bengaluru.\nWe are looking for a UI/UX Designer to join a growing team.\nRequired: Figma, Prototyping, User Research, Usability Testing, Adobe Photoshop.\nGood to have: Visual Design, CSS."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "Hiring: Trainee UI/UX Designer, Jorhat.\nYou will work with Figma, Prototyping, User Research, HTML. Experience with CSS, Adobe Photoshop is a plus."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "Hiring: Fresher UI/UX Designer, Bengaluru.\nYou will work with Figma, Prototyping, User Research, Usability Testing, Communication, CSS, Adobe Photoshop. Experience with CSS, Adobe Photoshop is a plus."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "Hiring: Fresher UI/UX Designer, Guwahati.\nYou will work with Figma, Wireframing, Prototyping, User Research, Typography. Experience with Visual Design, Web Accessibility, Adobe Photoshop is a plus."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer (Fresher) - Kolkata.\nWe are looking for a UI/UX Designer to join a growing team.\nRequired: Figma, Prototyping, User Research, HTML.\nGood to have: Usability Testing, Typography, Web Accessibility."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer (Trainee) - Tezpur.\nWe are looking for a UI/UX Designer to join a growing team.\nRequired: Figma, Prototyping, User Research, Design Systems, Web Accessibility, CSS.\nGood to have: Usability Testing, Adobe Photoshop."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer (Fresher) - Bengaluru.\nWe are looking for a UI/UX Designer to join a growing team.\nRequired: Figma, Wireframing, Prototyping, User Research, Design Systems, CSS.\nGood to have: Usability Testing."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "UI/UX Designer (Fresher) - Jorhat.\nWe are looking for a UI/UX Designer to join a growing team.\nRequired: Prototyping, Typography, CSS.\nGood to have: Visual Design, Design Systems, Communication."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "Hiring: Trainee UI/UX Designer, Silchar.\nYou will work with Figma, Wireframing, Prototyping, User Research, Usability Testing, Typography. Experience with Web Accessibility, HTML is a plus."
+  },
+  {
+   "role": "UI/UX Designer",
+   "title": "UI/UX Designer",
+   "url": null,
+   "text": "Hiring: Junior UI/UX Designer, Jorhat.\nYou will work with Figma, Prototyping, User Research, Typography, Design Systems. Experience with Visual Design is a plus."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer - Remote (Junior).\nMust know Python, PyTorch, Git, MLOps.\nNice to have: Statistics, Feature Engineering, Linear Algebra.\nFreshers with projects may apply."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer (Trainee) - Guwahati.\nWe are looking for a ML Engineer to join a growing team.\nRequired: Python, Pandas, NumPy, MLOps.\nGood to have: Machine Learning, Statistics."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer - Dibrugarh (Fresher).\nMust know Python, NumPy, PyTorch, Git, MLOps.\nNice to have: Feature Engineering.\nFreshers with projects may apply."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "Hiring: Junior ML Engineer, Kolkata.\nYou will work with Python, PyTorch, TensorFlow, MLOps. Experience with Scikit-learn, Deep Learning, SQL is a plus."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer (Junior) - Bengaluru.\nWe are looking for a ML Engineer to join a growing team.\nRequired: Python, Machine Learning, Statistics, PyTorch, Feature Engineering, Git, MLOps, Linear Algebra.\nGood to have: Docker, Linear Algebra."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer - Silchar (Trainee).\nMust know Python, NumPy, PyTorch, MLOps.\nNice to have: SQL.\nFreshers with projects may apply."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer - Silchar (Trainee).\nMust know Python, PyTorch, MLOps, Docker.\nNice to have: Scikit-learn, SQL.\nFreshers with projects may apply."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer - Kolkata (Junior).\nMust know Python, Statistics, Deep Learning, MLOps.\nNice to have: NumPy, Linear Algebra.\nFreshers with projects may apply."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer (Fresher) - Tezpur.\nWe are looking for a ML Engineer to join a growing team.\nRequired: Python, Machine Learning, Deep Learning, PyTorch, MLOps, Docker.\nGood to have: TensorFlow, SQL."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "Hiring: Fresher ML Engineer, Guwahati.\nYou will work with Python, PyTorch, Feature Engineering, MLOps. Experience with Machine Learning, Deep Learning, Git, Docker is a plus."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer - Bengaluru (Trainee).\nMust know Python, PyTorch, Git, MLOps.\nNice to have: SQL, Feature Engineering.\nFreshers with projects may apply."
+  },
+  {
+   "role": "ML Engineer",
+   "title": "ML Engineer",
+   "url": null,
+   "text": "ML Engineer (Trainee) - Guwahati.\nWe are looking for a ML Engineer to join a growing team.\nRequired: Python, Scikit-learn, PyTorch, Feature Engineering, Git, MLOps, Linear Algebra.\nGood to have: Docker, Linear Algebra."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "Hiring: Fresher DevOps / Cloud Engineer, Tezpur.\nYou will work with Cloud Computing, CI/CD, Shell Scripting, AWS, Kubernetes, Computer Networks, Terraform. Experience with Nginx is a plus."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer (Trainee) - Silchar.\nWe are looking for a DevOps / Cloud Engineer to join a growing team.\nRequired: AWS.\nGood to have: Git, Monitoring and Logging."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer (Fresher) - Guwahati.\nWe are looking for a DevOps / Cloud Engineer to join a growing team.\nRequired: CI/CD, AWS, Kubernetes, Terraform, Monitoring and Logging, Nginx.\nGood to have: Shell Scripting."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "Hiring: Junior DevOps / Cloud Engineer, Tezpur.\nYou will work with Shell Scripting, Kubernetes, Terraform. Experience with Cloud Computing, CI/CD, Monitoring and Logging is a plus."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "Hiring: Fresher DevOps / Cloud Engineer, Bengaluru.\nYou will work with AWS, Kubernetes, Terraform. Experience with Python is a plus."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer - Silchar (Fresher).\nMust know CI/CD, AWS, Kubernetes, Monitoring and Logging, Python.\nNice to have: Shell Scripting, Computer Networks.\nFreshers with projects may apply."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer - Kolkata (Junior).\nMust know Linux, AWS, Kubernetes, Terraform.\nNice to have: Computer Networks, Nginx.\nFreshers with projects may apply."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer - Bengaluru (Junior).\nMust know Linux, Cloud Computing, Docker, AWS, Git, Kubernetes, Terraform.\nNice to have: CI/CD, Shell Scripting, Monitoring and Logging, Python.\nFreshers with projects may apply."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer - Dibrugarh (Junior).\nMust know Linux, Cloud Computing, AWS, Python.\nNice to have: CI/CD, Git, Nginx.\nFreshers with projects may apply."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer (Fresher) - Remote.\nWe are looking for a DevOps / Cloud Engineer to join a growing team.\nRequired: Linux, CI/CD, AWS, Kubernetes, Computer Networks, Terraform, Monitoring and Logging, Nginx.\nGood to have: Jenkins, Nginx."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "Hiring: Fresher DevOps / Cloud Engineer, Dibrugarh.\nYou will work with Docker, CI/CD, Shell Scripting, AWS, Git, Kubernetes, Terraform. Experience with Linux is a plus."
+  },
+  {
+   "role": "DevOps / Cloud Engineer",
+   "title": "DevOps / Cloud Engineer",
+   "url": null,
+   "text": "DevOps / Cloud Engineer (Trainee) - Bengaluru.\nWe are looking for a DevOps / Cloud Engineer to join a growing team.\nRequired: Linux, Shell Scripting, AWS, Kubernetes, Terraform, Jenkins.\nGood to have: Cloud Computing, Computer Networks, Monitoring and Logging."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "Hiring: Fresher QA / Test Engineer, Guwahati.\nYou will work with Selenium, SQL, API Testing, Jira, Postman. Experience with Software Testing, Attention to Detail is a plus."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "Hiring: Trainee QA / Test Engineer, Kolkata.\nYou will work with Selenium, SQL, API Testing, Jira. Experience with Test Case Design is a plus."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer (Junior) - Remote.\nWe are looking for a QA / Test Engineer to join a growing team.\nRequired: Manual Testing, SQL, API Testing, Agile.\nGood to have: Java."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer - Jorhat (Junior).\nMust know Selenium, Attention to Detail.\nNice to have: Agile, Postman.\nFreshers with projects may apply."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer (Fresher) - Remote.\nWe are looking for a QA / Test Engineer to join a growing team.\nRequired: Manual Testing, Test Case Design, Selenium, SQL, API Testing.\nGood to have: Jira."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer (Trainee) - Remote.\nWe are looking for a QA / Test Engineer to join a growing team.\nRequired: Software Testing, Selenium, SQL, API Testing.\nGood to have: Manual Testing, Attention to Detail."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer (Fresher) - Silchar.\nWe are looking for a QA / Test Engineer to join a growing team.\nRequired: Selenium, SQL, API Testing, Agile.\nGood to have: Test Case Design, Jira, Attention to Detail, Postman."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "Hiring: Junior QA / Test Engineer, Dibrugarh.\nYou will work with Manual Testing, Selenium, SQL, API Testing, Unit Testing. Experience with Software Testing, Agile, Postman is a plus."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "Hiring: Fresher QA / Test Engineer, Dibrugarh.\nYou will work with Software Testing, Selenium, SQL, API Testing, Jira. Experience with Agile, Postman is a plus."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer (Fresher) - Jorhat.\nWe are looking for a QA / Test Engineer to join a growing team.\nRequired: Software Testing, Test Case Design, Selenium, SQL, API Testing, Java, Python.\nGood to have: Attention to Detail."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer - Remote (Trainee).\nMust know Selenium, SQL, API Testing, Unit Testing.\nNice to have: Jira.\nFreshers with projects may apply."
+  },
+  {
+   "role": "QA / Test Engineer",
+   "title": "QA / Test Engineer",
+   "url": null,
+   "text": "QA / Test Engineer - Remote (Trainee).\nMust know Manual Testing, Selenium, SQL, API Testing.\nNice to have: Test Case Design, Attention to Detail, Java.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Hiring: Trainee Cybersecurity Analyst, Bengaluru.\nYou will work with Cybersecurity, Linux, SIEM, Incident Response, Cryptography, Firewalls. Experience with Network Security is a plus."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst (Trainee) - Tezpur.\nWe are looking for a Cybersecurity Analyst to join a growing team.\nRequired: Computer Networks, Linux, SIEM, Incident Response, Firewalls.\nGood to have: OWASP Top 10."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst - Jorhat (Fresher).\nMust know Cybersecurity, Computer Networks, Linux, SIEM, Incident Response, OWASP Top 10.\nNice to have: Cryptography, Firewalls.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst - Remote (Trainee).\nMust know Linux, Network Security, Ethical Hacking, SIEM, Incident Response.\nNice to have: OWASP Top 10.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst - Bengaluru (Junior).\nMust know Computer Networks, Linux, Ethical Hacking, Operating Systems, Incident Response, Cryptography.\nNice to have: Cryptography, Firewalls.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst (Trainee) - Silchar.\nWe are looking for a Cybersecurity Analyst to join a growing team.\nRequired: Linux, Network Security, Wireshark, Incident Response, OWASP Top 10.\nGood to have: Computer Networks, Cryptography."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst (Junior) - Tezpur.\nWe are looking for a Cybersecurity Analyst to join a growing team.\nRequired: Ethical Hacking, Wireshark, SIEM, Incident Response, OWASP Top 10, Firewalls.\nGood to have: Python, Cryptography."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Hiring: Trainee Cybersecurity Analyst, Kolkata.\nYou will work with Cybersecurity, Linux, SIEM, OWASP Top 10, Firewalls. Experience with Cryptography, Firewalls is a plus."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst - Bengaluru (Trainee).\nMust know Computer Networks, Linux, Ethical Hacking, SIEM, Incident Response, Python, Cryptography.\nNice to have: Operating Systems.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst - Tezpur (Trainee).\nMust know Linux, Ethical Hacking, SIEM, Incident Response, OWASP Top 10, Python, Firewalls.\nNice to have: Wireshark, Cryptography.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Hiring: Trainee Cybersecurity Analyst, Silchar.\nYou will work with Linux, Incident Response. Experience with OWASP Top 10 is a plus."
+  },
+  {
+   "role": "Cybersecurity Analyst",
+   "title": "Cybersecurity Analyst",
+   "url": null,
+   "text": "Cybersecurity Analyst - Dibrugarh (Junior).\nMust know Ethical Hacking, SIEM, Incident Response, Cryptography.\nNice to have: OWASP Top 10, Python.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Digital Marketing Executive (Junior) - Bengaluru.\nWe are looking for a Digital Marketing Executive to join a growing team.\nRequired: Social Media Marketing, Google Analytics, Google Ads.\nGood to have: Content Writing, Copywriting, Microsoft Excel."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Hiring: Trainee Digital Marketing Executive, Jorhat.\nYou will work with Social Media Marketing, Google Analytics, Google Ads, Canva. Experience with Digital Marketing is a plus."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Digital Marketing Executive - Dibrugarh (Junior).\nMust know SEO, Google Analytics, Copywriting, Communication, Microsoft Excel.\nNice to have: Digital Marketing, Email Marketing.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Hiring: Fresher Digital Marketing Executive, Silchar.\nYou will work with Social Media Marketing, Google Analytics, Canva. Experience with Digital Marketing, SEO, Email Marketing, Copywriting is a plus."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Hiring: Junior Digital Marketing Executive, Silchar.\nYou will work with Google Analytics, Content Writing. Experience with Communication, Assamese Language is a plus."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Digital Marketing Executive (Junior) - Jorhat.\nWe are looking for a Digital Marketing Executive to join a growing team.\nRequired: Social Media Marketing, Google Analytics, Content Writing, Email Marketing, Microsoft Excel.\nGood to have: Microsoft Excel, Assamese Language."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Digital Marketing Executive - Remote (Junior).\nMust know Social Media Marketing, Google Ads, Content Writing, Canva.\nNice to have: Microsoft Excel, Assamese Language.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Digital Marketing Executive - Tezpur (Junior).\nMust know Digital Marketing, Google Analytics, Google Ads, Assamese Language.\nNice to have: Copywriting.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Hiring: Trainee Digital Marketing Executive, Dibrugarh.\nYou will work with Google Analytics, Google Ads. Experience with Communication, Assamese Language is a plus."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Digital Marketing Executive - Kolkata (Junior).\nMust know Google Analytics, Google Ads, Email Marketing, Copywriting, Microsoft Excel, Assamese Language.\nNice to have: Canva, Communication.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Hiring: Fresher Digital Marketing Executive, Kolkata.\nYou will work with Digital Marketing, Social Media Marketing, Google Analytics. Experience with Email Marketing, Assamese Language is a plus."
+  },
+  {
+   "role": "Digital Marketing Executive",
+   "title": "Digital Marketing Executive",
+   "url": null,
+   "text": "Hiring: Fresher Digital Marketing Executive, Tezpur.\nYou will work with SEO, Social Media Marketing, Google Analytics, Google Ads, Content Writing. Experience with Microsoft Excel, Assamese Language is a plus."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Junior) - Guwahati.\nWe are looking for a Content Writer to join a growing team.\nRequired: Content Writing, English Language, Editing and Proofreading, Assamese Language, Time Management.\nGood to have: Social Media Marketing."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer - Dibrugarh (Junior).\nMust know Editing and Proofreading, Assamese Language.\nNice to have: English Language, Research Skills, Social Media Marketing.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Junior) - Kolkata.\nWe are looking for a Content Writer to join a growing team.\nRequired: Editing and Proofreading, SEO, Assamese Language, Time Management.\nGood to have: Content Writing."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Hiring: Trainee Content Writer, Tezpur.\nYou will work with English Language, Editing and Proofreading, SEO, Assamese Language. Experience with Research Skills is a plus."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer - Tezpur (Fresher).\nMust know Research Skills, SEO, Copywriting, Assamese Language, Translation (Assamese-English).\nNice to have: Social Media Marketing, Time Management.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Junior) - Bengaluru.\nWe are looking for a Content Writer to join a growing team.\nRequired: Content Writing, Editing and Proofreading, SEO, Assamese Language, Translation (Assamese-English).\nGood to have: Research Skills, Copywriting, Time Management."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Trainee) - Jorhat.\nWe are looking for a Content Writer to join a growing team.\nRequired: Editing and Proofreading, SEO, Copywriting, Assamese Language, Translation (Assamese-English).\nGood to have: Content Writing, Social Media Marketing."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer - Tezpur (Junior).\nMust know English Language, Editing and Proofreading, SEO, Assamese Language, WordPress.\nNice to have: Copywriting, Translation (Assamese-English).\nFreshers with projects may apply."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Hiring: Trainee Content Writer, Guwahati.\nYou will work with English Language, Editing and Proofreading, SEO, Assamese Language, WordPress, Social Media Marketing. Experience with Copywriting is a plus."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Trainee) - Jorhat.\nWe are looking for a Content Writer to join a growing team.\nRequired: Editing and Proofreading, SEO, Assamese Language, Translation (Assamese-English).\nGood to have: Social Media Marketing, Time Management."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Trainee) - Remote.\nWe are looking for a Content Writer to join a growing team.\nRequired: Editing and Proofreading, SEO, Copywriting, Assamese Language, Translation (Assamese-English), Social Media Marketing.\nGood to have: Social Media Marketing, Time Management."
+  },
+  {
+   "role": "Content Writer",
+   "title": "Content Writer",
+   "url": null,
+   "text": "Content Writer (Junior) - Bengaluru.\nWe are looking for a Content Writer to join a growing team.\nRequired: Editing and Proofreading, Research Skills, SEO, Copywriting, Assamese Language, Social Media Marketing.\nGood to have: Translation (Assamese-English), WordPress."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Civil Engineer - Tezpur (Fresher).\nMust know AutoCAD, STAAD.Pro.\nNice to have: Concrete Technology, GATE Preparation.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Hiring: Trainee Civil Engineer, Silchar.\nYou will work with AutoCAD, Estimation and Costing, Concrete Technology, GIS. Experience with GIS, GATE Preparation is a plus."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Civil Engineer - Bengaluru (Fresher).\nMust know Building Materials and Construction, Estimation and Costing, STAAD.Pro, Geotechnical Engineering.\nNice to have: GIS, GATE Preparation.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Civil Engineer (Trainee) - Guwahati.\nWe are looking for a Civil Engineer to join a growing team.\nRequired: AutoCAD, Estimation and Costing, STAAD.Pro, Quality Control, GATE Preparation.\nGood to have: Surveying, GIS."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Hiring: Trainee Civil Engineer, Guwahati.\nYou will work with AutoCAD, Structural Analysis, Building Materials and Construction, Estimation and Costing, STAAD.Pro, Project Management, Technical Report Writing. Experience with Quality Control is a plus."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Hiring: Trainee Civil Engineer, Bengaluru.\nYou will work with AutoCAD, Surveying, Estimation and Costing, STAAD.Pro, Quality Control, GIS. Experience with GIS, GATE Preparation is a plus."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Hiring: Fresher Civil Engineer, Remote.\nYou will work with AutoCAD, Structural Analysis, Estimation and Costing, STAAD.Pro, Geotechnical Engineering. Experience with Concrete Technology is a plus."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Hiring: Junior Civil Engineer, Silchar.\nYou will work with Estimation and Costing, STAAD.Pro. Experience with Building Materials and Construction, Quality Control, GATE Preparation is a plus."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Hiring: Fresher Civil Engineer, Kolkata.\nYou will work with AutoCAD, Surveying, Estimation and Costing, STAAD.Pro. Experience with Structural Analysis, Concrete Technology is a plus."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Civil Engineer - Guwahati (Trainee).\nMust know AutoCAD, Estimation and Costing, Concrete Technology, Geotechnical Engineering, Project Management.\nNice to have: GIS, GATE Preparation.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Civil Engineer - Jorhat (Trainee).\nMust know AutoCAD, Estimation and Costing, STAAD.Pro, Geotechnical Engineering.\nNice to have: GIS, GATE Preparation.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Civil Engineer",
+   "title": "Civil Engineer",
+   "url": null,
+   "text": "Civil Engineer (Fresher) - Kolkata.\nWe are looking for a Civil Engineer to join a growing team.\nRequired: AutoCAD, Estimation and Costing, STAAD.Pro, GATE Preparation.\nGood to have: Structural Analysis, Surveying, Concrete Technology, Technical Report Writing, Quality Control."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Trainee) - Kolkata.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: PLC and SCADA, Electrical Safety, MATLAB.\nGood to have: GATE Preparation."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Junior) - Remote.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: Power Systems, AutoCAD, Electrical Safety, MATLAB, GATE Preparation.\nGood to have: Instrumentation."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Trainee) - Bengaluru.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: Power Systems, PLC and SCADA, Control Systems, Electrical Safety.\nGood to have: MATLAB, Process Safety (HSE)."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Junior) - Guwahati.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: Electrical Safety.\nGood to have: Control Systems."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer - Guwahati (Junior).\nMust know Power Systems, Electrical Machines, Control Systems, Instrumentation, Electrical Safety, Process Safety (HSE).\nNice to have: Electrical Engineering Fundamentals.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer - Guwahati (Fresher).\nMust know Power Systems, PLC and SCADA, Electrical Safety, GATE Preparation.\nNice to have: Electrical Machines.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Junior) - Kolkata.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: Power Systems, PLC and SCADA, AutoCAD, Electrical Safety, GATE Preparation.\nGood to have: Electrical Engineering Fundamentals, MATLAB, Process Safety (HSE)."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Trainee) - Dibrugarh.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: Power Systems, Electrical Machines, PLC and SCADA, Electrical Safety, Process Safety (HSE), GATE Preparation.\nGood to have: Control Systems, Renewable Energy."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Hiring: Junior Electrical Engineer, Dibrugarh.\nYou will work with Power Systems, PLC and SCADA, Electrical Safety. Experience with Electrical Engineering Fundamentals, Electrical Machines, Instrumentation is a plus."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer - Kolkata (Trainee).\nMust know Power Systems, PLC and SCADA, Electrical Safety, MATLAB, Renewable Energy.\nNice to have: Electrical Machines.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer - Kolkata (Trainee).\nMust know Power Systems, Control Systems, Electrical Safety.\nNice to have: Instrumentation, AutoCAD, MATLAB, GATE Preparation.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Electrical Engineer",
+   "title": "Electrical Engineer",
+   "url": null,
+   "text": "Electrical Engineer (Fresher) - Remote.\nWe are looking for a Electrical Engineer to join a growing team.\nRequired: Electrical Engineering Fundamentals, Power Systems, PLC and SCADA, MATLAB.\nGood to have: Electrical Machines."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Mechanical Engineer - Guwahati (Fresher).\nMust know Mechanical Engineering Fundamentals, AutoCAD, SolidWorks, Quality Control, CNC Machining.\nNice to have: Thermodynamics.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Mechanical Engineer (Fresher) - Kolkata.\nWe are looking for a Mechanical Engineer to join a growing team.\nRequired: AutoCAD, Fluid Mechanics, SolidWorks, Production Engineering, Quality Control.\nGood to have: CNC Machining, Process Safety (HSE)."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Mechanical Engineer (Fresher) - Guwahati.\nWe are looking for a Mechanical Engineer to join a growing team.\nRequired: Thermodynamics, AutoCAD, SolidWorks, Quality Control, ANSYS, GATE Preparation.\nGood to have: Mechanical Engineering Fundamentals, Manufacturing Processes, Process Safety (HSE)."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Mechanical Engineer (Junior) - Guwahati.\nWe are looking for a Mechanical Engineer to join a growing team.\nRequired: Manufacturing Processes, AutoCAD, Fluid Mechanics, SolidWorks, Quality Control, CNC Machining, Process Safety (HSE).\nGood to have: HVAC, GATE Preparation."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Hiring: Junior Mechanical Engineer, Kolkata.\nYou will work with Thermodynamics, AutoCAD, SolidWorks, Quality Control. Experience with Manufacturing Processes, CNC Machining, ANSYS is a plus."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Hiring: Trainee Mechanical Engineer, Remote.\nYou will work with AutoCAD, SolidWorks, Quality Control. Experience with CNC Machining, ANSYS is a plus."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Mechanical Engineer (Trainee) - Silchar.\nWe are looking for a Mechanical Engineer to join a growing team.\nRequired: AutoCAD, SolidWorks, Production Engineering, Quality Control, Process Safety (HSE).\nGood to have: Manufacturing Processes."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Hiring: Fresher Mechanical Engineer, Guwahati.\nYou will work with Manufacturing Processes, AutoCAD, Fluid Mechanics, SolidWorks, Quality Control, Process Safety (HSE). Experience with Production Engineering, CNC Machining, ANSYS is a plus."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Hiring: Trainee Mechanical Engineer, Remote.\nYou will work with Manufacturing Processes, AutoCAD, SolidWorks, CNC Machining. Experience with HVAC, GATE Preparation is a plus."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Hiring: Junior Mechanical Engineer, Kolkata.\nYou will work with Thermodynamics, AutoCAD, SolidWorks, Quality Control, GATE Preparation. Experience with Production Engineering is a plus."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Mechanical Engineer (Junior) - Bengaluru.\nWe are looking for a Mechanical Engineer to join a growing team.\nRequired: AutoCAD, Fluid Mechanics, SolidWorks, Quality Control, CNC Machining.\nGood to have: Thermodynamics."
+  },
+  {
+   "role": "Mechanical Engineer",
+   "title": "Mechanical Engineer",
+   "url": null,
+   "text": "Hiring: Junior Mechanical Engineer, Tezpur.\nYou will work with AutoCAD, SolidWorks, Quality Control. Experience with Mechanical Engineering Fundamentals, Thermodynamics, Fluid Mechanics, Production Engineering, CNC Machining is a plus."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Hiring: Trainee Customer Support Executive (BPO), Remote.\nYou will work with Communication, Hindi, CRM Software. Experience with Computer Knowledge, Adaptability, Time Management is a plus."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) - Kolkata (Junior).\nMust know Hindi, CRM Software.\nNice to have: English Communication, Typing Speed, Problem Solving.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) (Junior) - Bengaluru.\nWe are looking for a Customer Support Executive (BPO) to join a growing team.\nRequired: Communication, Customer Service, CRM Software.\nGood to have: English Communication, Typing Speed, Active Listening."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) - Tezpur (Trainee).\nMust know Communication, English Communication, Hindi.\nNice to have: Time Management.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Hiring: Junior Customer Support Executive (BPO), Dibrugarh.\nYou will work with Communication, Hindi, Assamese Language, CRM Software, Active Listening. Experience with Adaptability, Time Management is a plus."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Hiring: Fresher Customer Support Executive (BPO), Kolkata.\nYou will work with Communication, Customer Service, Hindi, CRM Software, Active Listening. Experience with Adaptability, Time Management is a plus."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) (Trainee) - Bengaluru.\nWe are looking for a Customer Support Executive (BPO) to join a growing team.\nRequired: Communication, Hindi, CRM Software, Active Listening, Time Management.\nGood to have: Computer Knowledge, Assamese Language."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) - Silchar (Fresher).\nMust know Communication, Computer Knowledge, Hindi, Assamese Language, CRM Software, Adaptability, Time Management.\nNice to have: Active Listening.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) - Remote (Junior).\nMust know Communication, English Communication, Computer Knowledge, Hindi, Assamese Language, CRM Software.\nNice to have: Typing Speed, Adaptability.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Customer Support Executive (BPO) - Bengaluru (Junior).\nMust know Communication, Customer Service, Typing Speed, Hindi, CRM Software.\nNice to have: Problem Solving, Time Management.\nFreshers with projects may apply."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Hiring: Junior Customer Support Executive (BPO), Silchar.\nYou will work with Communication, Hindi, CRM Software, Active Listening. Experience with English Communication, Customer Service is a plus."
+  },
+  {
+   "role": "Customer Support Executive (BPO)",
+   "title": "Customer Support Executive (BPO)",
+   "url": null,
+   "text": "Hiring: Junior Customer Support Executive (BPO), Guwahati.\nYou will work with Communication, Customer Service, Computer Knowledge, Hindi, Assamese Language, CRM Software. Experience with English Communication, Typing Speed is a plus."
+  }
+ ]
+}

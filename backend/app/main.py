@@ -39,5 +39,19 @@ def health():
             c.execute(text("SELECT 1"))
     except Exception:  # noqa: BLE001
         db_ok = False
+    from .llm import demo_cache, gateway, providers
+    skipped = providers.GeminiProvider.skipped() if settings.llm_provider == "gemini" else {}
+    chains = {t: providers.models_for(t) for t in ("fast", "smart")} if settings.llm_enabled else {}
+    active = {t: next((m for m in chain if m not in skipped), None) for t, chain in chains.items()}
     return {"ok": db_ok, "db": db_ok, "llm_provider": settings.llm_provider if settings.llm_enabled else "mock",
-            "embeddings": settings.embeddings_backend}
+            "embeddings": settings.embeddings_backend,
+            "llm": {
+                "models": chains, "active_model": active,
+                "openrouter": settings.openrouter_enabled,
+                "quota": {"skipped_models": skipped, "hints": providers.STATUS["quota_hints"]},
+                "last_error": providers.STATUS["last_error"],
+                "demo_cache": {"mode": settings.demo_cache_mode,
+                               "entries": len(demo_cache.entries()) if settings.demo_cache_mode != "off" else None},
+                "last_call": {"task": gateway.LAST["task"], "source": gateway.LAST["source"],
+                              "model": providers.STATUS["last_model"]},
+            }}

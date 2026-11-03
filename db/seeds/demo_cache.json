@@ -1,0 +1,4 @@
+{
+ "note": "Recorded real model answers for offline demo replay (LLM_DEMO_CACHE=replay). Empty until python -m scripts.record_demo is run with a real LLM key.",
+ "entries": []
+}

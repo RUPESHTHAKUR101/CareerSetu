@@ -97,7 +97,7 @@ def test_db_extensions_unicode_and_trigram(client):
         assert hit == "Python"
         counts = db.execute(text("SELECT (SELECT count(*) FROM roles), (SELECT count(*) FROM jobs), "
                                  "(SELECT count(*) FROM skill_taxonomy), (SELECT count(*) FROM translit_overrides)")).one()
-        assert counts[0] == 8 and counts[1] == 50 and counts[2] >= 150 and counts[3] >= 100
+        assert counts[0] >= 18 and counts[1] == 50 and counts[2] >= 300 and counts[3] >= 100
 
 
 def test_errors_are_bilingual(client):

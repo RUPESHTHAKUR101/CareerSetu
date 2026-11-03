@@ -98,3 +98,41 @@ class DraftOut(BaseModel):
 
 class TranslitOut(BaseModel):
     candidates: list[str]
+
+
+class OutreachOut(BaseModel):
+    subject: str | None = None
+    body: str
+    claims: list[Claim]
+
+
+class CareerReason(BaseModel):
+    id: str
+    reason: str
+
+
+class CareerReasons(BaseModel):
+    reasons: list[CareerReason]
+
+
+class InterviewQuestion(BaseModel):
+    question: str
+    tip: str = ""
+
+
+class InterviewQuestions(BaseModel):
+    questions: list[InterviewQuestion] = Field(min_length=1, max_length=8)
+
+
+class InterviewFeedback(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    feedback: str
+    better_answer: str = ""
+
+    @field_validator("rating", mode="before")
+    @classmethod
+    def _clamp(cls, v):
+        try:
+            return max(1, min(5, int(v)))
+        except (TypeError, ValueError):
+            return 3

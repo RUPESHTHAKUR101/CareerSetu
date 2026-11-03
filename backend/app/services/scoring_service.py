@@ -15,10 +15,11 @@ from ..core.errors import AppError
 from ..llm import gateway
 from ..llm.untrusted import neutralise_lines, numbered
 from ..models import (
-    Resume, ResumeScore, ResumeSkill, Role, RoleSkill, ScoringConfig, SkillAlias, SkillTaxonomy, User,
+    Resume, ResumeScore, RoleMarketSnapshot, ResumeSkill, Role, RoleSkill, ScoringConfig, SkillAlias, SkillTaxonomy, User,
 )
 from ..scoring import texts
 from ..scoring.engine import ResumeFacts, ResumeSkill as RS, RoleProfile, RoleSkill as RoleSk, Rubric, ScoringEngine
+from . import market
 from .resumes import current_resume
 
 
@@ -39,12 +40,17 @@ def role_profile(db: Session, role: Role) -> RoleProfile:
     for a, sid, script in db.execute(select(SkillAlias.alias, SkillAlias.skill_id, SkillAlias.script)
                                      .where(SkillAlias.skill_id.in_(ids))).all():
         aliases.setdefault(sid, []).append(a)
-    skills = [RoleSk(skill_id=str(s.id), name_en=s.name_en, name_as=s.name_as, weight=float(rs.weight),
+    # Market-adaptive weights: the latest snapshot's calibrated weights (within +/-30% of the curated baseline).
+    snap = market.latest_snapshot(db, role.id)
+    calibrated = market.calibrated_weights(snap)
+    skills = [RoleSk(skill_id=str(s.id), name_en=s.name_en, name_as=s.name_as,
+                     weight=calibrated.get(str(s.id), float(rs.weight)),
                      must_have=rs.must_have, aliases=aliases.get(s.id, [])) for rs, s in rows]
     skills.sort(key=lambda x: (-x.weight, x.name_en))
     return RoleProfile(role_id=str(role.id), title_en=role.title_en, title_as=role.title_as, role_family=role.role_family,
                        skills=skills, config=role.config or {}, weights=cfg.weights, config_id=str(cfg.id),
-                       config_version=cfg.version, confidence="medium")
+                       config_version=cfg.version, snapshot_id=str(snap.id) if snap else None,
+                       confidence=snap.confidence if snap else "medium")
 
 
 def resume_facts(db: Session, resume: Resume, role: RoleProfile, user_id: str | None = None) -> ResumeFacts:
@@ -76,7 +82,8 @@ def resume_facts(db: Session, resume: Resume, role: RoleProfile, user_id: str | 
                        contact=dict(p.get("contact") or {}), is_text_profile=p.get("source") == "text")
 
 
-def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_id: str | None) -> str:
+def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_id: str | None) -> tuple[str, str]:
+    """The explanation text in `lang`, and where it came from (live | cache | fallback)."""
     summary = {
         "as": texts.summary_lines("as", float(score.total), role, score.components, score.top_fixes),
         "en": texts.summary_lines("en", float(score.total), role, score.components, score.top_fixes),
@@ -93,7 +100,9 @@ def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_i
         "summary_lines": summary,
     }
     res = gateway.generate("score_explain", inputs, lang, user_id=user_id)
-    return res.output if isinstance(res.output, str) and res.output.strip() else "\n".join(summary[lang])
+    if isinstance(res.output, str) and res.output.strip():
+        return res.output, gateway.public_source(res.source)
+    return "\n".join(summary[lang]), "fallback"
 
 
 def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id: uuid.UUID | None = None,
@@ -113,12 +122,14 @@ def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id:
                            "confidence": data["confidence"], "config_version": profile.config_version,
                            "rubric_source": facts.rubric.source, "hidden_text_found": bool(facts.hidden_text)}
     score = ResumeScore(resume_id=resume.id, role_id=role.id, job_id=job_id, config_id=uuid.UUID(profile.config_id),
+                        snapshot_id=uuid.UUID(profile.snapshot_id) if profile.snapshot_id else None,
                         total=result.total, components=components, top_fixes=data["top_fixes"])
     db.add(score)
     db.flush()
     comps = {k: v for k, v in components.items() if not k.startswith("_")}
     view_score = _ScoreView(score, comps)
-    text = explain(view_score, role, lang, data, str(user.id))
+    text, source = explain(view_score, role, lang, data, str(user.id))
+    components["_meta"]["explain_source"] = {lang: source}
     if lang == "as":
         score.explanation_as = text
     else:
@@ -140,11 +151,15 @@ def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None =
     meta = score.components.get("_meta", {})
     explanation = score.explanation_as if lang == "as" else score.explanation_en
     if not explanation:
-        explanation = explain(_ScoreView(score, comps), role, lang, meta, user_id)
+        explanation, source = explain(_ScoreView(score, comps), role, lang, meta, user_id)
         if lang == "as":
             score.explanation_as = explanation
         else:
             score.explanation_en = explanation
+        new_components = dict(score.components)
+        new_components["_meta"] = {**meta, "explain_source": {**(meta.get("explain_source") or {}), lang: source}}
+        score.components = new_components
+        meta = new_components["_meta"]
         db.commit()
     i = 1 if lang == "as" else 0
     return {
@@ -159,5 +174,7 @@ def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None =
         "confidence": meta.get("confidence"), "config_version": meta.get("config_version"),
         "rubric_source": meta.get("rubric_source"), "hidden_text_found": meta.get("hidden_text_found", False),
         "explanation": explanation,
+        "explanation_source": (meta.get("explain_source") or {}).get(lang, "live"),
+        "market": market.snapshot_view(db.get(RoleMarketSnapshot, score.snapshot_id) if score.snapshot_id else None, lang),
         "created_at": score.created_at.isoformat() if score.created_at else None,
     }

@@ -93,10 +93,14 @@ class ChatMessageIn(_NFC):
     lang: Lang | None = None
 
 
-class DraftIn(BaseModel):
-    job_id: str
-    draft_type: Literal["cover_letter", "cold_email"] = "cover_letter"
-    tone: Literal["formal", "friendly"] = "formal"
+class DraftIn(_NFC):
+    job_id: str | None = None
+    company: str | None = Field(default=None, max_length=160)   # target a company without a specific opening
+    title: str | None = Field(default=None, max_length=160)
+    recipient: str | None = Field(default=None, max_length=120)
+    draft_type: Literal["cover_letter", "cold_email", "linkedin_note", "referral_request", "follow_up",
+                        "thank_you"] = "cover_letter"
+    tone: Literal["formal", "warm", "concise", "friendly"] = "formal"
     lang: Lang | None = None
 
 
@@ -124,6 +128,25 @@ class AdminJobIn(_NFC):
 
 class ApplicationIn(BaseModel):
     job_id: str
-    stage: Literal["saved", "applied", "screening", "interview", "offer", "rejected"] = "saved"
+    stage: Literal["saved", "drafted", "applied", "screening", "interview", "offer", "rejected"] = "saved"
     notes: str | None = Field(default=None, max_length=2000)
     deadline: str | None = None
+
+
+class ProgressIn(BaseModel):
+    week: int = Field(ge=1, le=52)
+    goal_index: int = Field(ge=0, le=50)
+    done: bool = True
+
+
+class InterviewQIn(BaseModel):
+    role_id: str | None = None
+    lang: Lang | None = None
+
+
+class InterviewFeedbackIn(_NFC):
+    role_id: str | None = None
+    question: str = Field(min_length=3, max_length=500)
+    tip: str = Field(default="", max_length=300)
+    answer: str = Field(min_length=1, max_length=2000)
+    lang: Lang | None = None

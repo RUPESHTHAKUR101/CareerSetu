@@ -1,95 +1,2643 @@
 {
-"scoring_configs": [
-  {"role_family": "tech", "version": 1, "weights": {"skill_coverage": 0.35, "evidence_strength": 0.20, "recency_depth": 0.10, "role_signals": 0.10, "parseability": 0.10, "language_clarity": 0.05, "completeness": 0.10}},
-  {"role_family": "design", "version": 1, "weights": {"skill_coverage": 0.30, "evidence_strength": 0.20, "recency_depth": 0.10, "role_signals": 0.15, "parseability": 0.10, "language_clarity": 0.05, "completeness": 0.10}},
-  {"role_family": "govt", "version": 1, "weights": {"skill_coverage": 0.35, "evidence_strength": 0.10, "recency_depth": 0.05, "role_signals": 0.25, "parseability": 0.10, "language_clarity": 0.05, "completeness": 0.10}},
-  {"role_family": "psu", "version": 1, "weights": {"skill_coverage": 0.30, "evidence_strength": 0.15, "recency_depth": 0.10, "role_signals": 0.20, "parseability": 0.10, "language_clarity": 0.05, "completeness": 0.10}},
-  {"role_family": "banking", "version": 1, "weights": {"skill_coverage": 0.35, "evidence_strength": 0.10, "recency_depth": 0.05, "role_signals": 0.20, "parseability": 0.10, "language_clarity": 0.10, "completeness": 0.10}},
-  {"role_family": "tea", "version": 1, "weights": {"skill_coverage": 0.30, "evidence_strength": 0.15, "recency_depth": 0.10, "role_signals": 0.20, "parseability": 0.10, "language_clarity": 0.05, "completeness": 0.10}}
-],
-"roles": [
-  {"title_en": "Data Analyst", "title_as": "ডাটা এনালিষ্ট", "role_family": "tech", "region": "IN",
-   "config": {"weeks": 8, "signals": [
-     {"key": "portfolio", "label_en": "a GitHub or Kaggle link with your analysis work", "label_as": "আপোনাৰ বিশ্লেষণৰ কামৰ GitHub বা Kaggle লিংক", "any": ["github.com", "kaggle.com"], "points": 1},
-     {"key": "projects", "label_en": "a Projects section", "label_as": "এটা Projects শিতান", "section": "projects", "points": 1},
-     {"key": "internship", "label_en": "an internship or real data work", "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ ডাটাৰ কাম", "any": ["intern", "internship", "ইণ্টাৰ্নশ্বিপ", "ইণ্টাৰ্ণশ্বিপ"], "points": 1},
-     {"key": "certification", "label_en": "a certificate (NPTEL, Coursera, Google)", "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, Google)", "any": ["certif", "nptel", "coursera", "প্ৰমাণপত্ৰ"], "points": 1}],
+ "scoring_configs": [
+  {
+   "role_family": "tech",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.35,
+    "evidence_strength": 0.2,
+    "recency_depth": 0.1,
+    "role_signals": 0.1,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "design",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.3,
+    "evidence_strength": 0.2,
+    "recency_depth": 0.1,
+    "role_signals": 0.15,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "govt",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.35,
+    "evidence_strength": 0.1,
+    "recency_depth": 0.05,
+    "role_signals": 0.25,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "psu",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.3,
+    "evidence_strength": 0.15,
+    "recency_depth": 0.1,
+    "role_signals": 0.2,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "banking",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.35,
+    "evidence_strength": 0.1,
+    "recency_depth": 0.05,
+    "role_signals": 0.2,
+    "parseability": 0.1,
+    "language_clarity": 0.1,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "tea",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.3,
+    "evidence_strength": 0.15,
+    "recency_depth": 0.1,
+    "role_signals": 0.2,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "core",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.35,
+    "evidence_strength": 0.2,
+    "recency_depth": 0.1,
+    "role_signals": 0.15,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.05
+   }
+  },
+  {
+   "role_family": "marketing",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.3,
+    "evidence_strength": 0.2,
+    "recency_depth": 0.1,
+    "role_signals": 0.15,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "education",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.35,
+    "evidence_strength": 0.1,
+    "recency_depth": 0.05,
+    "role_signals": 0.25,
+    "parseability": 0.1,
+    "language_clarity": 0.05,
+    "completeness": 0.1
+   }
+  },
+  {
+   "role_family": "services",
+   "version": 1,
+   "weights": {
+    "skill_coverage": 0.35,
+    "evidence_strength": 0.15,
+    "recency_depth": 0.05,
+    "role_signals": 0.15,
+    "parseability": 0.1,
+    "language_clarity": 0.1,
+    "completeness": 0.1
+   }
+  }
+ ],
+ "roles": [
+  {
+   "title_en": "Data Analyst",
+   "title_as": "ডাটা এনালিষ্ট",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 8,
+    "signals": [
+     {
+      "key": "portfolio",
+      "label_en": "a GitHub or Kaggle link with your analysis work",
+      "label_as": "আপোনাৰ বিশ্লেষণৰ কামৰ GitHub বা Kaggle লিংক",
+      "any": [
+       "github.com",
+       "kaggle.com"
+      ],
+      "points": 1
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "section": "projects",
+      "points": 1
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real data work",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ ডাটাৰ কাম",
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "ইণ্টাৰ্ণশ্বিপ"
+      ],
+      "points": 1
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, Google)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, Google)",
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "প্ৰমাণপত্ৰ"
+      ],
+      "points": 1
+     }
+    ],
     "notes_en": "Entry-level analyst roles test SQL and Excel first, then a visualisation tool.",
-    "notes_as": "আৰম্ভণি স্তৰৰ এনালিষ্ট পদত প্ৰথমে SQL আৰু Excel পৰীক্ষা কৰা হয়, তাৰ পিছত এটা ভিজুৱেলাইজেচন টুল।"},
-   "skills": [["SQL", 0.9, true], ["Microsoft Excel", 0.85, true], ["Python", 0.75, true], ["Statistics", 0.7, true],
-              ["Power BI", 0.7, false], ["Data Visualization", 0.6, false], ["Pandas", 0.5, false], ["Data Cleaning", 0.5, false],
-              ["Tableau", 0.4, false], ["Communication", 0.5, false], ["Problem Solving", 0.4, false], ["Machine Learning", 0.3, false]]},
-  {"title_en": "Software Developer", "title_as": "ছফ্টৱেৰ ডেভেলপাৰ", "role_family": "tech", "region": "IN",
-   "config": {"weeks": 10, "signals": [
-     {"key": "github", "label_en": "a GitHub profile link", "label_as": "এটা GitHub প্ৰ'ফাইল লিংক", "any": ["github.com"], "points": 1},
-     {"key": "projects", "label_en": "a Projects section", "label_as": "এটা Projects শিতান", "section": "projects", "points": 1},
-     {"key": "internship", "label_en": "an internship", "label_as": "এটা ইণ্টাৰ্নশ্বিপ", "any": ["intern", "internship", "ইণ্টাৰ্নশ্বিপ"], "points": 1},
-     {"key": "coding_practice", "label_en": "coding practice (LeetCode, CodeChef, hackathons)", "label_as": "ক'ডিং অনুশীলন (LeetCode, CodeChef, হেকাথন)", "any": ["leetcode", "codechef", "codeforces", "hackerrank", "hackathon"], "points": 1}],
+    "notes_as": "আৰম্ভণি স্তৰৰ এনালিষ্ট পদত প্ৰথমে SQL আৰু Excel পৰীক্ষা কৰা হয়, তাৰ পিছত এটা ভিজুৱেলাইজেচন টুল।"
+   },
+   "skills": [
+    [
+     "SQL",
+     0.9,
+     true
+    ],
+    [
+     "Microsoft Excel",
+     0.85,
+     true
+    ],
+    [
+     "Python",
+     0.75,
+     true
+    ],
+    [
+     "Statistics",
+     0.7,
+     true
+    ],
+    [
+     "Power BI",
+     0.7,
+     false
+    ],
+    [
+     "Data Visualization",
+     0.6,
+     false
+    ],
+    [
+     "Pandas",
+     0.5,
+     false
+    ],
+    [
+     "Data Cleaning",
+     0.5,
+     false
+    ],
+    [
+     "Tableau",
+     0.4,
+     false
+    ],
+    [
+     "Communication",
+     0.5,
+     false
+    ],
+    [
+     "Problem Solving",
+     0.4,
+     false
+    ],
+    [
+     "Machine Learning",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Software Developer",
+   "title_as": "ছফ্টৱেৰ ডেভেলপাৰ",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "github",
+      "label_en": "a GitHub profile link",
+      "label_as": "এটা GitHub প্ৰ'ফাইল লিংক",
+      "any": [
+       "github.com"
+      ],
+      "points": 1
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "section": "projects",
+      "points": 1
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ",
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ"
+      ],
+      "points": 1
+     },
+     {
+      "key": "coding_practice",
+      "label_en": "coding practice (LeetCode, CodeChef, hackathons)",
+      "label_as": "ক'ডিং অনুশীলন (LeetCode, CodeChef, হেকাথন)",
+      "any": [
+       "leetcode",
+       "codechef",
+       "codeforces",
+       "hackerrank",
+       "hackathon"
+      ],
+      "points": 1
+     }
+    ],
     "notes_en": "Campus drives test DSA, one programming language in depth, DBMS, OS and networks.",
-    "notes_as": "কেম্পাছ নিযুক্তিত DSA, এটা প্ৰগ্ৰেমিং ভাষাৰ গভীৰ জ্ঞান, DBMS, OS আৰু নেটৱৰ্ক পৰীক্ষা কৰা হয়।"},
-   "skills": [["Data Structures and Algorithms", 0.9, true], ["Object-Oriented Programming", 0.8, true], ["Git", 0.7, true],
-              ["Java", 0.6, false], ["Python", 0.6, false], ["C++", 0.5, false], ["SQL", 0.6, false], ["DBMS", 0.5, false],
-              ["REST APIs", 0.5, false], ["Operating Systems", 0.4, false], ["Computer Networks", 0.4, false],
-              ["Problem Solving", 0.6, false], ["Linux", 0.4, false], ["Unit Testing", 0.3, false], ["System Design", 0.3, false]]},
-  {"title_en": "Web Developer", "title_as": "ৱেব ডেভেলপাৰ", "role_family": "tech", "region": "IN",
-   "config": {"weeks": 8, "signals": [
-     {"key": "portfolio", "label_en": "a live portfolio or project link", "label_as": "এটা লাইভ পৰ্টফ'লিঅ' বা প্ৰকল্পৰ লিংক", "any": ["portfolio", "netlify", "vercel", "github.io", "pages.dev"], "points": 1},
-     {"key": "github", "label_en": "a GitHub profile link", "label_as": "এটা GitHub প্ৰ'ফাইল লিংক", "any": ["github.com"], "points": 1},
-     {"key": "projects", "label_en": "a Projects section", "label_as": "এটা Projects শিতান", "section": "projects", "points": 1}]},
-   "skills": [["HTML", 0.9, true], ["CSS", 0.9, true], ["JavaScript", 0.9, true], ["Git", 0.6, true], ["React", 0.7, false],
-              ["Responsive Design", 0.6, false], ["Node.js", 0.5, false], ["REST APIs", 0.5, false], ["TypeScript", 0.3, false],
-              ["Tailwind CSS", 0.3, false], ["MongoDB", 0.3, false], ["SQL", 0.3, false]]},
-  {"title_en": "APSC CCE", "title_as": "APSC CCE (অসম লোকসেৱা আয়োগৰ সন্মিলিত প্ৰতিযোগিতামূলক পৰীক্ষা)", "role_family": "govt", "region": "Assam",
-   "config": {"weeks": 12, "signals": [
-     {"key": "graduate", "label_en": "your graduation degree", "label_as": "আপোনাৰ স্নাতক ডিগ্ৰী", "any": ["b.a", "b.sc", "b.com", "b.tech", "bca", "bachelor", "graduat", "স্নাতক"], "points": 2},
-     {"key": "assamese", "label_en": "Assamese language knowledge", "label_as": "অসমীয়া ভাষাৰ জ্ঞান", "any": ["assamese", "অসমীয়া"], "points": 1},
-     {"key": "practice", "label_en": "mock tests or current-affairs practice", "label_as": "মক টেষ্ট বা সাম্প্ৰতিক ঘটনাৰ অনুশীলন", "any": ["mock test", "current affairs", "newspaper", "মক টেষ্ট"], "points": 1},
-     {"key": "service", "label_en": "NCC, NSS or volunteering", "label_as": "NCC, NSS বা স্বেচ্ছাসেৱা", "any": ["ncc", "nss", "volunteer", "স্বেচ্ছাসেৱক", "স্বেচ্ছাসেৱা"], "points": 1}],
+    "notes_as": "কেম্পাছ নিযুক্তিত DSA, এটা প্ৰগ্ৰেমিং ভাষাৰ গভীৰ জ্ঞান, DBMS, OS আৰু নেটৱৰ্ক পৰীক্ষা কৰা হয়।"
+   },
+   "skills": [
+    [
+     "Data Structures and Algorithms",
+     0.9,
+     true
+    ],
+    [
+     "Object-Oriented Programming",
+     0.8,
+     true
+    ],
+    [
+     "Git",
+     0.7,
+     true
+    ],
+    [
+     "Java",
+     0.6,
+     false
+    ],
+    [
+     "Python",
+     0.6,
+     false
+    ],
+    [
+     "C++",
+     0.5,
+     false
+    ],
+    [
+     "SQL",
+     0.6,
+     false
+    ],
+    [
+     "DBMS",
+     0.5,
+     false
+    ],
+    [
+     "REST APIs",
+     0.5,
+     false
+    ],
+    [
+     "Operating Systems",
+     0.4,
+     false
+    ],
+    [
+     "Computer Networks",
+     0.4,
+     false
+    ],
+    [
+     "Problem Solving",
+     0.6,
+     false
+    ],
+    [
+     "Linux",
+     0.4,
+     false
+    ],
+    [
+     "Unit Testing",
+     0.3,
+     false
+    ],
+    [
+     "System Design",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Web Developer",
+   "title_as": "ৱেব ডেভেলপাৰ",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 8,
+    "signals": [
+     {
+      "key": "portfolio",
+      "label_en": "a live portfolio or project link",
+      "label_as": "এটা লাইভ পৰ্টফ'লিঅ' বা প্ৰকল্পৰ লিংক",
+      "any": [
+       "portfolio",
+       "netlify",
+       "vercel",
+       "github.io",
+       "pages.dev"
+      ],
+      "points": 1
+     },
+     {
+      "key": "github",
+      "label_en": "a GitHub profile link",
+      "label_as": "এটা GitHub প্ৰ'ফাইল লিংক",
+      "any": [
+       "github.com"
+      ],
+      "points": 1
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "section": "projects",
+      "points": 1
+     }
+    ]
+   },
+   "skills": [
+    [
+     "HTML",
+     0.9,
+     true
+    ],
+    [
+     "CSS",
+     0.9,
+     true
+    ],
+    [
+     "JavaScript",
+     0.9,
+     true
+    ],
+    [
+     "Git",
+     0.6,
+     true
+    ],
+    [
+     "React",
+     0.7,
+     false
+    ],
+    [
+     "Responsive Design",
+     0.6,
+     false
+    ],
+    [
+     "Node.js",
+     0.5,
+     false
+    ],
+    [
+     "REST APIs",
+     0.5,
+     false
+    ],
+    [
+     "TypeScript",
+     0.3,
+     false
+    ],
+    [
+     "Tailwind CSS",
+     0.3,
+     false
+    ],
+    [
+     "MongoDB",
+     0.3,
+     false
+    ],
+    [
+     "SQL",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "APSC CCE",
+   "title_as": "APSC CCE (অসম লোকসেৱা আয়োগৰ সন্মিলিত প্ৰতিযোগিতামূলক পৰীক্ষা)",
+   "role_family": "govt",
+   "region": "Assam",
+   "config": {
+    "weeks": 12,
+    "signals": [
+     {
+      "key": "graduate",
+      "label_en": "your graduation degree",
+      "label_as": "আপোনাৰ স্নাতক ডিগ্ৰী",
+      "any": [
+       "b.a",
+       "b.sc",
+       "b.com",
+       "b.tech",
+       "bca",
+       "bachelor",
+       "graduat",
+       "স্নাতক"
+      ],
+      "points": 2
+     },
+     {
+      "key": "assamese",
+      "label_en": "Assamese language knowledge",
+      "label_as": "অসমীয়া ভাষাৰ জ্ঞান",
+      "any": [
+       "assamese",
+       "অসমীয়া"
+      ],
+      "points": 1
+     },
+     {
+      "key": "practice",
+      "label_en": "mock tests or current-affairs practice",
+      "label_as": "মক টেষ্ট বা সাম্প্ৰতিক ঘটনাৰ অনুশীলন",
+      "any": [
+       "mock test",
+       "current affairs",
+       "newspaper",
+       "মক টেষ্ট"
+      ],
+      "points": 1
+     },
+     {
+      "key": "service",
+      "label_en": "NCC, NSS or volunteering",
+      "label_as": "NCC, NSS বা স্বেচ্ছাসেৱা",
+      "any": [
+       "ncc",
+       "nss",
+       "volunteer",
+       "স্বেচ্ছাসেৱক",
+       "স্বেচ্ছাসেৱা"
+      ],
+      "points": 1
+     }
+    ],
     "notes_en": "Prelims (General Studies + CSAT), Mains (written papers including Assamese/English and essay) and interview. Check age limits and dates in the latest official APSC notification at apsc.nic.in.",
-    "notes_as": "প্ৰাৰম্ভিক (General Studies আৰু CSAT), মুখ্য (অসমীয়া/ইংৰাজী আৰু ৰচনাকে ধৰি লিখিত পৰীক্ষা) আৰু সাক্ষাৎকাৰ। বয়সৰ সীমা আৰু তাৰিখ apsc.nic.in ৰ শেহতীয়া চৰকাৰী জাননীত চাওক।"},
-   "skills": [["General Studies", 0.9, true], ["Assam History", 0.8, true], ["Indian Polity", 0.8, true], ["Current Affairs", 0.8, true],
-              ["Assam Geography", 0.7, true], ["Indian Economy", 0.7, false], ["CSAT Aptitude", 0.6, false], ["Essay Writing", 0.6, false],
-              ["Answer Writing", 0.6, false], ["Assamese Language", 0.6, false], ["Ethics and Integrity", 0.5, false],
-              ["Environment and Ecology", 0.5, false], ["Science and Technology", 0.4, false]]},
-  {"title_en": "Oil India Graduate Trainee", "title_as": "অইল ইণ্ডিয়া গ্ৰেজুৱেট ট্ৰেইনী", "role_family": "psu", "region": "Assam",
-   "config": {"weeks": 10, "signals": [
-     {"key": "gate", "label_en": "a GATE score", "label_as": "GATE স্ক'ৰ", "any": ["gate"], "points": 2},
-     {"key": "engineering", "label_en": "an engineering degree", "label_as": "অভিযান্ত্ৰিক ডিগ্ৰী", "any": ["b.tech", "b.e", "engineering", "অভিযান্ত্ৰিক"], "points": 1},
-     {"key": "industry", "label_en": "industrial training or a PSU internship", "label_as": "ঔদ্যোগিক প্ৰশিক্ষণ বা PSU ইণ্টাৰ্নশ্বিপ", "any": ["ongc", "oil india", "nrl", "iocl", "bcpl", "industrial training", "intern"], "points": 1},
-     {"key": "safety", "label_en": "a safety (HSE) course", "label_as": "সুৰক্ষা (HSE) পাঠ্যক্ৰম", "any": ["hse", "safety"], "points": 1}],
+    "notes_as": "প্ৰাৰম্ভিক (General Studies আৰু CSAT), মুখ্য (অসমীয়া/ইংৰাজী আৰু ৰচনাকে ধৰি লিখিত পৰীক্ষা) আৰু সাক্ষাৎকাৰ। বয়সৰ সীমা আৰু তাৰিখ apsc.nic.in ৰ শেহতীয়া চৰকাৰী জাননীত চাওক।"
+   },
+   "skills": [
+    [
+     "General Studies",
+     0.9,
+     true
+    ],
+    [
+     "Assam History",
+     0.8,
+     true
+    ],
+    [
+     "Indian Polity",
+     0.8,
+     true
+    ],
+    [
+     "Current Affairs",
+     0.8,
+     true
+    ],
+    [
+     "Assam Geography",
+     0.7,
+     true
+    ],
+    [
+     "Indian Economy",
+     0.7,
+     false
+    ],
+    [
+     "CSAT Aptitude",
+     0.6,
+     false
+    ],
+    [
+     "Essay Writing",
+     0.6,
+     false
+    ],
+    [
+     "Answer Writing",
+     0.6,
+     false
+    ],
+    [
+     "Assamese Language",
+     0.6,
+     false
+    ],
+    [
+     "Ethics and Integrity",
+     0.5,
+     false
+    ],
+    [
+     "Environment and Ecology",
+     0.5,
+     false
+    ],
+    [
+     "Science and Technology",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Oil India Graduate Trainee",
+   "title_as": "অইল ইণ্ডিয়া গ্ৰেজুৱেট ট্ৰেইনী",
+   "role_family": "psu",
+   "region": "Assam",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "gate",
+      "label_en": "a GATE score",
+      "label_as": "GATE স্ক'ৰ",
+      "any": [
+       "gate"
+      ],
+      "points": 2
+     },
+     {
+      "key": "engineering",
+      "label_en": "an engineering degree",
+      "label_as": "অভিযান্ত্ৰিক ডিগ্ৰী",
+      "any": [
+       "b.tech",
+       "b.e",
+       "engineering",
+       "অভিযান্ত্ৰিক"
+      ],
+      "points": 1
+     },
+     {
+      "key": "industry",
+      "label_en": "industrial training or a PSU internship",
+      "label_as": "ঔদ্যোগিক প্ৰশিক্ষণ বা PSU ইণ্টাৰ্নশ্বিপ",
+      "any": [
+       "ongc",
+       "oil india",
+       "nrl",
+       "iocl",
+       "bcpl",
+       "industrial training",
+       "intern"
+      ],
+      "points": 1
+     },
+     {
+      "key": "safety",
+      "label_en": "a safety (HSE) course",
+      "label_as": "সুৰক্ষা (HSE) পাঠ্যক্ৰম",
+      "any": [
+       "hse",
+       "safety"
+      ],
+      "points": 1
+     }
+    ],
     "notes_en": "PSU graduate trainee hiring usually shortlists on GATE score or a written test; check the official Oil India notification.",
-    "notes_as": "PSU গ্ৰেজুৱেট ট্ৰেইনী নিযুক্তিত সাধাৰণতে GATE স্ক'ৰ বা লিখিত পৰীক্ষাৰ ভিত্তিত বাছনি কৰা হয়; অইল ইণ্ডিয়াৰ চৰকাৰী জাননী চাওক।"},
-   "skills": [["Process Safety (HSE)", 0.6, true], ["Thermodynamics", 0.6, true], ["Fluid Mechanics", 0.6, true],
-              ["Petroleum Engineering", 0.7, false], ["Drilling Engineering", 0.5, false], ["Mechanical Engineering Fundamentals", 0.5, false],
-              ["Reservoir Engineering", 0.4, false], ["Problem Solving", 0.5, false], ["Technical Report Writing", 0.4, false],
-              ["Communication", 0.4, false], ["Teamwork", 0.4, false], ["AutoCAD", 0.3, false], ["MATLAB", 0.3, false]]},
-  {"title_en": "Bank PO", "title_as": "বেংক PO (প্ৰবেচনেৰী অফিচাৰ)", "role_family": "banking", "region": "IN",
-   "config": {"weeks": 12, "signals": [
-     {"key": "graduate", "label_en": "your graduation degree", "label_as": "আপোনাৰ স্নাতক ডিগ্ৰী", "any": ["b.a", "b.sc", "b.com", "b.tech", "bca", "bachelor", "graduat", "স্নাতক"], "points": 2},
-     {"key": "mock_tests", "label_en": "mock test practice", "label_as": "মক টেষ্টৰ অনুশীলন", "any": ["mock test", "mock tests", "মক টেষ্ট"], "points": 1},
-     {"key": "computer", "label_en": "a computer course (MS Office, Tally)", "label_as": "কম্পিউটাৰ পাঠ্যক্ৰম (MS Office, Tally)", "any": ["ms office", "tally", "computer course", "dca"], "points": 1}],
+    "notes_as": "PSU গ্ৰেজুৱেট ট্ৰেইনী নিযুক্তিত সাধাৰণতে GATE স্ক'ৰ বা লিখিত পৰীক্ষাৰ ভিত্তিত বাছনি কৰা হয়; অইল ইণ্ডিয়াৰ চৰকাৰী জাননী চাওক।"
+   },
+   "skills": [
+    [
+     "Process Safety (HSE)",
+     0.6,
+     true
+    ],
+    [
+     "Thermodynamics",
+     0.6,
+     true
+    ],
+    [
+     "Fluid Mechanics",
+     0.6,
+     true
+    ],
+    [
+     "Petroleum Engineering",
+     0.7,
+     false
+    ],
+    [
+     "Drilling Engineering",
+     0.5,
+     false
+    ],
+    [
+     "Mechanical Engineering Fundamentals",
+     0.5,
+     false
+    ],
+    [
+     "Reservoir Engineering",
+     0.4,
+     false
+    ],
+    [
+     "Problem Solving",
+     0.5,
+     false
+    ],
+    [
+     "Technical Report Writing",
+     0.4,
+     false
+    ],
+    [
+     "Communication",
+     0.4,
+     false
+    ],
+    [
+     "Teamwork",
+     0.4,
+     false
+    ],
+    [
+     "AutoCAD",
+     0.3,
+     false
+    ],
+    [
+     "MATLAB",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Bank PO",
+   "title_as": "বেংক PO (প্ৰবেচনেৰী অফিচাৰ)",
+   "role_family": "banking",
+   "region": "IN",
+   "config": {
+    "weeks": 12,
+    "signals": [
+     {
+      "key": "graduate",
+      "label_en": "your graduation degree",
+      "label_as": "আপোনাৰ স্নাতক ডিগ্ৰী",
+      "any": [
+       "b.a",
+       "b.sc",
+       "b.com",
+       "b.tech",
+       "bca",
+       "bachelor",
+       "graduat",
+       "স্নাতক"
+      ],
+      "points": 2
+     },
+     {
+      "key": "mock_tests",
+      "label_en": "mock test practice",
+      "label_as": "মক টেষ্টৰ অনুশীলন",
+      "any": [
+       "mock test",
+       "mock tests",
+       "মক টেষ্ট"
+      ],
+      "points": 1
+     },
+     {
+      "key": "computer",
+      "label_en": "a computer course (MS Office, Tally)",
+      "label_as": "কম্পিউটাৰ পাঠ্যক্ৰম (MS Office, Tally)",
+      "any": [
+       "ms office",
+       "tally",
+       "computer course",
+       "dca"
+      ],
+      "points": 1
+     }
+    ],
     "notes_en": "Prelims and mains test reasoning, quantitative aptitude, English and general/banking awareness. Check IBPS or SBI notifications for dates.",
-    "notes_as": "প্ৰাৰম্ভিক আৰু মুখ্য পৰীক্ষাত যুক্তি, গাণিতিক দক্ষতা, ইংৰাজী আৰু সাধাৰণ/বেংকিং সজাগতা পৰীক্ষা কৰা হয়। তাৰিখৰ বাবে IBPS বা SBI ৰ জাননী চাওক।"},
-   "skills": [["Quantitative Aptitude", 0.9, true], ["Reasoning Ability", 0.9, true], ["English Language", 0.8, true],
-              ["General Awareness", 0.7, true], ["Banking Awareness", 0.7, false], ["Data Interpretation", 0.6, false],
-              ["Computer Knowledge", 0.5, false], ["Communication", 0.5, false], ["Financial Literacy", 0.4, false], ["Customer Service", 0.4, false]]},
-  {"title_en": "Tea Estate Assistant Manager", "title_as": "চাহ বাগিচাৰ সহকাৰী পৰিচালক", "role_family": "tea", "region": "Assam",
-   "config": {"weeks": 8, "signals": [
-     {"key": "agri_degree", "label_en": "an agriculture, science or tea-related degree", "label_as": "কৃষি, বিজ্ঞান বা চাহ সম্পৰ্কীয় ডিগ্ৰী", "any": ["agricultur", "horticulture", "tea husbandry", "b.sc", "কৃষি"], "points": 1},
-     {"key": "languages", "label_en": "local languages (Hindi, Assamese, Sadri)", "label_as": "স্থানীয় ভাষা (হিন্দী, অসমীয়া, সাদ্ৰী)", "any": ["hindi", "sadri", "assamese", "অসমীয়া", "হিন্দী"], "points": 1},
-     {"key": "leadership", "label_en": "leadership experience (NCC, captain, coordinator)", "label_as": "নেতৃত্বৰ অভিজ্ঞতা (NCC, অধিনায়ক, সমন্বয়ক)", "any": ["ncc", "captain", "coordinator", "president", "lead"], "points": 1},
-     {"key": "field", "label_en": "field training at an estate or Tocklai", "label_as": "বাগিচা বা টোকলাইত ক্ষেত্ৰ প্ৰশিক্ষণ", "any": ["tocklai", "estate", "field training", "garden"], "points": 1}]},
-   "skills": [["Tea Plantation Management", 0.9, true], ["Labour Management", 0.8, true], ["Team Leadership", 0.7, true],
-              ["Tea Processing", 0.7, false], ["Agronomy", 0.6, false], ["Labour Laws", 0.5, false], ["Hindi", 0.5, false],
-              ["Communication", 0.5, false], ["Soil Science", 0.4, false], ["Pest Management", 0.4, false], ["Accounting", 0.4, false],
-              ["MS Office", 0.4, false], ["Decision Making", 0.4, false]]},
-  {"title_en": "UI/UX Designer", "title_as": "UI/UX ডিজাইনাৰ", "role_family": "design", "region": "IN",
-   "config": {"weeks": 8, "signals": [
-     {"key": "portfolio", "label_en": "a portfolio link (Behance, Dribbble, personal site)", "label_as": "পৰ্টফ'লিঅ' লিংক (Behance, Dribbble, নিজৰ ৱেবছাইট)", "any": ["behance", "dribbble", "portfolio", "figma.com"], "points": 2},
-     {"key": "case_study", "label_en": "at least one UX case study", "label_as": "অন্ততঃ এটা UX কেছ ষ্টাডী", "any": ["case study", "case-study"], "points": 1},
-     {"key": "projects", "label_en": "a Projects section", "label_as": "এটা Projects শিতান", "section": "projects", "points": 1}]},
-   "skills": [["Figma", 0.9, true], ["Wireframing", 0.8, true], ["Prototyping", 0.7, true], ["User Research", 0.7, true],
-              ["Visual Design", 0.6, false], ["Usability Testing", 0.5, false], ["Typography", 0.4, false], ["Design Systems", 0.4, false],
-              ["Web Accessibility", 0.4, false], ["Communication", 0.4, false], ["HTML", 0.3, false], ["CSS", 0.3, false], ["Adobe Photoshop", 0.3, false]]}
-]
+    "notes_as": "প্ৰাৰম্ভিক আৰু মুখ্য পৰীক্ষাত যুক্তি, গাণিতিক দক্ষতা, ইংৰাজী আৰু সাধাৰণ/বেংকিং সজাগতা পৰীক্ষা কৰা হয়। তাৰিখৰ বাবে IBPS বা SBI ৰ জাননী চাওক।"
+   },
+   "skills": [
+    [
+     "Quantitative Aptitude",
+     0.9,
+     true
+    ],
+    [
+     "Reasoning Ability",
+     0.9,
+     true
+    ],
+    [
+     "English Language",
+     0.8,
+     true
+    ],
+    [
+     "General Awareness",
+     0.7,
+     true
+    ],
+    [
+     "Banking Awareness",
+     0.7,
+     false
+    ],
+    [
+     "Data Interpretation",
+     0.6,
+     false
+    ],
+    [
+     "Computer Knowledge",
+     0.5,
+     false
+    ],
+    [
+     "Communication",
+     0.5,
+     false
+    ],
+    [
+     "Financial Literacy",
+     0.4,
+     false
+    ],
+    [
+     "Customer Service",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Tea Estate Assistant Manager",
+   "title_as": "চাহ বাগিচাৰ সহকাৰী পৰিচালক",
+   "role_family": "tea",
+   "region": "Assam",
+   "config": {
+    "weeks": 8,
+    "signals": [
+     {
+      "key": "agri_degree",
+      "label_en": "an agriculture, science or tea-related degree",
+      "label_as": "কৃষি, বিজ্ঞান বা চাহ সম্পৰ্কীয় ডিগ্ৰী",
+      "any": [
+       "agricultur",
+       "horticulture",
+       "tea husbandry",
+       "b.sc",
+       "কৃষি"
+      ],
+      "points": 1
+     },
+     {
+      "key": "languages",
+      "label_en": "local languages (Hindi, Assamese, Sadri)",
+      "label_as": "স্থানীয় ভাষা (হিন্দী, অসমীয়া, সাদ্ৰী)",
+      "any": [
+       "hindi",
+       "sadri",
+       "assamese",
+       "অসমীয়া",
+       "হিন্দী"
+      ],
+      "points": 1
+     },
+     {
+      "key": "leadership",
+      "label_en": "leadership experience (NCC, captain, coordinator)",
+      "label_as": "নেতৃত্বৰ অভিজ্ঞতা (NCC, অধিনায়ক, সমন্বয়ক)",
+      "any": [
+       "ncc",
+       "captain",
+       "coordinator",
+       "president",
+       "lead"
+      ],
+      "points": 1
+     },
+     {
+      "key": "field",
+      "label_en": "field training at an estate or Tocklai",
+      "label_as": "বাগিচা বা টোকলাইত ক্ষেত্ৰ প্ৰশিক্ষণ",
+      "any": [
+       "tocklai",
+       "estate",
+       "field training",
+       "garden"
+      ],
+      "points": 1
+     }
+    ]
+   },
+   "skills": [
+    [
+     "Tea Plantation Management",
+     0.9,
+     true
+    ],
+    [
+     "Labour Management",
+     0.8,
+     true
+    ],
+    [
+     "Team Leadership",
+     0.7,
+     true
+    ],
+    [
+     "Tea Processing",
+     0.7,
+     false
+    ],
+    [
+     "Agronomy",
+     0.6,
+     false
+    ],
+    [
+     "Labour Laws",
+     0.5,
+     false
+    ],
+    [
+     "Hindi",
+     0.5,
+     false
+    ],
+    [
+     "Communication",
+     0.5,
+     false
+    ],
+    [
+     "Soil Science",
+     0.4,
+     false
+    ],
+    [
+     "Pest Management",
+     0.4,
+     false
+    ],
+    [
+     "Accounting",
+     0.4,
+     false
+    ],
+    [
+     "MS Office",
+     0.4,
+     false
+    ],
+    [
+     "Decision Making",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "UI/UX Designer",
+   "title_as": "UI/UX ডিজাইনাৰ",
+   "role_family": "design",
+   "region": "IN",
+   "config": {
+    "weeks": 8,
+    "signals": [
+     {
+      "key": "portfolio",
+      "label_en": "a portfolio link (Behance, Dribbble, personal site)",
+      "label_as": "পৰ্টফ'লিঅ' লিংক (Behance, Dribbble, নিজৰ ৱেবছাইট)",
+      "any": [
+       "behance",
+       "dribbble",
+       "portfolio",
+       "figma.com"
+      ],
+      "points": 2
+     },
+     {
+      "key": "case_study",
+      "label_en": "at least one UX case study",
+      "label_as": "অন্ততঃ এটা UX কেছ ষ্টাডী",
+      "any": [
+       "case study",
+       "case-study"
+      ],
+      "points": 1
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "section": "projects",
+      "points": 1
+     }
+    ]
+   },
+   "skills": [
+    [
+     "Figma",
+     0.9,
+     true
+    ],
+    [
+     "Wireframing",
+     0.8,
+     true
+    ],
+    [
+     "Prototyping",
+     0.7,
+     true
+    ],
+    [
+     "User Research",
+     0.7,
+     true
+    ],
+    [
+     "Visual Design",
+     0.6,
+     false
+    ],
+    [
+     "Usability Testing",
+     0.5,
+     false
+    ],
+    [
+     "Typography",
+     0.4,
+     false
+    ],
+    [
+     "Design Systems",
+     0.4,
+     false
+    ],
+    [
+     "Web Accessibility",
+     0.4,
+     false
+    ],
+    [
+     "Communication",
+     0.4,
+     false
+    ],
+    [
+     "HTML",
+     0.3,
+     false
+    ],
+    [
+     "CSS",
+     0.3,
+     false
+    ],
+    [
+     "Adobe Photoshop",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "ML Engineer",
+   "title_as": "এমএল ইঞ্জিনিয়াৰ",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "portfolio",
+      "label_en": "a GitHub link with your code",
+      "label_as": "আপোনাৰ ক'ডৰ GitHub লিংক",
+      "points": 1,
+      "any": [
+       "github.com"
+      ]
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, SWAYAM)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, SWAYAM)",
+      "points": 1,
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "swayam",
+       "প্ৰমাণপত্ৰ"
+      ]
+     },
+     {
+      "key": "kaggle",
+      "label_en": "a Kaggle profile or competition",
+      "label_as": "এটা Kaggle প্ৰ'ফাইল বা প্ৰতিযোগিতা",
+      "points": 1,
+      "any": [
+       "kaggle.com",
+       "kaggle"
+      ]
+     }
+    ],
+    "notes_en": "Entry-level ML roles look for strong Python, statistics and one end-to-end project you can explain.",
+    "notes_as": "আৰম্ভণি স্তৰৰ ML পদত ভাল Python, statistics আৰু আপুনি বুজাব পৰা এটা সম্পূৰ্ণ প্ৰজেক্ট বিচৰা হয়।"
+   },
+   "skills": [
+    [
+     "Python",
+     0.9,
+     true
+    ],
+    [
+     "Machine Learning",
+     0.9,
+     true
+    ],
+    [
+     "Statistics",
+     0.7,
+     true
+    ],
+    [
+     "Scikit-learn",
+     0.7,
+     true
+    ],
+    [
+     "Pandas",
+     0.6,
+     false
+    ],
+    [
+     "NumPy",
+     0.5,
+     false
+    ],
+    [
+     "Deep Learning",
+     0.6,
+     false
+    ],
+    [
+     "PyTorch",
+     0.55,
+     false
+    ],
+    [
+     "TensorFlow",
+     0.5,
+     false
+    ],
+    [
+     "SQL",
+     0.5,
+     false
+    ],
+    [
+     "Feature Engineering",
+     0.5,
+     false
+    ],
+    [
+     "Git",
+     0.4,
+     false
+    ],
+    [
+     "MLOps",
+     0.4,
+     false
+    ],
+    [
+     "Docker",
+     0.3,
+     false
+    ],
+    [
+     "Linear Algebra",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "DevOps / Cloud Engineer",
+   "title_as": "ডেভঅপছ / ক্লাউড ইঞ্জিনিয়াৰ",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "portfolio",
+      "label_en": "a GitHub link with your code",
+      "label_as": "আপোনাৰ ক'ডৰ GitHub লিংক",
+      "points": 1,
+      "any": [
+       "github.com"
+      ]
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "cloud_cert",
+      "label_en": "a cloud certificate (AWS, Azure, Google Cloud)",
+      "label_as": "এখন ক্লাউড প্ৰমাণপত্ৰ (AWS, Azure, Google Cloud)",
+      "points": 1,
+      "any": [
+       "aws certified",
+       "az-900",
+       "cloud practitioner",
+       "associate cloud engineer",
+       "certif"
+      ]
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     }
+    ],
+    "notes_en": "Start with Linux, networking basics and one cloud; show a deployed project with a CI/CD pipeline.",
+    "notes_as": "Linux, নেটৱৰ্কৰ মূল কথা আৰু এটা cloud ৰে আৰম্ভ কৰক; CI/CD pipeline থকা এটা deploy কৰা প্ৰজেক্ট দেখুৱাওক।"
+   },
+   "skills": [
+    [
+     "Linux",
+     0.9,
+     true
+    ],
+    [
+     "Cloud Computing",
+     0.8,
+     true
+    ],
+    [
+     "Docker",
+     0.8,
+     true
+    ],
+    [
+     "CI/CD",
+     0.7,
+     true
+    ],
+    [
+     "Shell Scripting",
+     0.7,
+     false
+    ],
+    [
+     "AWS",
+     0.7,
+     false
+    ],
+    [
+     "Git",
+     0.6,
+     false
+    ],
+    [
+     "Kubernetes",
+     0.6,
+     false
+    ],
+    [
+     "Computer Networks",
+     0.5,
+     false
+    ],
+    [
+     "Terraform",
+     0.5,
+     false
+    ],
+    [
+     "Monitoring and Logging",
+     0.4,
+     false
+    ],
+    [
+     "Python",
+     0.4,
+     false
+    ],
+    [
+     "Jenkins",
+     0.4,
+     false
+    ],
+    [
+     "Nginx",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "QA / Test Engineer",
+   "title_as": "কিউএ / টেষ্ট ইঞ্জিনিয়াৰ",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 8,
+    "signals": [
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, SWAYAM)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, SWAYAM)",
+      "points": 1,
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "swayam",
+       "প্ৰমাণপত্ৰ"
+      ]
+     },
+     {
+      "key": "portfolio",
+      "label_en": "a GitHub link with your code",
+      "label_as": "আপোনাৰ ক'ডৰ GitHub লিংক",
+      "points": 1,
+      "any": [
+       "github.com"
+      ]
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     }
+    ],
+    "notes_en": "Testing roles check manual test design first, then one automation tool and basic SQL.",
+    "notes_as": "টেষ্টিং পদত প্ৰথমে manual test design, তাৰ পিছত এটা automation tool আৰু মূল SQL চোৱা হয়।"
+   },
+   "skills": [
+    [
+     "Software Testing",
+     0.9,
+     true
+    ],
+    [
+     "Manual Testing",
+     0.8,
+     true
+    ],
+    [
+     "Test Case Design",
+     0.7,
+     true
+    ],
+    [
+     "Selenium",
+     0.7,
+     false
+    ],
+    [
+     "SQL",
+     0.5,
+     false
+    ],
+    [
+     "API Testing",
+     0.5,
+     false
+    ],
+    [
+     "Jira",
+     0.5,
+     false
+    ],
+    [
+     "Attention to Detail",
+     0.5,
+     false
+    ],
+    [
+     "Unit Testing",
+     0.5,
+     false
+    ],
+    [
+     "Java",
+     0.4,
+     false
+    ],
+    [
+     "Python",
+     0.4,
+     false
+    ],
+    [
+     "Agile",
+     0.4,
+     false
+    ],
+    [
+     "Postman",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Cybersecurity Analyst",
+   "title_as": "চাইবাৰ সুৰক্ষা বিশ্লেষক",
+   "role_family": "tech",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, SWAYAM)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, SWAYAM)",
+      "points": 1,
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "swayam",
+       "প্ৰমাণপত্ৰ"
+      ]
+     },
+     {
+      "key": "ctf",
+      "label_en": "CTF or lab practice (TryHackMe, HackTheBox)",
+      "label_as": "CTF বা লেব অনুশীলন (TryHackMe, HackTheBox)",
+      "points": 1,
+      "any": [
+       "ctf",
+       "tryhackme",
+       "hackthebox"
+      ]
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     }
+    ],
+    "notes_en": "Security roles start with networking and Linux; show lab or CTF practice. Only test systems you are allowed to.",
+    "notes_as": "সুৰক্ষা পদ networking আৰু Linux ৰে আৰম্ভ হয়; লেব বা CTF অনুশীলন দেখুৱাওক। কেৱল অনুমতি থকা ছিষ্টেমহে পৰীক্ষা কৰক।"
+   },
+   "skills": [
+    [
+     "Cybersecurity",
+     0.9,
+     true
+    ],
+    [
+     "Computer Networks",
+     0.8,
+     true
+    ],
+    [
+     "Linux",
+     0.7,
+     true
+    ],
+    [
+     "Network Security",
+     0.7,
+     true
+    ],
+    [
+     "Ethical Hacking",
+     0.6,
+     false
+    ],
+    [
+     "Operating Systems",
+     0.5,
+     false
+    ],
+    [
+     "Wireshark",
+     0.5,
+     false
+    ],
+    [
+     "SIEM",
+     0.5,
+     false
+    ],
+    [
+     "Incident Response",
+     0.5,
+     false
+    ],
+    [
+     "OWASP Top 10",
+     0.5,
+     false
+    ],
+    [
+     "Python",
+     0.4,
+     false
+    ],
+    [
+     "Cryptography",
+     0.4,
+     false
+    ],
+    [
+     "Firewalls",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Digital Marketing Executive",
+   "title_as": "ডিজিটেল মাৰ্কেটিং এক্সিকিউটিভ",
+   "role_family": "marketing",
+   "region": "IN",
+   "config": {
+    "weeks": 6,
+    "signals": [
+     {
+      "key": "portfolio",
+      "label_en": "a portfolio of campaigns or pages you ran",
+      "label_as": "আপুনি চলোৱা কেম্পেইন বা পেজৰ প'ৰ্টফ'লিঅ'",
+      "points": 1,
+      "any": [
+       "portfolio",
+       "campaign",
+       "instagram.com",
+       "facebook.com",
+       "behance"
+      ]
+     },
+     {
+      "key": "google_cert",
+      "label_en": "a Google or HubSpot certificate",
+      "label_as": "এখন Google বা HubSpot প্ৰমাণপত্ৰ",
+      "points": 1,
+      "any": [
+       "skillshop",
+       "google ads certif",
+       "hubspot",
+       "google analytics certif",
+       "certif"
+      ]
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     }
+    ],
+    "notes_en": "Show one campaign or page you grew, with what you did and what changed.",
+    "notes_as": "আপুনি বঢ়োৱা এটা কেম্পেইন বা পেজ দেখুৱাওক: কি কৰিলে আৰু কি সলনি হ'ল।"
+   },
+   "skills": [
+    [
+     "Digital Marketing",
+     0.9,
+     true
+    ],
+    [
+     "SEO",
+     0.8,
+     true
+    ],
+    [
+     "Social Media Marketing",
+     0.8,
+     true
+    ],
+    [
+     "Google Analytics",
+     0.7,
+     false
+    ],
+    [
+     "Google Ads",
+     0.6,
+     false
+    ],
+    [
+     "Content Writing",
+     0.6,
+     false
+    ],
+    [
+     "Canva",
+     0.5,
+     false
+    ],
+    [
+     "Email Marketing",
+     0.5,
+     false
+    ],
+    [
+     "Copywriting",
+     0.5,
+     false
+    ],
+    [
+     "Communication",
+     0.5,
+     false
+    ],
+    [
+     "Microsoft Excel",
+     0.4,
+     false
+    ],
+    [
+     "Assamese Language",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Content Writer",
+   "title_as": "কণ্টেণ্ট ৰাইটাৰ",
+   "role_family": "marketing",
+   "region": "IN",
+   "config": {
+    "weeks": 6,
+    "signals": [
+     {
+      "key": "samples",
+      "label_en": "links to published writing samples",
+      "label_as": "প্ৰকাশিত লেখাৰ নমুনাৰ লিংক",
+      "points": 1,
+      "any": [
+       "medium.com",
+       "blog",
+       "portfolio",
+       "published",
+       "wordpress.com"
+      ]
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, SWAYAM)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, SWAYAM)",
+      "points": 1,
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "swayam",
+       "প্ৰমাণপত্ৰ"
+      ]
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     }
+    ],
+    "notes_en": "Writers are hired on samples: keep three short pieces ready, ideally one in Assamese and one in English.",
+    "notes_as": "লেখকক নমুনা চাই লোৱা হয়: তিনিটা চুটি লেখা সাজু ৰাখক, সম্ভৱ হ'লে এটা অসমীয়াত আৰু এটা ইংৰাজীত।"
+   },
+   "skills": [
+    [
+     "Content Writing",
+     0.9,
+     true
+    ],
+    [
+     "English Language",
+     0.8,
+     true
+    ],
+    [
+     "Editing and Proofreading",
+     0.7,
+     true
+    ],
+    [
+     "Research Skills",
+     0.6,
+     false
+    ],
+    [
+     "SEO",
+     0.6,
+     false
+    ],
+    [
+     "Copywriting",
+     0.6,
+     false
+    ],
+    [
+     "Assamese Language",
+     0.5,
+     false
+    ],
+    [
+     "Translation (Assamese-English)",
+     0.5,
+     false
+    ],
+    [
+     "WordPress",
+     0.4,
+     false
+    ],
+    [
+     "Social Media Marketing",
+     0.4,
+     false
+    ],
+    [
+     "Time Management",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Civil Engineer",
+   "title_as": "চিভিল ইঞ্জিনিয়াৰ",
+   "role_family": "core",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "site",
+      "label_en": "site training or a site visit report",
+      "label_as": "ছাইট প্ৰশিক্ষণ বা ছাইট ভ্ৰমণৰ প্ৰতিবেদন",
+      "points": 1,
+      "any": [
+       "site",
+       "pwd",
+       "construction",
+       "training"
+      ]
+     },
+     {
+      "key": "gate",
+      "label_en": "a GATE attempt or score",
+      "label_as": "GATE পৰীক্ষাৰ চেষ্টা বা স্ক'ৰ",
+      "points": 1,
+      "any": [
+       "gate"
+      ]
+     }
+    ],
+    "notes_en": "Core civil roles (PWD, contractors, consultancies) value site exposure, AutoCAD and estimation.",
+    "notes_as": "চিভিলৰ কামত (PWD, ঠিকাদাৰ, পৰামৰ্শদাতা প্ৰতিষ্ঠান) ছাইটৰ অভিজ্ঞতা, AutoCAD আৰু estimation গুৰুত্বপূৰ্ণ।"
+   },
+   "skills": [
+    [
+     "AutoCAD",
+     0.8,
+     true
+    ],
+    [
+     "Structural Analysis",
+     0.8,
+     true
+    ],
+    [
+     "Surveying",
+     0.7,
+     true
+    ],
+    [
+     "Building Materials and Construction",
+     0.7,
+     true
+    ],
+    [
+     "Estimation and Costing",
+     0.7,
+     false
+    ],
+    [
+     "Concrete Technology",
+     0.6,
+     false
+    ],
+    [
+     "STAAD.Pro",
+     0.5,
+     false
+    ],
+    [
+     "Geotechnical Engineering",
+     0.5,
+     false
+    ],
+    [
+     "Project Management",
+     0.5,
+     false
+    ],
+    [
+     "Technical Report Writing",
+     0.4,
+     false
+    ],
+    [
+     "Quality Control",
+     0.4,
+     false
+    ],
+    [
+     "GIS",
+     0.3,
+     false
+    ],
+    [
+     "GATE Preparation",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Electrical Engineer",
+   "title_as": "ইলেকট্ৰিকেল ইঞ্জিনিয়াৰ",
+   "role_family": "core",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "gate",
+      "label_en": "a GATE attempt or score",
+      "label_as": "GATE পৰীক্ষাৰ চেষ্টা বা স্ক'ৰ",
+      "points": 1,
+      "any": [
+       "gate"
+      ]
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, SWAYAM)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, SWAYAM)",
+      "points": 1,
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "swayam",
+       "প্ৰমাণপত্ৰ"
+      ]
+     }
+    ],
+    "notes_en": "Power utilities, PSUs and plants look for machines, power systems and safety; GATE matters for PSUs.",
+    "notes_as": "বিদ্যুৎ প্ৰতিষ্ঠান, PSU আৰু প্লাণ্টত machines, power systems আৰু safety চোৱা হয়; PSU ৰ বাবে GATE গুৰুত্বপূৰ্ণ।"
+   },
+   "skills": [
+    [
+     "Electrical Engineering Fundamentals",
+     0.9,
+     true
+    ],
+    [
+     "Power Systems",
+     0.8,
+     true
+    ],
+    [
+     "Electrical Machines",
+     0.8,
+     true
+    ],
+    [
+     "PLC and SCADA",
+     0.6,
+     false
+    ],
+    [
+     "Control Systems",
+     0.5,
+     false
+    ],
+    [
+     "Instrumentation",
+     0.5,
+     false
+    ],
+    [
+     "AutoCAD",
+     0.5,
+     false
+    ],
+    [
+     "Electrical Safety",
+     0.5,
+     false
+    ],
+    [
+     "MATLAB",
+     0.4,
+     false
+    ],
+    [
+     "Renewable Energy",
+     0.4,
+     false
+    ],
+    [
+     "Process Safety (HSE)",
+     0.3,
+     false
+    ],
+    [
+     "GATE Preparation",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Mechanical Engineer",
+   "title_as": "মেকানিকেল ইঞ্জিনিয়াৰ",
+   "role_family": "core",
+   "region": "IN",
+   "config": {
+    "weeks": 10,
+    "signals": [
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     },
+     {
+      "key": "projects",
+      "label_en": "a Projects section",
+      "label_as": "এটা Projects শিতান",
+      "points": 1,
+      "section": "projects"
+     },
+     {
+      "key": "gate",
+      "label_en": "a GATE attempt or score",
+      "label_as": "GATE পৰীক্ষাৰ চেষ্টা বা স্ক'ৰ",
+      "points": 1,
+      "any": [
+       "gate"
+      ]
+     },
+     {
+      "key": "certification",
+      "label_en": "a certificate (NPTEL, Coursera, SWAYAM)",
+      "label_as": "এখন প্ৰমাণপত্ৰ (NPTEL, Coursera, SWAYAM)",
+      "points": 1,
+      "any": [
+       "certif",
+       "nptel",
+       "coursera",
+       "swayam",
+       "প্ৰমাণপত্ৰ"
+      ]
+     }
+    ],
+    "notes_en": "Plants and manufacturers look for thermodynamics, manufacturing and one CAD tool; refineries add safety.",
+    "notes_as": "প্লাণ্ট আৰু উৎপাদন প্ৰতিষ্ঠানে thermodynamics, manufacturing আৰু এটা CAD tool বিচাৰে; শোধনাগাৰত safety ও লাগে।"
+   },
+   "skills": [
+    [
+     "Mechanical Engineering Fundamentals",
+     0.9,
+     true
+    ],
+    [
+     "Thermodynamics",
+     0.8,
+     true
+    ],
+    [
+     "Manufacturing Processes",
+     0.7,
+     true
+    ],
+    [
+     "AutoCAD",
+     0.7,
+     true
+    ],
+    [
+     "Fluid Mechanics",
+     0.7,
+     false
+    ],
+    [
+     "SolidWorks",
+     0.6,
+     false
+    ],
+    [
+     "Production Engineering",
+     0.5,
+     false
+    ],
+    [
+     "Quality Control",
+     0.5,
+     false
+    ],
+    [
+     "CNC Machining",
+     0.4,
+     false
+    ],
+    [
+     "ANSYS",
+     0.4,
+     false
+    ],
+    [
+     "Process Safety (HSE)",
+     0.4,
+     false
+    ],
+    [
+     "HVAC",
+     0.3,
+     false
+    ],
+    [
+     "GATE Preparation",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Bank Clerk (IBPS)",
+   "title_as": "বেংক ক্লাৰ্ক (IBPS)",
+   "role_family": "banking",
+   "region": "IN",
+   "config": {
+    "weeks": 12,
+    "signals": [
+     {
+      "key": "mock_tests",
+      "label_en": "mock tests or previous papers practised",
+      "label_as": "মক টেষ্ট বা আগৰ প্ৰশ্নকাকতৰ অনুশীলন",
+      "points": 1,
+      "any": [
+       "mock test",
+       "previous year",
+       "test series",
+       "মক টেষ্ট"
+      ]
+     },
+     {
+      "key": "assamese",
+      "label_en": "Assamese reading and writing (local language test)",
+      "label_as": "অসমীয়া পঢ়া আৰু লিখা (স্থানীয় ভাষাৰ পৰীক্ষা)",
+      "points": 1,
+      "any": [
+       "assamese",
+       "অসমীয়া"
+      ]
+     }
+    ],
+    "notes_en": "IBPS Clerk tests quantitative aptitude, reasoning and English, plus a local language proficiency test. Check ibps.in for the current notification.",
+    "notes_as": "IBPS Clerk ত quantitative aptitude, reasoning আৰু English ৰ লগতে স্থানীয় ভাষাৰ দক্ষতা পৰীক্ষা হয়। শেহতীয়া জাননীৰ বাবে ibps.in চাওক।"
+   },
+   "skills": [
+    [
+     "Quantitative Aptitude",
+     0.9,
+     true
+    ],
+    [
+     "Reasoning Ability",
+     0.9,
+     true
+    ],
+    [
+     "English Language",
+     0.8,
+     true
+    ],
+    [
+     "General Awareness",
+     0.7,
+     true
+    ],
+    [
+     "Banking Awareness",
+     0.7,
+     false
+    ],
+    [
+     "Computer Knowledge",
+     0.6,
+     false
+    ],
+    [
+     "Current Affairs",
+     0.6,
+     false
+    ],
+    [
+     "Data Interpretation",
+     0.5,
+     false
+    ],
+    [
+     "Assamese Language",
+     0.5,
+     false
+    ],
+    [
+     "Customer Service",
+     0.4,
+     false
+    ],
+    [
+     "Typing Speed",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "SSC CGL",
+   "title_as": "এছএছচি চিজিএল",
+   "role_family": "govt",
+   "region": "IN",
+   "config": {
+    "weeks": 12,
+    "signals": [
+     {
+      "key": "mock_tests",
+      "label_en": "mock tests or previous papers practised",
+      "label_as": "মক টেষ্ট বা আগৰ প্ৰশ্নকাকতৰ অনুশীলন",
+      "points": 1,
+      "any": [
+       "mock test",
+       "previous year",
+       "test series",
+       "মক টেষ্ট"
+      ]
+     },
+     {
+      "key": "newspaper",
+      "label_en": "a daily current-affairs habit",
+      "label_as": "দৈনিক সাম্প্ৰতিক ঘটনা পঢ়াৰ অভ্যাস",
+      "points": 1,
+      "any": [
+       "newspaper",
+       "current affairs",
+       "বাতৰি"
+      ]
+     }
+    ],
+    "notes_en": "SSC CGL tests quantitative aptitude, reasoning, English and general awareness. Check ssc.gov.in for the current notification.",
+    "notes_as": "SSC CGL ত quantitative aptitude, reasoning, English আৰু general awareness পৰীক্ষা হয়। শেহতীয়া জাননীৰ বাবে ssc.gov.in চাওক।"
+   },
+   "skills": [
+    [
+     "Quantitative Aptitude",
+     0.9,
+     true
+    ],
+    [
+     "Reasoning Ability",
+     0.9,
+     true
+    ],
+    [
+     "English Language",
+     0.8,
+     true
+    ],
+    [
+     "General Awareness",
+     0.8,
+     true
+    ],
+    [
+     "Current Affairs",
+     0.6,
+     false
+    ],
+    [
+     "Data Interpretation",
+     0.6,
+     false
+    ],
+    [
+     "Computer Knowledge",
+     0.5,
+     false
+    ],
+    [
+     "Indian Polity",
+     0.5,
+     false
+    ],
+    [
+     "Indian History",
+     0.4,
+     false
+    ],
+    [
+     "Indian Economy",
+     0.4,
+     false
+    ],
+    [
+     "Time Management",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Railway NTPC",
+   "title_as": "ৰেলৱে এনটিপিচি",
+   "role_family": "govt",
+   "region": "IN",
+   "config": {
+    "weeks": 12,
+    "signals": [
+     {
+      "key": "mock_tests",
+      "label_en": "mock tests or previous papers practised",
+      "label_as": "মক টেষ্ট বা আগৰ প্ৰশ্নকাকতৰ অনুশীলন",
+      "points": 1,
+      "any": [
+       "mock test",
+       "previous year",
+       "test series",
+       "মক টেষ্ট"
+      ]
+     },
+     {
+      "key": "typing",
+      "label_en": "typing practice (needed for some posts)",
+      "label_as": "টাইপিং অনুশীলন (কিছুমান পদৰ বাবে লাগে)",
+      "points": 1,
+      "any": [
+       "typing",
+       "wpm"
+      ]
+     }
+    ],
+    "notes_en": "RRB NTPC tests mathematics, reasoning and general awareness; some posts add a typing test. Check the official RRB websites for current notices.",
+    "notes_as": "RRB NTPC ত গণিত, reasoning আৰু general awareness পৰীক্ষা হয়; কিছুমান পদত typing test ও থাকে। শেহতীয়া জাননীৰ বাবে RRB ৰ চৰকাৰী ৱেবছাইট চাওক।"
+   },
+   "skills": [
+    [
+     "Elementary Mathematics",
+     0.9,
+     true
+    ],
+    [
+     "Reasoning Ability",
+     0.9,
+     true
+    ],
+    [
+     "General Awareness",
+     0.9,
+     true
+    ],
+    [
+     "General Science",
+     0.6,
+     false
+    ],
+    [
+     "Current Affairs",
+     0.6,
+     false
+    ],
+    [
+     "Computer Knowledge",
+     0.5,
+     false
+    ],
+    [
+     "Indian History",
+     0.5,
+     false
+    ],
+    [
+     "Indian Geography",
+     0.5,
+     false
+    ],
+    [
+     "Indian Polity",
+     0.4,
+     false
+    ],
+    [
+     "Typing Speed",
+     0.4,
+     false
+    ],
+    [
+     "Mental Ability",
+     0.4,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "School Teacher (TET / B.Ed)",
+   "title_as": "বিদ্যালয়ৰ শিক্ষক (TET / B.Ed)",
+   "role_family": "education",
+   "region": "IN",
+   "config": {
+    "weeks": 12,
+    "signals": [
+     {
+      "key": "bed",
+      "label_en": "a B.Ed or D.El.Ed (or enrolment)",
+      "label_as": "B.Ed বা D.El.Ed (বা নামভৰ্তি)",
+      "points": 1,
+      "any": [
+       "b.ed",
+       "bed",
+       "d.el.ed",
+       "deled"
+      ]
+     },
+     {
+      "key": "tet",
+      "label_en": "a TET attempt or qualification",
+      "label_as": "TET পৰীক্ষাৰ চেষ্টা বা উত্তীৰ্ণ",
+      "points": 1,
+      "any": [
+       "tet",
+       "ctet"
+      ]
+     },
+     {
+      "key": "teaching",
+      "label_en": "teaching practice or tutoring",
+      "label_as": "শিক্ষণ অনুশীলন বা টিউচন",
+      "points": 1,
+      "any": [
+       "teaching practice",
+       "tutor",
+       "taught",
+       "internship"
+      ]
+     }
+    ],
+    "notes_en": "Teaching posts usually need a B.Ed/D.El.Ed and a TET; Assam TET includes Assamese. Check the official education department notices.",
+    "notes_as": "শিক্ষকৰ পদৰ বাবে সাধাৰণতে B.Ed/D.El.Ed আৰু TET লাগে; অসম TET ত অসমীয়া ভাষা থাকে। চৰকাৰী শিক্ষা বিভাগৰ জাননী চাওক।"
+   },
+   "skills": [
+    [
+     "Child Development and Pedagogy",
+     0.9,
+     true
+    ],
+    [
+     "Lesson Planning",
+     0.8,
+     true
+    ],
+    [
+     "Communication",
+     0.7,
+     true
+    ],
+    [
+     "Assamese Language",
+     0.7,
+     false
+    ],
+    [
+     "Classroom Management",
+     0.7,
+     false
+    ],
+    [
+     "English Language",
+     0.6,
+     false
+    ],
+    [
+     "Assessment and Evaluation",
+     0.5,
+     false
+    ],
+    [
+     "Educational Technology",
+     0.4,
+     false
+    ],
+    [
+     "Inclusive Education",
+     0.4,
+     false
+    ],
+    [
+     "Public Speaking",
+     0.4,
+     false
+    ],
+    [
+     "Elementary Mathematics",
+     0.4,
+     false
+    ],
+    [
+     "Environment and Ecology",
+     0.3,
+     false
+    ]
+   ]
+  },
+  {
+   "title_en": "Customer Support Executive (BPO)",
+   "title_as": "গ্ৰাহক সহায় বিষয়া (BPO)",
+   "role_family": "services",
+   "region": "IN",
+   "config": {
+    "weeks": 4,
+    "signals": [
+     {
+      "key": "languages",
+      "label_en": "the languages you can speak (Assamese, Hindi, English)",
+      "label_as": "আপুনি ক'ব পৰা ভাষা (অসমীয়া, হিন্দী, ইংৰাজী)",
+      "points": 1,
+      "any": [
+       "hindi",
+       "assamese",
+       "languages known",
+       "ভাষা"
+      ]
+     },
+     {
+      "key": "internship",
+      "label_en": "an internship or real work experience",
+      "label_as": "এটা ইণ্টাৰ্নশ্বিপ বা বাস্তৱ কামৰ অভিজ্ঞতা",
+      "points": 1,
+      "any": [
+       "intern",
+       "internship",
+       "ইণ্টাৰ্নশ্বিপ",
+       "apprentice"
+      ]
+     }
+    ],
+    "notes_en": "Support roles test spoken communication and typing; Assamese plus Hindi or English helps for regional processes.",
+    "notes_as": "সহায় সেৱাৰ পদত কথা কোৱাৰ দক্ষতা আৰু typing পৰীক্ষা হয়; আঞ্চলিক কামত অসমীয়াৰ লগতে হিন্দী বা ইংৰাজী সহায়ক।"
+   },
+   "skills": [
+    [
+     "Communication",
+     0.9,
+     true
+    ],
+    [
+     "English Communication",
+     0.8,
+     true
+    ],
+    [
+     "Customer Service",
+     0.8,
+     true
+    ],
+    [
+     "Computer Knowledge",
+     0.6,
+     false
+    ],
+    [
+     "Typing Speed",
+     0.6,
+     false
+    ],
+    [
+     "Hindi",
+     0.5,
+     false
+    ],
+    [
+     "Assamese Language",
+     0.5,
+     false
+    ],
+    [
+     "Problem Solving",
+     0.5,
+     false
+    ],
+    [
+     "CRM Software",
+     0.5,
+     false
+    ],
+    [
+     "Active Listening",
+     0.5,
+     false
+    ],
+    [
+     "Adaptability",
+     0.4,
+     false
+    ],
+    [
+     "Time Management",
+     0.4,
+     false
+    ]
+   ]
+  }
+ ]
 }

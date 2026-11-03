@@ -8,6 +8,10 @@
   instruction; if it still drifts, keep it, repair র -> ৰ and set drift_flag.
 * Cache: sha256(task + inputs + lang (when it matters) + prompt version + provider + model), in memory and in Postgres.
 * Logging: tokens and latency per call into llm_calls.
+* Demo cache (LLM_DEMO_CACHE): `replay` serves recorded real answers first (zero API calls, works offline);
+  `record` stores every real answer. See demo_cache.py.
+* Source: every result says where it came from. `public_source` maps it to live | cache | fallback for the API,
+  so a template fallback is never shown as if it were AI output.
 
 ADAPTED from ResumeDOG `backend/app/services/llm.py:50-111` (one client per process, None-safe usage, strict JSON).
 """
@@ -25,7 +29,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from . import fallbacks, schemas
+from . import demo_cache, fallbacks, schemas
 from .language import bengali_drift, repair_ra
 from .providers import ProviderError, get_provider, model_for
 from .untrusted import wrap
@@ -42,6 +46,8 @@ class TaskSpec:
     lang_sensitive: bool            # output written in the user's language
     max_tokens: int = 2048
     untrusted_keys: tuple[str, ...] = ()
+    version: str = PROMPT_VERSION   # prompt file version: prompts/<prompt or task>_<version>.md
+    prompt: str | None = None       # prompt file name when it differs from the task name
 
 
 TASKS: dict[str, TaskSpec] = {
@@ -54,13 +60,33 @@ TASKS: dict[str, TaskSpec] = {
     "job_reasons": TaskSpec("fast", schemas.JobReasons, True, 2500),
     "draft": TaskSpec("smart", schemas.DraftOut, True, 3000, ("resume_lines", "job")),
     "translit": TaskSpec("fast", schemas.TranslitOut, False, 300, ("text",)),
+    # Outreach writer (cover letter, cold email, LinkedIn note, referral, follow-up, thank-you): draft_v2.md
+    "outreach": TaskSpec("smart", schemas.OutreachOut, True, 3000, ("resume_lines", "job"), version="v2", prompt="draft"),
+    # One-line reasons for "Explore careers" (fit numbers come from code)
+    "career_reasons": TaskSpec("fast", schemas.CareerReasons, True, 1500),
+    # Mock interview: questions for a role, then short feedback per answer
+    "interview_questions": TaskSpec("smart", schemas.InterviewQuestions, True, 1500),
+    "interview_feedback": TaskSpec("smart", schemas.InterviewFeedback, True, 1200, ("answer",)),
 }
+
+
+def public_source(source: str | None) -> str:
+    """llm -> live; cache/demo (a stored real answer) -> cache; fallback/mock (templates) -> fallback."""
+    return {"llm": "live", "cache": "cache", "demo": "cache"}.get(source or "", "fallback")
+
+
+# The last AI result, for GET /health (never holds prompts or user data).
+LAST: dict = {"task": None, "source": None, "at": None}
+
+
+def _note(task: str, source: str) -> None:
+    LAST.update(task=task, source=public_source(source), at=time.time())
 
 
 @dataclass
 class GenResult:
     output: Any
-    source: str                     # llm | cache | fallback | mock
+    source: str                     # llm | cache | demo | fallback | mock
     drift_flag: bool = False
     model: str | None = None
     prompt_version: str = PROMPT_VERSION
@@ -71,14 +97,14 @@ class GenResult:
 _MEM_CACHE: dict[str, Any] = {}
 
 
-def _read_prompt(name: str) -> str:
+def _read_prompt(name: str, version: str = PROMPT_VERSION) -> str:
     import unicodedata
-    return unicodedata.normalize("NFC", (PROMPTS / f"{name}_{PROMPT_VERSION}.md").read_text(encoding="utf-8"))
+    return unicodedata.normalize("NFC", (PROMPTS / f"{name}_{version}.md").read_text(encoding="utf-8"))
 
 
 def build_system(task: str, lang: str, strict: bool = False) -> str:
     spec = TASKS[task]
-    parts = [_read_prompt("_base"), _read_prompt(task)]
+    parts = [_read_prompt("_base"), _read_prompt(spec.prompt or task, spec.version)]
     if spec.lang_sensitive:
         parts.append(_read_prompt("_lang_as" if lang == "as" else "_lang_en"))
         if strict and lang == "as":
@@ -102,7 +128,7 @@ def cache_key(task: str, inputs: dict, lang: str) -> str:
     from ..core.config import settings
     spec = TASKS[task]
     payload = {"task": task, "inputs": inputs, "lang": lang if spec.lang_sensitive else None,
-               "prompt_version": PROMPT_VERSION, "provider": settings.llm_provider, "model": model_for(spec.tier)}
+               "prompt_version": spec.version, "provider": settings.llm_provider, "model": model_for(spec.tier)}
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -166,8 +192,15 @@ def assamese_text_of(task: str, output: Any) -> str:
         return "\n".join(bits)
     if task == "job_reasons":
         return "\n".join(r.get("reason", "") for r in output.get("reasons", []))
-    if task == "draft":
-        return output.get("body", "") + "\n" + "\n".join(c.get("claim", "") for c in output.get("claims", []))
+    if task in ("draft", "outreach"):
+        return (output.get("subject") or "") + "\n" + output.get("body", "") + "\n" + \
+            "\n".join(c.get("claim", "") for c in output.get("claims", []))
+    if task == "career_reasons":
+        return "\n".join(r.get("reason", "") for r in output.get("reasons", []))
+    if task == "interview_questions":
+        return "\n".join(q.get("question", "") + " " + q.get("tip", "") for q in output.get("questions", []))
+    if task == "interview_feedback":
+        return "\n".join([output.get("feedback", ""), output.get("better_answer", "")])
     return ""
 
 
@@ -179,7 +212,24 @@ def _repair_output(task: str, output: Any) -> Any:
 
 def _fallback(task: str, inputs: dict, lang: str, source: str, error: str | None = None) -> GenResult:
     out = fallbacks.FALLBACKS[task](inputs, lang)
+    _note(task, source)
     return GenResult(output=out, source=source, error=error)
+
+
+def _demo_mode() -> str:
+    from ..core.config import settings
+    return settings.demo_cache_mode
+
+
+def _replay(task: str, inputs: dict, lang: str) -> Any | None:
+    if _demo_mode() != "replay":
+        return None
+    return demo_cache.get(task, inputs, lang, TASKS[task].lang_sensitive, TASKS[task].version)
+
+
+def _record(task: str, inputs: dict, lang: str, output: Any, model: str | None) -> None:
+    if _demo_mode() == "record" and output:
+        demo_cache.put(task, inputs, lang, TASKS[task].lang_sensitive, TASKS[task].version, output, model)
 
 
 def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None = None, *,
@@ -190,6 +240,10 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
     spec = TASKS[task]
     schema = schema or spec.schema
     lang = "as" if lang == "as" else "en"
+    replayed = _replay(task, inputs, lang)
+    if replayed is not None:
+        _note(task, "demo")
+        return GenResult(output=replayed, source="demo", model="demo-cache")
     provider = get_provider()
     if provider is None:
         return _fallback(task, inputs, lang, "mock")
@@ -203,6 +257,8 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
             _MEM_CACHE[key] = hit
             _log_call(user_id=user_id, task=task, provider=provider.name, model=model_for(spec.tier), lang=lang,
                       cache_hit=True, outcome="cache")
+            _record(task, inputs, lang, hit["output"], model_for(spec.tier))
+            _note(task, "cache")
             return GenResult(output=hit["output"], source="cache", drift_flag=hit.get("drift", False),
                              model=model_for(spec.tier))
 
@@ -258,6 +314,8 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
     value = {"output": output, "drift": drift}
     _MEM_CACHE[key] = value
     _db_cache_put(key, task, value)
+    _record(task, inputs, lang, output, model)
+    _note(task, "llm")
     return GenResult(output=output, source="llm", drift_flag=drift, model=model)
 
 
@@ -281,9 +339,18 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
     """
     spec = TASKS[task]
     lang = "as" if lang == "as" else "en"
+    replayed = _replay(task, inputs, lang)
+    if isinstance(replayed, str) and replayed.strip():
+        _note(task, "demo")
+        for piece in re.findall(r"\S+\s*", replayed):
+            time.sleep(0.012)   # a recorded answer still arrives word by word, like the live stream
+            yield {"type": "delta", "text": piece}
+        yield {"type": "done", "text": replayed, "drift_flag": False, "source": "demo"}
+        return
     provider = get_provider()
     if provider is None:
         text = fallbacks.FALLBACKS[task](inputs, lang)
+        _note(task, "mock")
         for piece in re.findall(r"\S+\s*", text):
             yield {"type": "delta", "text": piece}
         yield {"type": "done", "text": text, "drift_flag": False, "source": "mock"}
@@ -300,6 +367,7 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
         _log_call(user_id=user_id, task=task, provider=provider.name, model=model_for(spec.tier), lang=lang,
                   latency_ms=int((time.perf_counter() - t0) * 1000), outcome="provider_error")
         text = fallbacks.FALLBACKS[task](inputs, lang)
+        _note(task, "fallback")
         yield {"type": "replace", "text": text}
         yield {"type": "done", "text": text, "drift_flag": False, "source": "fallback"}
         return
@@ -315,4 +383,7 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
             drift = True
             text = repair_ra(text)
         yield {"type": "replace", "text": text}
+    if text and not drift:
+        _record(task, inputs, lang, text, model_for(spec.tier))
+    _note(task, "llm")
     yield {"type": "done", "text": text, "drift_flag": drift, "source": "llm"}

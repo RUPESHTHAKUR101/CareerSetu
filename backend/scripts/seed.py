@@ -207,6 +207,18 @@ def seed_users(db, data, institutions) -> str | None:
     return generated
 
 
+def seed_market(db) -> int:
+    """Calibrate role weights once from the labelled SAMPLE corpus (only when no snapshot exists yet), so the score
+    page can show its market panel. Real refreshes: python -m scripts.market_refresh."""
+    from app.models import RoleMarketSnapshot
+    from app.services import market
+    from app.services.skills import invalidate_cache
+    if db.execute(select(RoleMarketSnapshot.id).limit(1)).first():
+        return 0
+    invalidate_cache()
+    return len(market.refresh(db, [market.FileAdapter(SEEDS / "market_corpus.json", sample=True)]))
+
+
 def main() -> None:
     iu = load("institutions_users.json")
     role_data = load("roles.json")
@@ -219,7 +231,9 @@ def main() -> None:
         tl = seed_translit(db)
         generated = seed_users(db, iu, inst)
         db.commit()
-    print(f"seeded: {len(inst)} institutions, {len(skills)} skills, {len(roles)} roles, {jobs} jobs, {tl} translit overrides")
+        snaps = seed_market(db) if "--no-market" not in sys.argv else 0
+    print(f"seeded: {len(inst)} institutions, {len(skills)} skills, {len(roles)} roles, {jobs} jobs, {tl} translit overrides, "
+          f"{snaps} sample market snapshots")
     if generated:
         print(f"demo accounts created with generated password: {generated}  (set SEED_DEMO_PASSWORD to choose one)")
 

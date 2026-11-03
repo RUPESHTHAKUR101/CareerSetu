@@ -30,9 +30,35 @@ class Completion:
     output_tokens: int = 0
 
 
-def model_for(tier: str) -> str:
+def models_for(tier: str) -> list[str]:
+    """The ordered model chain for a tier: LLM_MODEL_FAST / LLM_MODEL_SMART accept "a,b,c"."""
     configured = settings.llm_model_fast if tier == "fast" else settings.llm_model_smart
-    return configured or DEFAULT_MODELS.get(settings.llm_provider, {}).get(tier, "")
+    chain = [m.strip() for m in (configured or "").split(",") if m.strip()]
+    if not chain:
+        default = DEFAULT_MODELS.get(settings.llm_provider, {}).get(tier, "")
+        chain = [default] if default else []
+    return chain
+
+
+def model_for(tier: str) -> str:
+    """The first (preferred) model of a tier. Cache keys and logs use it."""
+    chain = models_for(tier)
+    return chain[0] if chain else ""
+
+
+# What the last call did, for GET /health and the officer status dot. Never holds prompts or user data.
+STATUS: dict = {"last_model": None, "last_provider": None, "last_error": None, "quota_hints": {}}
+
+
+def note_success(provider: str, model: str) -> None:
+    STATUS.update(last_model=model, last_provider=provider, last_error=None)
+
+
+def note_error(provider: str, model: str, exc: Exception | str) -> None:
+    msg = str(exc)
+    STATUS["last_error"] = f"{provider}/{model}: {msg[:160]}"
+    if any(k in msg for k in ("429", "RESOURCE_EXHAUSTED", "quota", "PerDay", "PerMinute")):
+        STATUS["quota_hints"][model] = "per_day" if "PerDay" in msg else "rate_limited"
 
 
 class GeminiProvider:
@@ -67,17 +93,27 @@ class GeminiProvider:
 
     @classmethod
     def _note_quota(cls, model: str, exc: Exception) -> bool:
-        """A per-DAY quota error (free tier: 20 requests/day/model) will not clear on retry: skip the model until
-        Gemini's retryDelay passes, so users get the fallback at once instead of after several slow retries."""
+        """Quota is per model, so a 429 moves straight on to the next model in the chain. A per-DAY quota error
+        (free tier: about 20 requests/day/model) will not clear on retry: skip the model until Gemini's retryDelay
+        passes; a per-minute 429 skips it for its retryDelay (default 60 s)."""
         import re
         import time
         s = str(exc)
-        if "PerDay" not in s:
+        if not any(k in s for k in ("429", "RESOURCE_EXHAUSTED")):
             return False
         m = re.search(r"'retryDelay': '(\d+)s'", s)
-        cls._exhausted_until[model] = time.time() + (int(m.group(1)) if m else 3600)
-        logger.warning("gemini %s daily quota exhausted; skipping it for %s s", model, m.group(1) if m else 3600)
+        per_day = "PerDay" in s
+        delay = int(m.group(1)) if m else (3600 if per_day else 60)
+        cls._exhausted_until[model] = time.time() + delay
+        note_error("gemini", model, exc)
+        logger.warning("gemini %s over quota (%s); skipping it for %s s", model, "day" if per_day else "minute", delay)
         return True
+
+    @classmethod
+    def skipped(cls) -> dict[str, int]:
+        import time
+        now = time.time()
+        return {m: int(t - now) for m, t in cls._exhausted_until.items() if t > now}
 
     @classmethod
     def _usable(cls, model: str) -> bool:
@@ -86,11 +122,13 @@ class GeminiProvider:
 
     @staticmethod
     def _models(tier: str) -> list[str]:
-        """This tier's model, then the other tier's: Gemini models return 503 "high demand" spikes, and a second
-        model usually answers. The gateway's deterministic fallback is the last resort."""
-        first = model_for(tier)
-        other = model_for("smart" if tier == "fast" else "fast")
-        return [first] + ([other] if other and other != first else [])
+        """This tier's chain, then the other tier's: Gemini models return 503 "high demand" spikes and per-model
+        quota errors, and another model usually answers. The gateway's deterministic fallback is the last resort."""
+        chain = models_for(tier)
+        for m in models_for("smart" if tier == "fast" else "fast"):
+            if m not in chain:
+                chain.append(m)
+        return chain
 
     def complete(self, system: str, user: str, *, tier: str, want_json: bool, max_tokens: int) -> Completion:
         import time
@@ -103,6 +141,7 @@ class GeminiProvider:
                 try:
                     resp = self._client.models.generate_content(model=model, contents=user, config=cfg)
                     usage = getattr(resp, "usage_metadata", None)
+                    note_success("gemini", model)
                     return Completion(
                         text=resp.text or "", model=model,
                         input_tokens=int(getattr(usage, "prompt_token_count", 0) or 0),
@@ -110,6 +149,7 @@ class GeminiProvider:
                     )
                 except Exception as exc:  # noqa: BLE001
                     last = exc
+                    note_error("gemini", model, exc)
                     if self._note_quota(model, exc) or not self._transient(exc):
                         break
                     logger.info("gemini %s busy (%s), attempt %d", model, type(exc).__name__, attempt + 1)
@@ -129,9 +169,11 @@ class GeminiProvider:
                     if chunk.text:
                         started = True
                         yield chunk.text
+                note_success("gemini", model)
                 return
             except Exception as exc:  # noqa: BLE001
                 last = exc
+                note_error("gemini", model, exc)
                 self._note_quota(model, exc)
                 if started or not self._transient(exc):
                     break   # never splice two models' answers together
@@ -159,41 +201,138 @@ class AnthropicProvider:
             headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
         return {"extra_body": body, "extra_headers": headers}
 
+    @staticmethod
+    def _busy(exc: Exception) -> bool:
+        code = getattr(exc, "status_code", None)
+        return code in (429, 500, 503, 529) or exc.__class__.__name__ == "APIConnectionError"
+
     def complete(self, system: str, user: str, *, tier: str, want_json: bool, max_tokens: int) -> Completion:
-        model = model_for(tier)
         if want_json:
             system = system + "\n\nReturn only one JSON object. No prose, no markdown fences."
-        try:
-            resp = self._client.messages.create(
-                model=model, max_tokens=max_tokens, system=system,
-                messages=[{"role": "user", "content": user}], **self._extra(model, tier),
-            )
-        except self._anthropic.APIStatusError as exc:
-            raise ProviderError(f"anthropic {exc.status_code}: {exc.message}") from exc
-        except self._anthropic.APIConnectionError as exc:
-            raise ProviderError(f"anthropic connection: {exc}") from exc
-        if resp.stop_reason == "refusal":
-            raise ProviderError("anthropic refusal")
-        text = "".join(b.text for b in resp.content if b.type == "text")
-        return Completion(text=text, model=model, input_tokens=resp.usage.input_tokens,
-                          output_tokens=resp.usage.output_tokens)
+        last: Exception | None = None
+        for model in models_for(tier):
+            try:
+                resp = self._client.messages.create(
+                    model=model, max_tokens=max_tokens, system=system,
+                    messages=[{"role": "user", "content": user}], **self._extra(model, tier),
+                )
+            except (self._anthropic.APIStatusError, self._anthropic.APIConnectionError) as exc:
+                last = exc
+                note_error("anthropic", model, exc)
+                if self._busy(exc):
+                    continue
+                break
+            if resp.stop_reason == "refusal":
+                raise ProviderError("anthropic refusal")
+            note_success("anthropic", model)
+            text = "".join(b.text for b in resp.content if b.type == "text")
+            return Completion(text=text, model=model, input_tokens=resp.usage.input_tokens,
+                              output_tokens=resp.usage.output_tokens)
+        raise ProviderError(f"anthropic: {type(last).__name__ if last else 'no model'}: {str(last)[:200] if last else ''}")
 
     def stream(self, system: str, user: str, *, tier: str, max_tokens: int) -> Iterator[str]:
-        model = model_for(tier)
-        try:
-            with self._client.messages.stream(
-                model=model, max_tokens=max_tokens, system=system,
-                messages=[{"role": "user", "content": user}], **self._extra(model, tier),
-            ) as stream:
-                for text in stream.text_stream:
-                    yield text
-                final = stream.get_final_message()
-                if final.stop_reason == "refusal":
-                    raise ProviderError("anthropic refusal")
-        except self._anthropic.APIStatusError as exc:
-            raise ProviderError(f"anthropic {exc.status_code}: {exc.message}") from exc
-        except self._anthropic.APIConnectionError as exc:
-            raise ProviderError(f"anthropic connection: {exc}") from exc
+        last: Exception | None = None
+        for model in models_for(tier):
+            started = False
+            try:
+                with self._client.messages.stream(
+                    model=model, max_tokens=max_tokens, system=system,
+                    messages=[{"role": "user", "content": user}], **self._extra(model, tier),
+                ) as stream:
+                    for text in stream.text_stream:
+                        started = True
+                        yield text
+                    final = stream.get_final_message()
+                    if final.stop_reason == "refusal":
+                        raise ProviderError("anthropic refusal")
+                note_success("anthropic", model)
+                return
+            except (self._anthropic.APIStatusError, self._anthropic.APIConnectionError) as exc:
+                last = exc
+                note_error("anthropic", model, exc)
+                if started or not self._busy(exc):
+                    break
+        raise ProviderError(f"anthropic stream: {type(last).__name__ if last else 'no model'}: {str(last)[:200] if last else ''}")
+
+
+class OpenRouterProvider:
+    """Last-resort fallback through OpenRouter's OpenAI-compatible API (free models), only when OPENROUTER_API_KEY
+    is set. The gateway applies the same Pydantic validation and Bengali-drift check to its answers."""
+
+    name = "openrouter"
+    URL = "https://openrouter.ai/api/v1/chat/completions"
+
+    def __init__(self) -> None:
+        import httpx
+        self._http = httpx.Client(timeout=float(settings.llm_timeout_seconds), headers={
+            "Authorization": f"Bearer {settings.openrouter_api_key}", "X-Title": "Career Setu"})
+
+    @staticmethod
+    def models() -> list[str]:
+        return [m.strip() for m in (settings.openrouter_models or "").split(",") if m.strip()]
+
+    def complete(self, system: str, user: str, *, tier: str, want_json: bool, max_tokens: int) -> Completion:
+        if want_json:
+            system = system + "\n\nReturn only one JSON object. No prose, no markdown fences."
+        last: str = "no OPENROUTER_MODELS configured"
+        for model in self.models():
+            body = {"model": model, "max_tokens": max_tokens, "temperature": 0.2 if tier == "smart" else 0.0,
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+            try:
+                r = self._http.post(self.URL, json=body)
+            except Exception as exc:  # noqa: BLE001
+                last = f"{type(exc).__name__}: {exc}"
+                note_error("openrouter", model, last)
+                continue
+            if r.status_code != 200:
+                last = f"{r.status_code}: {r.text[:200]}"
+                note_error("openrouter", model, last)
+                continue
+            data = r.json()
+            text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            if not text.strip():
+                last = "empty answer"
+                continue
+            usage = data.get("usage") or {}
+            note_success("openrouter", model)
+            return Completion(text=text, model=f"openrouter:{model}", input_tokens=int(usage.get("prompt_tokens") or 0),
+                              output_tokens=int(usage.get("completion_tokens") or 0))
+        raise ProviderError(f"openrouter: {last}")
+
+    def stream(self, system: str, user: str, *, tier: str, max_tokens: int) -> Iterator[str]:
+        # Last resort only: one complete answer, yielded as a single piece.
+        yield self.complete(system, user, tier=tier, want_json=False, max_tokens=max_tokens).text
+
+
+class ChainProvider:
+    """Primary provider first, then OpenRouter. Never splices two providers' streamed answers together."""
+
+    def __init__(self, primary, secondary) -> None:
+        self.primary, self.secondary = primary, secondary
+        self.name = primary.name if primary else secondary.name
+
+    def complete(self, system: str, user: str, **kw) -> Completion:
+        if self.primary:
+            try:
+                return self.primary.complete(system, user, **kw)
+            except ProviderError as exc:
+                if not self.secondary:
+                    raise
+                logger.warning("primary provider failed (%s); trying openrouter", str(exc)[:120])
+        return self.secondary.complete(system, user, **kw)
+
+    def stream(self, system: str, user: str, **kw) -> Iterator[str]:
+        if self.primary:
+            started = False
+            try:
+                for piece in self.primary.stream(system, user, **kw):
+                    started = True
+                    yield piece
+                return
+            except ProviderError:
+                if started or not self.secondary:
+                    raise
+        yield from self.secondary.stream(system, user, **kw)
 
 
 _PROVIDER = None
@@ -202,8 +341,17 @@ _PROVIDER = None
 def get_provider():
     """The configured provider, or None (mock / no key): the gateway then uses deterministic fallbacks."""
     global _PROVIDER
-    if not settings.llm_enabled:
+    if not settings.llm_enabled and not settings.openrouter_enabled:
         return None
     if _PROVIDER is None:
-        _PROVIDER = GeminiProvider() if settings.llm_provider == "gemini" else AnthropicProvider()
+        primary = None
+        if settings.llm_enabled:
+            primary = GeminiProvider() if settings.llm_provider == "gemini" else AnthropicProvider()
+        secondary = OpenRouterProvider() if settings.openrouter_enabled else None
+        _PROVIDER = primary if (primary and not secondary) else ChainProvider(primary, secondary)
     return _PROVIDER
+
+
+def reset_provider() -> None:
+    global _PROVIDER
+    _PROVIDER = None

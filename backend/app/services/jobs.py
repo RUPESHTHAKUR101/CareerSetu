@@ -13,7 +13,7 @@ from ..core.errors import AppError
 from ..llm import gateway
 from ..llm.untrusted import neutralise_lines, numbered
 from ..models import (
-    Company, Job, JobSkill, JobSource, OutreachDraft, Resume, ResumeScore, Roadmap, Role, SkillTaxonomy,
+    Application, Company, Job, JobSkill, JobSource, OutreachDraft, Resume, ResumeScore, Roadmap, Role, SkillTaxonomy,
     StudentProfile, User,
 )
 from . import resumes as resume_svc
@@ -49,8 +49,12 @@ def _fit(have: set, skills: list[dict]) -> tuple[float, list[str], list[str]]:
     return 100.0 * got / total, matched, missing
 
 
+def _stages(db: Session, user: User) -> dict:
+    return {a.job_id: a.stage for a in db.execute(select(Application).where(Application.user_id == user.id)).scalars()}
+
+
 def recommended(db: Session, user: User, lang: str, *, role_id: str | None = None, location: str | None = None,
-                assam_only: bool = False, limit: int = 10) -> dict:
+                assam_only: bool = False, limit: int = 10, min_fit: float = 0, max_fit: float = 100) -> dict:
     have, names = _student_skill_ids(db, user)
     prof = db.get(StudentProfile, user.id)
     target = None
@@ -89,6 +93,8 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
         boost = 1.0 if (comp and comp.is_assam) else 0.0
         same_role = 1.0 if (target and j.role_id == target.id) else 0.0
         rank = 0.45 * fit / 100 + 0.25 * sims[jid] + 0.10 * recency + 0.05 * boost + 0.15 * same_role
+        if not (min_fit <= fit <= max_fit):
+            continue
         ranked.append((rank, j, comp, fit, matched, missing))
     ranked.sort(key=lambda t: -t[0])
     top = ranked[:limit]
@@ -97,19 +103,23 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
                   "jobs": [{"id": str(j.id), "title": j.title, "company": c.name if c else "", "location": j.location,
                             "matched_skills": m, "missing_skills": mi[:4], "fit": round(f)} for _, j, c, f, m, mi in top]}
     reasons = {}
+    reasons_source = None
     if top:
         res = gateway.generate("job_reasons", reasons_in, lang, user_id=str(user.id))
+        reasons_source = gateway.public_source(res.source)
         valid = {str(j.id) for _, j, *_ in top}
         reasons = {r["id"]: r["reason"] for r in (res.output or {}).get("reasons", []) if r.get("id") in valid}
     out = []
+    stages = _stages(db, user)
     for rank, j, c, fit, matched, missing in top:
         next_action = "apply" if fit >= 70 else ("tailor" if fit >= 45 else "learn")
         out.append({"id": str(j.id), "title": j.title, "company": c.name if c else None, "is_assam": bool(c and c.is_assam),
                     "location": j.location, "posted_at": j.posted_at.isoformat() if j.posted_at else None,
                     "fit": round(fit, 1), "rank": round(rank, 4), "matched_skills": matched, "missing_skills": missing,
                     "reason": reasons.get(str(j.id)) or "", "next_action": next_action, "original_url": j.original_url,
-                    "is_demo": sources.get(j.source_id) == "seed"})
-    return {"jobs": out, "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
+                    "is_demo": sources.get(j.source_id) == "seed", "stage": stages.get(j.id),
+                    "role_id": str(j.role_id) if j.role_id else None})
+    return {"jobs": out, "reasons_source": reasons_source, "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
 
 
 def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
@@ -125,7 +135,9 @@ def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
             "description": j.description, "original_url": j.original_url, "source": src.name if src else None,
             "posted_at": j.posted_at.isoformat() if j.posted_at else None, "fit": round(fit, 1),
             "skills": skills, "matched_skills": matched, "missing_skills": missing,
-            "role_id": str(j.role_id) if j.role_id else None, "is_demo": bool(src and src.name == "seed")}
+            "role_id": str(j.role_id) if j.role_id else None, "is_demo": bool(src and src.name == "seed"),
+            "stage": _stages(db, user).get(j.id), "is_assam": bool(c and c.is_assam),
+            "your_skills": _student_skill_ids(db, user)[1]}
 
 
 def post_job(db: Session, officer: User, body: dict) -> dict:
@@ -158,22 +170,31 @@ def post_job(db: Session, officer: User, body: dict) -> dict:
     return {"id": str(job.id)}
 
 
-# ── Drafts ──────────────────────────────────────────────────────────────────
-def create_draft(db: Session, user: User, job_id: uuid.UUID, lang: str, draft_type: str = "cover_letter",
-                 tone: str = "formal") -> OutreachDraft:
-    job = db.get(Job, job_id)
-    if not job:
+# ── Drafts / outreach writer ────────────────────────────────────────────────
+DRAFT_TYPES = ("cover_letter", "cold_email", "linkedin_note", "referral_request", "follow_up", "thank_you")
+WITH_SUBJECT = {"cold_email", "referral_request", "follow_up", "thank_you"}
+
+
+def create_draft(db: Session, user: User, job_id: uuid.UUID | None, lang: str, draft_type: str = "cover_letter",
+                 tone: str = "formal", company: str | None = None, title: str | None = None,
+                 recipient: str | None = None) -> OutreachDraft:
+    """One outreach message (prompt draft_v2). Every claim must quote a resume line; unsupported claims are flagged."""
+    job = db.get(Job, job_id) if job_id else None
+    if job_id and not job:
         raise AppError("not_found")
+    if not job and not (company or "").strip():
+        raise AppError("validation_error", detail="job_id or company")
     resume = resume_svc.current_resume(db, user.id)
     if not resume:
         raise AppError("no_resume")
+    tone = "warm" if tone == "friendly" else tone
     lines = neutralise_lines(resume.raw_text.split("\n"))
-    company = db.get(Company, job.company_id) if job.company_id else None
-    inputs = {"draft_type": draft_type, "tone": tone, "student_name": user.full_name,
-              "job": {"title": job.title, "company": company.name if company else "", "location": job.location,
-                      "description": job.description[:3000]},
-              "resume_lines": numbered(lines)}
-    res = gateway.generate("draft", inputs, lang, user_id=str(user.id))
+    comp = db.get(Company, job.company_id) if job and job.company_id else None
+    target = {"title": job.title if job else (title or ""), "company": comp.name if comp else (company or ""),
+              "location": job.location if job else "", "description": job.description[:3000] if job else ""}
+    inputs = {"draft_type": draft_type, "tone": tone, "student_name": user.full_name, "job": target,
+              "recipient": recipient or None, "resume_lines": numbered(lines)}
+    res = gateway.generate("outreach", inputs, lang, user_id=str(user.id))
     out = res.output if isinstance(res.output, dict) else {"body": "", "claims": []}
     claims = []
     for c in out.get("claims", []):
@@ -182,56 +203,150 @@ def create_draft(db: Session, user: User, job_id: uuid.UUID, lang: str, draft_ty
             claims.append({"claim": c.get("claim", ""), "line": ln, "resume_line": lines[ln - 1].strip()})
         else:
             claims.append({"claim": c.get("claim", ""), "line": None, "resume_line": None, "unsupported": True})
-    draft = OutreachDraft(user_id=user.id, job_id=job.id, draft_type=draft_type, lang=lang, body=out.get("body", ""),
-                          claims=claims)
+    body = out.get("body", "")
+    if draft_type == "linkedin_note":
+        body = body[:300]
+    meta = {"subject": (out.get("subject") or None) if draft_type in WITH_SUBJECT else None, "tone": tone,
+            "target": target["title"], "company": target["company"], "recipient": recipient or None,
+            "source": gateway.public_source(res.source)}
+    draft = OutreachDraft(user_id=user.id, job_id=job.id if job else None, draft_type=draft_type, lang=lang, body=body,
+                          claims=claims, meta=meta)
     db.add(draft)
+    if job:   # the tracker moves a saved job to "drafted"; it never moves an application backwards
+        app = db.execute(select(Application).where(Application.user_id == user.id, Application.job_id == job.id)
+                         ).scalar_one_or_none()
+        if not app:
+            db.add(Application(user_id=user.id, job_id=job.id, stage="drafted"))
+        elif app.stage == "saved":
+            app.stage = "drafted"
     db.commit()
     return draft
 
 
 def draft_view(d: OutreachDraft) -> dict:
+    meta = d.meta or {}
     return {"id": str(d.id), "job_id": str(d.job_id) if d.job_id else None, "draft_type": d.draft_type, "lang": d.lang,
+            "subject": meta.get("subject"), "tone": meta.get("tone"), "target": meta.get("target"),
+            "company": meta.get("company"), "recipient": meta.get("recipient"), "source": meta.get("source", "live"),
             "body": d.body, "claims": d.claims, "all_claims_supported": all(not c.get("unsupported") for c in d.claims),
             "created_at": d.created_at.isoformat() if d.created_at else None}
 
 
+def list_drafts(db: Session, user: User) -> list[dict]:
+    rows = db.execute(select(OutreachDraft).where(OutreachDraft.user_id == user.id)
+                      .order_by(OutreachDraft.created_at.desc()).limit(50)).scalars().all()
+    return [draft_view(d) for d in rows]
+
+
 # ── Placement-cell cohort ───────────────────────────────────────────────────
-def cohort(db: Session, officer: User, lang: str) -> dict:
+BUCKETS = ((0, 20), (20, 40), (40, 60), (60, 80), (80, 101))
+
+
+def _cohort_students(db: Session, officer: User) -> tuple[list[User], list[User]]:
     q = select(User).where(User.role == "student", User.deleted_at.is_(None))
     if officer.role != "admin" and officer.institution_id:
         q = q.where(User.institution_id == officer.institution_id)
     students = db.execute(q).scalars().all()
-    consented = [s for s in students if latest_consent(db, s.id, "share_with_placement_cell")]
-    per_role: dict = {}
-    gap_counts: dict[str, dict] = {}
+    return students, [s for s in students if latest_consent(db, s.id, "share_with_placement_cell")]
+
+
+def _student_rows(db: Session, consented: list[User], lang: str) -> tuple[list[dict], dict, dict]:
+    """Per consented student: latest score per role, readiness, must-have gaps. Only consented students are read."""
+    from .dashboard import dashboard
+    roles = {r.id: r for r in db.execute(select(Role)).scalars()}
+    rows, per_role, gap_counts = [], {}, {}
     for s in consented:
         resume_ids = [r.id for r in db.execute(select(Resume).where(Resume.user_id == s.id)).scalars()]
-        if not resume_ids:
-            continue
         latest: dict = {}
-        for sc in db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(resume_ids))
-                             .order_by(ResumeScore.created_at)).scalars():
-            latest[sc.role_id] = sc
+        if resume_ids:
+            for sc in db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(resume_ids))
+                                 .order_by(ResumeScore.created_at)).scalars():
+                latest[sc.role_id] = sc
+        gaps_here: set = set()
         for role_id, sc in latest.items():
-            per_role.setdefault(role_id, []).append(float(sc.total))
+            per_role.setdefault(role_id, {"scores": [], "readiness": []})["scores"].append(float(sc.total))
             for m in sc.components.get("_meta", {}).get("missing_skills", []):
                 if m.get("must_have"):
-                    g = gap_counts.setdefault(m["name_en"], {"skill": m["name_en"], "skill_as": m.get("name_as"),
-                                                             "students": set()})
+                    g = gap_counts.setdefault(m["name_en"], {"skill": m["name_en"], "skill_as": m.get("name_as"), "students": set()})
                     g["students"].add(s.id)
+                    gaps_here.add(m["name_en"])
         rm = db.execute(select(Roadmap).where(Roadmap.user_id == s.id).order_by(Roadmap.created_at.desc()).limit(1)
                         ).scalar_one_or_none()
         if rm:
             for g in rm.gaps.get("must_have", []):
                 gg = gap_counts.setdefault(g["skill"], {"skill": g["skill"], "skill_as": g.get("skill_as"), "students": set()})
                 gg["students"].add(s.id)
+        d = dashboard(db, s, lang)
+        target = d["role"]
+        if target:
+            per_role.setdefault(uuid.UUID(target["id"]), {"scores": [], "readiness": []})["readiness"].append(d["readiness"]["score"])
+        rows.append({"id": str(s.id), "name": s.full_name, "target_role": target["title"] if target else None,
+                     "latest_score": d["latest_score"]["total"] if d["latest_score"] else None,
+                     "readiness": d["readiness"]["score"], "roadmap_percent": (d["roadmap"] or {}).get("percent"),
+                     "applications": sum(d["applications"].values()), "top_gaps": sorted(gaps_here)[:3]})
+    return rows, per_role, gap_counts
+
+
+def cohort(db: Session, officer: User, lang: str) -> dict:
+    students, consented = _cohort_students(db, officer)
+    rows, per_role, gap_counts = _student_rows(db, consented, lang)
     roles = {r.id: r for r in db.execute(select(Role)).scalars()}
-    role_rows = [{"role_id": str(rid), "role": roles[rid].title_as if lang == "as" else roles[rid].title_en,
-                  "students": len(v), "average_score": round(sum(v) / len(v), 2)} for rid, v in per_role.items()]
-    role_rows.sort(key=lambda r: -r["students"])
-    gaps = sorted(gap_counts.values(), key=lambda g: (-len(g["students"]), g["skill"]))[:5]
+    t = (lambda rid: roles[rid].title_as if lang == "as" else roles[rid].title_en)
+    role_rows = [{"role_id": str(rid), "role": t(rid), "students": len(v["scores"]),
+                  "average_score": round(sum(v["scores"]) / len(v["scores"]), 2) if v["scores"] else None,
+                  "average_readiness": round(sum(v["readiness"]) / len(v["readiness"]), 2) if v["readiness"] else None}
+                 for rid, v in per_role.items()]
+    role_rows.sort(key=lambda r: (-r["students"], r["role"]))
+    gaps = sorted(gap_counts.values(), key=lambda g: (-len(g["students"]), g["skill"]))
+    latest_scores = [r["latest_score"] for r in rows if r["latest_score"] is not None]
+    histogram = [{"range": f"{lo}-{min(hi, 100)}", "students": sum(1 for x in latest_scores if lo <= x < hi)}
+                 for lo, hi in BUCKETS]
+    readiness = [r["readiness"] for r in rows]
+    openings = db.execute(select(func.count()).select_from(Job).where(Job.institution_id == officer.institution_id)
+                          ).scalar() if officer.institution_id else 0
     audit(db, officer.id, "admin.view_cohort", f"institution:{officer.institution_id}",
           {"students_total": len(students), "students_consented": len(consented)})
     db.commit()
     return {"students_total": len(students), "students_consented": len(consented), "roles": role_rows,
-            "top_gaps": [{"skill": g["skill"], "skill_as": g["skill_as"], "students": len(g["students"])} for g in gaps]}
+            "top_gaps": [{"skill": g["skill"], "skill_as": g["skill_as"], "students": len(g["students"])} for g in gaps[:5]],
+            "gaps": [{"skill": g["skill"], "skill_as": g["skill_as"], "students": len(g["students"])} for g in gaps[:10]],
+            "histogram": histogram,
+            "average_readiness": round(sum(readiness) / len(readiness), 2) if readiness else None,
+            "with_score": len(latest_scores), "openings_posted": int(openings or 0)}
+
+
+def cohort_students(db: Session, officer: User, lang: str) -> list[dict]:
+    _, consented = _cohort_students(db, officer)
+    rows, _, _ = _student_rows(db, consented, lang)
+    audit(db, officer.id, "admin.view_students", f"institution:{officer.institution_id}", {"students": len(rows)})
+    db.commit()
+    return sorted(rows, key=lambda r: (-(r["readiness"] or 0), r["name"]))
+
+
+def cohort_csv(db: Session, officer: User, lang: str) -> str:
+    """Aggregated cohort data only (no names, no per-student rows)."""
+    import csv
+    import io
+    c = cohort(db, officer, lang)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["section", "label", "students", "average_score", "average_readiness"])
+    w.writerow(["cohort", "students_total", c["students_total"], "", ""])
+    w.writerow(["cohort", "students_sharing", c["students_consented"], "", c["average_readiness"] or ""])
+    for r in c["roles"]:
+        w.writerow(["role", r["role"], r["students"], r["average_score"] or "", r["average_readiness"] or ""])
+    for g in c["gaps"]:
+        w.writerow(["gap", g["skill"], g["students"], "", ""])
+    for h in c["histogram"]:
+        w.writerow(["score_range", h["range"], h["students"], "", ""])
+    return buf.getvalue()
+
+
+def openings(db: Session, officer: User) -> list[dict]:
+    q = select(Job, Company).outerjoin(Company, Company.id == Job.company_id)
+    if officer.institution_id:
+        q = q.where(Job.institution_id == officer.institution_id)
+    rows = db.execute(q.order_by(Job.posted_at.desc().nullslast()).limit(100)).all()
+    return [{"id": str(j.id), "title": j.title, "company": c.name if c else None, "location": j.location,
+             "posted_at": j.posted_at.isoformat() if j.posted_at else None, "original_url": j.original_url,
+             "is_live": j.is_live} for j, c in rows]
