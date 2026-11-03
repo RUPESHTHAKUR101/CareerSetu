@@ -202,6 +202,8 @@ def flow_officer(page: Page, out: Path, password: str) -> None:
     page.fill("#password", password)
     page.locator("form button[type=submit]").click()
     page.wait_for_url("**/officer", timeout=30000)
+    # the language choice is saved per user: a previous run may have left the officer in Assamese
+    page.locator("header").get_by_role("button", name="English").click()
     page.wait_for_selector("text=Placement cell dashboard")
     shot(page, out, "31_officer_en")
     page.goto(BASE + "/officer/openings")

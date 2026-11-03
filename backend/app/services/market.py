@@ -144,7 +144,9 @@ class ApiAdapter:
 
     def __init__(self, roles: Iterable[str]):
         self.roles = list(roles)
-        self.app_id, self.app_key = os.environ.get("ADZUNA_APP_ID", ""), os.environ.get("ADZUNA_APP_KEY", "")
+        from ..core.config import settings
+        self.app_id = settings.adzuna_app_id or os.environ.get("ADZUNA_APP_ID", "")
+        self.app_key = settings.adzuna_app_key or os.environ.get("ADZUNA_APP_KEY", "")
         self.name, self.sample = "api:adzuna", False
 
     @property

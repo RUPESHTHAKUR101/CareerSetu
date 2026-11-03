@@ -43,3 +43,26 @@ Deploy `services/xlit` (Dockerfile) as a second private service on Render/Railwa
 ## 5. After deploying
 
 Run the browser check against the deployed site: `E2E_BASE=https://<frontend> python -m tests.e2e_browser`.
+
+## 6. Offline fallback (no deployment, no internet)
+
+Everything runs on one laptop:
+
+```bash
+cd backend
+.venv/Scripts/python -m scripts.load_demo_cache        # recorded answers from db/seeds/demo_cache.json
+# .env: LLM_DEMO_CACHE=replay
+.venv/Scripts/python -m scripts.start_all --demo       # Postgres, API and the production build on 127.0.0.1:4173
+```
+
+Recorded demo inputs are answered with zero API calls; anything else uses the labelled template fallbacks.
+
+## 7. Notes added for the upgrade
+
+* Migrations now go to `0003_progress_market_runs`; run `alembic upgrade head` after pulling.
+* The API process needs about 1.5 GB RAM for the embedding model. `GET /api/v1/health` reports `embeddings_ready`;
+  point the platform's health check at it, or allow about a minute after start.
+* Market refresh runs in a FastAPI background task inside the API process; on a multi-worker deployment the run is
+  still recorded in `market_runs` and visible to every worker.
+* Optional keys: `OPENROUTER_API_KEY` + `OPENROUTER_MODELS` (last-resort LLM), `ADZUNA_APP_ID` + `ADZUNA_APP_KEY`
+  (job API source for market refresh). Without them those features say so and stay off.

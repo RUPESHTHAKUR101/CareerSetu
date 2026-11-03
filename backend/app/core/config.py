@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     hf_home: str = ""                   # optional model cache folder (e.g. on a drive with free space)
 
     xlit_url: str = ""
+    adzuna_app_id: str = ""             # optional market-data API (scripts.market_refresh --api, "Refresh now")
+    adzuna_app_key: str = ""
 
     cors_origins: str = "http://localhost:5173"
     ai_rate_limit_per_minute: int = 20

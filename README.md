@@ -1,96 +1,102 @@
 # Career Setu · কেৰিয়াৰ সেতু
 
-A bilingual **Assamese + English** career and placement navigator for students of Assam colleges.
-Upload a resume (or write about yourself in Assamese, English or romanized Assamese), get a market-fit score
-with its working shown, skill gaps, a 4–12 week roadmap with free resources, a counsellor who answers in your
-language, ranked jobs and grounded cover-letter drafts. Placement cells see cohort gaps from consented students only.
+A bilingual **Assamese + English** career and placement navigator for students of colleges in Assam (PS-02
+SkillBridge). Upload a resume or write about yourself in Assamese, English or Assamese typed in English letters, and
+get a role-fit score that shows its working, skill levels and gaps, a 4-12 week roadmap you can tick off, a counsellor
+who answers in your language, ranked jobs, outreach drafts where every claim quotes your resume, and a placement
+readiness dashboard. Placement cells see cohort gaps from consenting students only and can refresh market data.
 
-Stack: React 18 + Vite + Tailwind + react-i18next · FastAPI (Python 3.12) · SQLAlchemy 2 + Alembic ·
-PostgreSQL 16 with pgvector, pg_trgm, pgcrypto, citext · multilingual-e5-base embeddings (local) ·
-LLM gateway for Gemini or Claude · IndicXlit (MIT) for Roman → Assamese typing.
+Stack: React 18 + Vite 5 + Tailwind 3.4 + react-i18next + recharts + framer-motion · FastAPI (Python 3.11/3.12) ·
+SQLAlchemy 2 + Alembic · PostgreSQL 16 with pgvector, pg_trgm, pgcrypto, citext · multilingual-e5-base embeddings
+(local) · one LLM gateway for Gemini or Claude (model chains, optional OpenRouter, record/replay) · IndicXlit for
+Roman to Assamese typing.
 
-## Run it (≤ 10 commands)
+## What it does
 
-Prerequisites: Python 3.12, Node 20+, and Docker **or** the no-Docker Postgres below.
+| For students | For placement cells |
+|---|---|
+| Write about yourself (Assamese, English or English letters) or upload PDF/DOCX; skills with the resume line that proves each | Cohort KPIs, readiness by role, top skill gaps, score distribution, consented students only |
+| Role-fit score (same number in both languages), seven weighted parts, top fixes with point gains, skill levels and priorities, market calibration | Students who share: readiness, latest score, top gaps |
+| Roadmap with goal ticks, pace selector, free resources | Post openings; export aggregated CSV (no names) |
+| Readiness dashboard and progress over time | Market data: refresh from the sample corpus, official RSS feeds or a job API, with run history |
+| Careers browse, detail and compare; recommendations for you | AI status dot: model, last answer source, quota, cache mode |
+| Counsellor (streaming, Assamese chips), mock interview | |
+| Jobs with fit ring and factor breakdown; applications board; outreach writer (6 types) | |
 
-```bash
-cp .env.example .env                       # 1. then edit: JWT_SECRET, LLM_PROVIDER/LLM_API_KEY, SEED_DEMO_PASSWORD
-docker compose up -d db redis              # 2. Postgres 16 + pgvector on :5433, Redis on :6380
-cd backend && python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt   # 3. (macOS/Linux: .venv/bin/pip)
-.venv/Scripts/alembic upgrade head         # 4. schema + extensions
-.venv/Scripts/python -m scripts.seed       # 5. roles, ~150 skills, 50 demo jobs, translit words, demo accounts
-.venv/Scripts/uvicorn app.main:app --port 8000      # 6. API on http://localhost:8000 (docs at /docs)
-cd ../frontend && npm install && npm run dev        # 7. app on http://localhost:5173
-```
+How every number is calculated: [docs/SCORING.md](docs/SCORING.md).
 
-For the placement-cell dashboard demo, also run `.venv/Scripts/python -m scripts.seed_demo_cohort` (ten fictional
-DUIET students, eight of whom share with the placement cell).
+## Run it on Windows (Git Bash or PowerShell)
 
-Optional: `docker compose --profile xlit up -d xlit` starts the IndicXlit transliteration service (first build is
-slow; it downloads the Assamese model). Without it, transliteration falls back to the curated dictionary, then
-the LLM, then built-in rules, so typing in English letters always works.
-
-### No Docker (Windows)
-
-If Docker cannot run (for example WSL2 reports `HCS_E_HYPERV_NOT_INSTALLED`), replace step 2 with:
+Prerequisites: Python 3.11 or 3.12, Node 20+. Docker is optional.
 
 ```bash
-cd backend && .venv/Scripts/python -m scripts.local_pg setup     # once; later: ... local_pg start | stop | status
+cp .env.example .env                      # then set JWT_SECRET, SEED_DEMO_PASSWORD, LLM_API_KEY (and HF_HOME if C: is full)
+cd backend
+python -m venv .venv
+.venv/Scripts/pip install -r requirements-dev.txt
+.venv/Scripts/python -m scripts.local_pg setup          # PostgreSQL 16 + extensions on port 5433 (or: docker compose up -d db)
+.venv/Scripts/python -m alembic upgrade head
+.venv/Scripts/python -m scripts.seed                    # roles, skills, demo jobs, sample market data, demo accounts
+.venv/Scripts/python -m scripts.seed_demo_cohort        # ten fictional students for the placement-cell view
+.venv/Scripts/python -m scripts.reset_demo              # demo accounts with finished flows and history
+(cd ../frontend && npm install)
+.venv/Scripts/python -m scripts.doctor                  # checks everything, with a fix for each problem
+.venv/Scripts/python -m scripts.start_all --demo        # DB, API and the web app, each in its own window
 ```
 
-It assembles PostgreSQL 16.2 + pgvector 0.6.2 (from the `pgserver` PyPI wheel) with the official EnterpriseDB 16.2
-contrib modules (pg_trgm, pgcrypto, citext) under `.local/` (git-ignored), on the same port 5433. See docs/DECISIONS.md D-06/D-18.
+Open http://127.0.0.1:4173 (production build). For development use `scripts.start_all` without `--demo`
+(dev server on http://127.0.0.1:5173, API on http://127.0.0.1:8000, docs at `/docs`). macOS/Linux: use
+`.venv/bin/python`.
 
-### Demo accounts
+Demo accounts (password = `SEED_DEMO_PASSWORD`): `student.as@demo.careersetu.in` (অসমীয়া),
+`student.en@demo.careersetu.in` (English), `officer@demo.careersetu.in` (placement cell, DUIET).
 
-Created by the seeder with the password in `SEED_DEMO_PASSWORD`:
-`student.as@demo.careersetu.in` (অসমীয়া), `student.en@demo.careersetu.in` (English), `officer@demo.careersetu.in` (placement cell, DUIET).
+## AI: live, recorded or offline
 
-### LLM
-
-Set `LLM_PROVIDER=gemini` (or `anthropic`) and `LLM_API_KEY`. Models: `LLM_MODEL_FAST` for extraction/rubrics,
-`LLM_MODEL_SMART` for writing/counselling. With `LLM_PROVIDER=mock` or no key, every AI task uses deterministic,
-grounded fallbacks (templates in both languages). That is fine for tests, but not what the demo should show.
+* `LLM_PROVIDER=gemini` + `LLM_API_KEY`. `LLM_MODEL_FAST` / `LLM_MODEL_SMART` take ordered lists; on a quota error
+  the next model is used. `python -m scripts.check_models` shows which models your key can call.
+* `LLM_DEMO_CACHE=record` stores real answers; `python -m scripts.record_demo` records the whole demo path and exports
+  `db/seeds/demo_cache.json`. `LLM_DEMO_CACHE=replay` serves them first, with no network needed
+  (`python -m scripts.load_demo_cache` loads the committed file).
+* Without a key, every AI task uses deterministic templates, and the UI labels them "Offline summary".
 
 ## Tests
 
 ```bash
-cd backend && .venv/Scripts/python -m pytest -q
+cd backend && .venv/Scripts/python -m pytest -q          # 99 tests: unit, scenarios AS-1..3 / EN-1..3, API, failure paths
+cd frontend && npm run build && npm run check:i18n         # build, and as.json/en.json have the same keys
+cd backend && .venv/Scripts/python -m tests.e2e_browser    # Edge: Assamese, English and officer flows at 360/768/1280 px
 ```
 
-Unit tests (language detection, Bengali-drift, transliteration, NFC, scoring math, parser hidden text, gateway
-retry/drift) always run with a mocked LLM. The six scenario tests (AS-1..3, EN-1..3) in `tests/test_scenarios.py`
-run when `TEST_DATABASE_URL` is set (the test database is wiped and re-seeded) and use the real LLM when a key is set.
-`npm run check:i18n` in `frontend/` checks that as.json and en.json have the same keys.
-
-Browser check (API and Vite running): `.venv/Scripts/python -m tests.e2e_browser` drives the Assamese flow, the
-English flow and the officer dashboard in the installed Microsoft Edge, checks there is no horizontal scroll at 360,
-768 and 1280 px, and saves screenshots to `backend/var/e2e/`.
-
-Assamese strings for native review: `python -m scripts.assamese_review` regenerates `docs/ASSAMESE_REVIEW.md`.
+Scenario and API tests need `TEST_DATABASE_URL` (a scratch database, wiped and re-seeded). The browser test needs the
+API and the web app running (`scripts.start_all --demo`); `--docs` copies screenshots to `docs/screenshots/`.
+Assamese quality: `python -m scripts.assamese_golden` (20 prompts, real model) and `python -m scripts.assamese_review`
+(strings for a native reviewer).
 
 ## Layout
 
 ```
 backend/app/
-  api/        auth.py (identity, consent, export/delete), core.py (all feature routes)
-  core/       config, db (NFC before every flush), security (argon2, JWT), errors (bilingual), ratelimit, deps
-  llm/        gateway.py, providers.py (Gemini, Claude), language.py (detect_lang, bengali_drift),
-              untrusted.py (injection scan), fallbacks.py, prompts/<task>_v1.md
-  parsers/    ResumeParser (PDF/DOCX/TXT, hidden-text stripping), sections, text_clean
-  scoring/    ScoringEngine (code-computed total), checks, texts (bilingual fixes), rubric_fallback
-  services/   resumes, skills (alias → trigram → embedding), scoring_service, guidance (roadmap, chat), jobs, embeddings
-  translit/   service (override → IndicXlit → LLM → rules), rules
-backend/alembic/   0001_initial.py (extensions, enums, all tables, HNSW + trigram indexes)
-backend/scripts/   seed.py, local_pg.py
-db/seeds/          skills.json, roles.json, jobs.json, translit_overrides.json, institutions_users.json
-frontend/src/      pages/, components/ (Header language toggle, AssameseInput with transliteration chips), locales/as.json, en.json
-services/xlit/     IndicXlit sidecar (Python 3.9)
-docs/              CAREER_SETU.md (spec), RESUMEDOG_AUDIT.md, PORTING_LOG.md, DECISIONS.md, DEMO_CHECKLIST.md,
-                   DEMO_SCRIPT.md, DEPLOYMENT.md, ASSAMESE_REVIEW.md
+  api/        auth.py (identity, consent, export/delete), core.py (feature routes)
+  core/       config, db (NFC before every flush), security, bilingual errors, rate limit
+  llm/        gateway (routing, validation, retry, cache, drift check, record/replay), providers (Gemini, Claude,
+              OpenRouter), demo_cache, fallbacks, prompts/<task>_v<n>.md
+  parsers/    resume parser (PDF/DOCX, hidden-text stripping)
+  scoring/    ScoringEngine (code-computed total), levels (skill levels and priority), texts
+  services/   resumes, skills, scoring_service, guidance (roadmap, counsellor), jobs, match_factors, careers,
+              dashboard (readiness, progress), market (adapters, calibration, runs), interview, embeddings
+backend/alembic/   0001_initial, 0002_readiness_market, 0003_progress_market_runs
+backend/scripts/   seed, seed_demo_cohort, reset_demo, record_demo, load_demo_cache, check_models, doctor, start_all,
+                   market_refresh, build_market_corpus, assamese_golden, assamese_review, local_pg
+db/seeds/          skills (315), roles (22), jobs (50 demo), market_corpus (labelled sample), market_feeds, demo_cache
+frontend/src/      components (design system, shell, charts), pages, locales/as.json + en.json
+docs/              SCORING, DECISIONS, DEMO_SCRIPT, DEMO_CHECKLIST, DEPLOYMENT, FUNCTIONAL_AUDIT, ASSAMESE_REVIEW, screenshots/
 ```
 
-## Deployment
+Demo and sample data are labelled as such everywhere: job listings say "Sample listing for the Career Setu demo",
+market snapshots built from the sample corpus say "sample data", and seeded history points say "demo data".
+Market data never comes from sites whose terms forbid automated access (Naukri, LinkedIn, Indeed, Hirect and similar).
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): frontend on Vercel/Netlify, API on Render/Railway, managed Postgres
-(Neon or Supabase) with the four extensions.
+Deployment (Vercel/Netlify + Render/Railway + Neon/Supabase, and the offline fallback): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+Team HELIX · Game of Codes, ANAZORI v16.0, CCSA, Dibrugarh University.
