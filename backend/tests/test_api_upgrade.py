@@ -189,3 +189,13 @@ def test_market_refresh_run(client):  # noqa: F811
     assert rss_run["status"] == "failed" and rss_run["errors"]         # no feeds configured: says so, no crash
     st = _student(client)
     assert client.post("/api/v1/admin/market/refresh", headers=st["h"]).status_code == 403
+
+
+def test_template_explanation_is_labelled_fallback_regression(client, as_student):  # noqa: F811
+    """Regression: explain_source was written to JSONB after the flush and never saved, so the UI showed no
+    'Offline summary' tag on a template explanation."""
+    from tests.conftest import REAL_LLM
+    if REAL_LLM:
+        pytest.skip("real model configured")
+    s = client.get(f"/api/v1/scores/{as_student['score']['id']}?lang=as", headers=as_student["h"]).json()
+    assert s["explanation_source"] == "fallback"

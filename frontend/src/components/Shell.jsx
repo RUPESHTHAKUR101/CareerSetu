@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3, Bot, Briefcase, ClipboardList, Compass, FileText, History, LayoutDashboard, LogOut, Map, Menu,
-  MoreHorizontal, PanelLeftClose, PanelLeftOpen, PenLine, Settings, Target, Users, X,
+  MoreHorizontal, PanelLeftClose, PanelLeftOpen, PenLine, Settings, Target, TrendingUp, Users, X,
 } from 'lucide-react'
 import { useAuth } from '../auth'
 import { Avatar, Button, cx, Modal } from './ui'
@@ -121,9 +121,10 @@ export function AuthLayout() {
 export const STUDENT_NAV = [
   { to: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard, mobile: true },
   { to: '/confirm', key: 'nav.resume', icon: FileText },
-  { to: '/explore', key: 'nav.explore', icon: Compass },
+  { to: '/careers', key: 'nav.careers', icon: Compass, also: ['/explore'] },
   { to: '/score', key: 'nav.score', icon: Target, mobile: true },
   { to: '/roadmap', key: 'nav.roadmap', icon: Map, mobile: true },
+  { to: '/progress', key: 'nav.progress', icon: TrendingUp },
   { to: '/chat', key: 'nav.chat', icon: Bot, mobile: true },
   { to: '/jobs', key: 'nav.jobs', icon: Briefcase },
   { to: '/applications', key: 'nav.applications', icon: ClipboardList },
@@ -151,7 +152,7 @@ export function AppShell() {
   const [menu, setMenu] = useState(false)
   useEffect(() => { try { localStorage.setItem(COLLAPSE, collapsed ? '1' : '0') } catch { /* ignore */ } }, [collapsed])
   useEffect(() => { setMore(false); setMenu(false) }, [loc.pathname])
-  const current = items.find((i) => (i.end ? loc.pathname === i.to : loc.pathname.startsWith(i.to)))
+  const current = items.find((i) => (i.end ? loc.pathname === i.to : [i.to, ...(i.also || [])].some((p) => loc.pathname.startsWith(p))))
   const doLogout = () => { logout(); nav('/') }
   const mobileItems = items.filter((i) => i.mobile)
   const isStudent = user?.role === 'student'
@@ -163,8 +164,8 @@ export function AppShell() {
     <div className="min-h-screen bg-page lg:flex">
       <SkipLink />
       {/* Sidebar (desktop) */}
-      <aside className={cx('sticky top-0 hidden h-screen shrink-0 flex-col bg-ink-900 text-white lg:flex', collapsed ? 'w-[76px]' : 'w-64')}
-        aria-label={t('nav.main')}>
+      <div className={cx('hidden shrink-0 bg-ink-900 lg:block', collapsed ? 'w-[76px]' : 'w-64')}>
+      <aside className="sticky top-0 flex h-screen flex-col text-white" aria-label={t('nav.main')}>
         <div className={cx('flex items-center gap-2 px-4 py-4', collapsed && 'justify-center px-2')}>
           <Logo dark compact={collapsed} />
         </div>
@@ -190,6 +191,7 @@ export function AppShell() {
           </button>
         </div>
       </aside>
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Slim top bar */}

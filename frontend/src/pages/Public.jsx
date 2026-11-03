@@ -52,7 +52,7 @@ function ProductPreview() {
           ))}
         </div>
       </div>
-      <div className="absolute -bottom-5 -left-3 hidden rounded-card border border-line bg-white px-3 py-2 text-sm shadow-lift sm:block" lang="as">
+      <div className="absolute -bottom-9 -left-3 hidden rounded-card border border-line bg-white px-3 py-2 text-sm shadow-lift sm:block" lang="as">
         <span className="font-semibold text-ink-800">ডাটা এনালিষ্ট</span><span className="ml-2 text-muted">· 8 সপ্তাহ</span>
       </div>
     </div>
@@ -113,8 +113,8 @@ export function Landing() {
           <p className="mt-2 max-w-2xl text-muted">{t('landing.how_sub')}</p>
           <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(({ icon: Icon, k }, i) => (
-              <motion.li key={k} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-                transition={{ delay: i * 0.06 }} className="relative">
+              <motion.li key={k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + i * 0.06 }} className="relative">
                 <span className="flex h-11 w-11 items-center justify-center rounded-ctl bg-ink-900 text-muga-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                 <p className="mt-4 text-xs font-semibold text-muga-700 tnum">0{i + 1}</p>
                 <h3 className="mt-1 text-lg font-semibold">{t(`landing.${k}_title`)}</h3>

@@ -43,12 +43,17 @@ def cse_resume_pdf(hidden: str | None = None) -> bytes:
     c = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
     y = h - 60
+    from reportlab.lib.utils import simpleSplit
     for kind, text in LINES:
         size = {"h1": 18, "h2": 13}.get(kind, 10)
-        c.setFont("Helvetica-Bold" if kind != "p" else "Helvetica", size)
+        font = "Helvetica-Bold" if kind != "p" else "Helvetica"
+        c.setFont(font, size)
         c.setFillColorRGB(0, 0, 0)
-        c.drawString(50, y, text)
-        y -= size + (10 if kind != "p" else 6)
+        # Wrap to the page: text drawn past the right edge is (correctly) treated as hidden by the parser.
+        for part in simpleSplit(text, font, size, w - 100):
+            c.drawString(50, y, part)
+            y -= size + 3
+        y -= 7 if kind != "p" else 3
     if hidden:
         c.setFillColorRGB(1, 1, 1)          # white on white
         c.setFont("Helvetica", 9)

@@ -22,7 +22,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect, sync_playwright
 
-BASE = os.environ.get("E2E_BASE", "http://localhost:5173")
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:5173")
 HERE = Path(__file__).parent
 AS1 = "মই ডিব্ৰুগড় বিশ্ববিদ্যালয়ৰ কম্পিউটাৰ বিজ্ঞানৰ ছাত্ৰ। মই পাইথন আৰু SQL জানো। ডাটা এনালিষ্ট হ'ব বিচাৰো।"
 WIDTHS = (360, 768, 1280)

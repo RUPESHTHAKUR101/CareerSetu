@@ -32,6 +32,31 @@ export function FitRing({ value, size = 52 }) {
   )
 }
 
+const FACTOR_TONE = { skills: 'bg-ink-700', experience: 'bg-tea-500', education: 'bg-ink-500', preference: 'bg-muga-500', location: 'bg-muga-300' }
+
+// Stacked bar: each factor's contribution (score x weight) to the fit, with a legend. Computed in code.
+export function FactorBar({ factors, detailed = false }) {
+  const { t } = useTranslation()
+  if (!factors?.length) return null
+  const label = factors.map((f) => `${t(`jobs.f_${f.key}`)} ${Math.round(f.score)}`).join(', ')
+  return (
+    <div>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-ink-50 ring-1 ring-inset ring-line" role="img" aria-label={`${t('jobs.factors')}: ${label}`}>
+        {factors.map((f) => <span key={f.key} className={FACTOR_TONE[f.key]} style={{ width: `${f.score * f.weight}%` }} />)}
+      </div>
+      <ul className={cx('mt-2 grid gap-x-3 gap-y-1 text-xs text-muted', detailed ? 'sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3')}>
+        {factors.map((f) => (
+          <li key={f.key} className="flex items-center gap-1.5">
+            <span className={cx('h-2 w-2 shrink-0 rounded-sm', FACTOR_TONE[f.key])} aria-hidden="true" />
+            <span className="truncate">{t(`jobs.f_${f.key}`)}</span>
+            <span className="ml-auto tnum text-body">{Math.round(f.score)}{detailed && <span className="text-muted"> · {Math.round(f.weight * 100)}%</span>}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function SaveButton({ job, onSaved }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -102,6 +127,7 @@ export function Jobs() {
                     {j.matched_skills.slice(0, 3).map((s) => <Badge key={s} tone="tea" icon={CheckCircle2}>{s}</Badge>)}
                     {j.missing_skills.slice(0, 2).map((s) => <Badge key={s} tone="gamosa" icon={XCircle}>{s}</Badge>)}
                   </div>
+                  <div className="mt-3"><FactorBar factors={j.factors} /></div>
                   {j.reason && <p lang={lang} className="mt-3 whitespace-pre-line text-sm leading-relaxed">{j.reason}</p>}
                   <p className="mt-2 text-sm font-medium text-ink-700">{t(`jobs.${j.next_action}`)}</p>
                 </div>
@@ -137,6 +163,10 @@ export function JobDetail() {
         {j.is_demo && <Badge tone="ink">{t('jobs.demo')}</Badge>}
         {j.is_assam && <Badge tone="muga">{t('jobs.assam')}</Badge>}
       </div>
+      <Card title={t('jobs.factors')}>
+        <FactorBar factors={j.factors} detailed />
+        <p className="mt-3 text-xs text-muted">{t('jobs.factors_how')}</p>
+      </Card>
       <Card title={t('job.compare')}>
         <div className="grid gap-5 md:grid-cols-2">
           <div>

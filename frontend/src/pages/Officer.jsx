@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Briefcase, Download, ExternalLink, Gauge, Plus, Search, ShieldCheck, Users } from 'lucide-react'
+import { Briefcase, Database, Download, ExternalLink, Gauge, Plus, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react'
 import { api, tokens } from '../api'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
@@ -17,6 +17,60 @@ async function downloadCsv(lang) {
   if (!r.ok) throw new Error(String(r.status))
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: 'career-setu-cohort.csv' })
   a.click(); URL.revokeObjectURL(a.href)
+}
+
+function MarketCard() {
+  const { t, i18n } = useTranslation()
+  const toast = useToast()
+  const runs = useLoad(() => api('/admin/market/runs'), [])
+  const [source, setSource] = useState('sample')
+  const [busy, setBusy] = useState(false)
+  const last = runs.data?.[0]
+  const active = last && (last.status === 'queued' || last.status === 'running')
+  useEffect(() => {
+    if (!active) return undefined
+    const id = setInterval(() => runs.reload(), 2000)
+    return () => clearInterval(id)
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
+  const refresh = async () => {
+    setBusy(true)
+    try { await api(`/admin/market/refresh?source=${source}`, { method: 'POST' }); toast(t('market.started')); runs.reload() }
+    catch { toast(t('common.error'), 'gamosa') } finally { setBusy(false) }
+  }
+  const when = (iso) => (iso ? new Date(iso).toLocaleString(i18n.language === 'as' ? 'as-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '–')
+  const tone = { done: 'tea', failed: 'gamosa', running: 'muga', queued: 'slate' }
+  return (
+    <Card title={<span className="flex items-center gap-2 font-semibold"><Database className="h-4 w-4 text-muga-600" aria-hidden="true" />{t('market.title')}</span>}
+      action={last && <Badge tone={last.is_sample ? 'muga' : 'tea'}>{last.is_sample ? t('market.sample') : t('market.live')}</Badge>}>
+      <div className="grid gap-5 md:grid-cols-[1fr_280px]">
+        <div>
+          {runs.loading ? <PageSkeleton rows={0} /> : !last ? <p className="text-muted">{t('market.none')}</p> : (
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              <div><dt className="text-muted">{t('market.status')}</dt><dd className="mt-0.5"><Badge tone={tone[last.status]}>{t(`market.st_${last.status}`)}</Badge></dd></div>
+              <div><dt className="text-muted">{t('market.source')}</dt><dd className="mt-0.5 font-medium">{t(`market.src_${last.source}`)}</dd></div>
+              <div><dt className="text-muted">{t('market.postings')}</dt><dd className="mt-0.5 font-display text-xl font-semibold tnum">{last.postings}</dd></div>
+              <div><dt className="text-muted">{t('market.when')}</dt><dd className="mt-0.5">{when(last.finished_at || last.started_at)}</dd></div>
+            </dl>
+          )}
+          {last?.status === 'done' && <p className="mt-3 text-sm">{t('market.result', { s: last.snapshots, c: last.changed.length })}</p>}
+          {last?.changed?.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-1.5">{last.changed.slice(0, 8).map((c) => (
+              <li key={`${c.role}-${c.skill}`}><Badge tone={c.to > c.from ? 'tea' : 'slate'}>{c.skill} · {c.role}: {c.from} → {c.to}</Badge></li>))}</ul>
+          )}
+          {last?.errors?.length > 0 && <Notice tone="gamosa" className="mt-3">{last.errors.slice(0, 3).join(' · ')}</Notice>}
+        </div>
+        <div className="space-y-2">
+          <Field id="m-source" label={t('market.source')}>
+            <Select id="m-source" value={source} onChange={(e) => setSource(e.target.value)}>
+              {['sample', 'rss', 'api'].map((x) => <option key={x} value={x}>{t(`market.src_${x}`)}</option>)}
+            </Select>
+          </Field>
+          <Button icon={RefreshCw} busy={busy || active} onClick={refresh} className="w-full">{t('market.refresh')}</Button>
+          <p className="text-xs text-muted">{t('market.note')}</p>
+        </div>
+      </div>
+    </Card>
+  )
 }
 
 export function Officer() {
@@ -64,6 +118,7 @@ export function Officer() {
           <ColumnChart data={data.histogram} xKey="range" yKey="students" label={t('officer.histogram')} color="rgb(27 64 121)" />
         </Card>
       </>)}
+      <MarketCard />
       {drift.data && <p className="text-sm text-muted">{t('officer.drift', { t: drift.data.assamese_calls, d: drift.data.drift_flags })}</p>}
     </Page>
   )

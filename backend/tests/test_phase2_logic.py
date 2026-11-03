@@ -78,3 +78,13 @@ def test_robots_and_blocklist():
     assert market.robots_allows("https://example.org/feed.xml", fetch=lambda u: deny)
     assert not market.robots_allows("https://example.org/private/feed.xml", fetch=lambda u: deny)
     assert not market.robots_allows("https://example.org/x", fetch=lambda u: (_ for _ in ()).throw(OSError()))
+
+
+def test_clean_fixture_has_no_hidden_text_regression():
+    """Regression: a line drawn past the page edge was reported as hidden text on the clean EN-1 resume."""
+    from pathlib import Path
+
+    from app.parsers.resume_parser import ResumeParser
+    fx = Path(__file__).parent / "fixtures"
+    assert ResumeParser().parse((fx / "en1_cse_resume.pdf").read_bytes(), "en1.pdf").hidden_text == []
+    assert ResumeParser().parse((fx / "en2_injection_resume.pdf").read_bytes(), "en2.pdf").hidden_text

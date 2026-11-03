@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell, AuthLayout, PublicLayout } from './components/Shell'
 import { RequireAuth } from './components/ui'
 import Chat from './pages/Chat'
+import { CareerDetail, Careers } from './pages/Careers'
 import { Dashboard } from './pages/Dashboard'
 import { Explore } from './pages/Explore'
 import { ConfirmSkills, Onboarding, PickRole, Start } from './pages/Flow'
@@ -10,6 +11,7 @@ import { Drafts } from './pages/Drafts'
 import { Interview } from './pages/Interview'
 import { History, Settings } from './pages/Other'
 import { Officer, OfficerOpenings, OfficerStudents } from './pages/Officer'
+import { Progress } from './pages/Progress'
 import { LanguagePick, Landing, Login, Signup } from './pages/Public'
 import { Latest, Roadmap, Score } from './pages/Results'
 
@@ -34,6 +36,9 @@ export default function App() {
         <Route path="/confirm" element={<RequireAuth role={STUDENT}><ConfirmSkills /></RequireAuth>} />
         <Route path="/role" element={<RequireAuth role={STUDENT}><PickRole /></RequireAuth>} />
         <Route path="/explore" element={<RequireAuth role={STUDENT}><Explore /></RequireAuth>} />
+        <Route path="/careers" element={<RequireAuth role={STUDENT}><Careers /></RequireAuth>} />
+        <Route path="/careers/:id" element={<RequireAuth role={STUDENT}><CareerDetail /></RequireAuth>} />
+        <Route path="/progress" element={<RequireAuth role={STUDENT}><Progress /></RequireAuth>} />
         <Route path="/score" element={<RequireAuth role={STUDENT}><Latest kind="score" /></RequireAuth>} />
         <Route path="/score/:id" element={<RequireAuth role={STUDENT}><Score /></RequireAuth>} />
         <Route path="/roadmap" element={<RequireAuth role={STUDENT}><Latest kind="roadmap" /></RequireAuth>} />

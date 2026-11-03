@@ -9,9 +9,10 @@ import {
 import { api } from '../api'
 import { useLoad } from '../hooks'
 import { BarList, SkillRadar } from '../components/charts'
+import SkillLevels from '../components/SkillLevels'
 import {
   Accordion, Badge, Button, Card, EmptyState, ErrorBox, Notice, Page, PageSkeleton, PageTitle, Progress, RadialGauge,
-  SourceTag, WorkingPanel, cx, listItem, scoreTone, useToast,
+  Segmented, SourceTag, WorkingPanel, cx, listItem, scoreTone, useToast,
 } from '../components/ui'
 
 // /score and /roadmap without an id: jump to the latest one.
@@ -126,6 +127,8 @@ export function Score() {
         </Card>
       </div>
 
+      {s.skill_levels?.skills?.length > 0 && <Card title={t('levels.title')}><SkillLevels data={s.skill_levels} compact /></Card>}
+
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <Card title={<span className="flex items-center gap-2 font-semibold">{t('score.explanation')} <SourceTag source={s.explanation_source} /></span>}>
           {loading ? <WorkingPanel steps={[t('score.writing')]} /> :
@@ -175,10 +178,11 @@ export function Roadmap() {
   const lang = i18n.language
   const pct = total ? (100 * done.size) / total : 0
   const resources = rm.plan.reduce((a, w) => a + (w.resources?.length || 0), 0)
-  const regenerate = async () => {
+  const regenerate = async (hours) => {
     setBusy(true); setErr(null)
     try {
-      const n = await api('/roadmaps', { method: 'POST', body: { role_id: rm.role_id, score_id: rm.score_id, lang } })
+      const n = await api('/roadmaps', { method: 'POST', body: { role_id: rm.role_id, score_id: rm.score_id, lang,
+        hours_per_week: hours || rm.hours_per_week || 10 } })
       nav(`/roadmap/${n.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
@@ -204,7 +208,7 @@ export function Roadmap() {
         <Notice tone="ink" icon={Languages}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{t('roadmap.other_lang', { lang: t(`lang.${rm.lang}`) })}</span>
-            <Button size="sm" busy={busy} onClick={regenerate}>{t('roadmap.regenerate')}</Button>
+            <Button size="sm" busy={busy} onClick={() => regenerate()}>{t('roadmap.regenerate')}</Button>
           </div>
         </Notice>
       )}
@@ -219,8 +223,14 @@ export function Roadmap() {
               <div className="rounded-ctl bg-ink-50 p-2"><dt className="text-muted">{t('roadmap.goals')}</dt><dd className="font-semibold tnum">{total}</dd></div>
               <div className="rounded-ctl bg-ink-50 p-2"><dt className="text-muted">{t('roadmap.links')}</dt><dd className="font-semibold tnum">{resources}</dd></div>
             </dl>
-            <p className="mt-3 text-xs text-muted">{t('roadmap.pace')}</p>
+            <div className="mt-4">
+              <p className="mb-1.5 text-sm font-semibold">{t('roadmap.hours')}</p>
+              <Segmented label={t('roadmap.hours')} size="sm" value={rm.hours_per_week || 10} onChange={(h) => h !== rm.hours_per_week && regenerate(h)}
+                options={[5, 10, 15, 20].map((h) => ({ value: h, label: h === 20 ? '20+' : String(h) }))} />
+              <p className="mt-1.5 text-xs text-muted">{busy ? t('roadmap.replanning') : t('roadmap.hours_hint')}</p>
+            </div>
           </Card>
+          {rm.skill_levels?.skills?.length > 0 && <Card title={t('levels.title')}><SkillLevels data={rm.skill_levels} compact /></Card>}
           <Card title={t('roadmap.gaps')}>
             {['must_have', 'nice_to_have'].map((k) => (
               <div key={k} className="mb-3 last:mb-0">

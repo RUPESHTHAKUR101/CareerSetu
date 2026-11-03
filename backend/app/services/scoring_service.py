@@ -10,6 +10,7 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from ..core.errors import AppError
 from ..llm import gateway
@@ -133,6 +134,7 @@ def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id:
     view_score = _ScoreView(score, comps)
     text, source = explain(view_score, role, lang, data, str(user.id))
     components["_meta"]["explain_source"] = {lang: source}
+    flag_modified(score, "components")       # JSONB changed in place after the flush
     if lang == "as":
         score.explanation_as = text
     else:

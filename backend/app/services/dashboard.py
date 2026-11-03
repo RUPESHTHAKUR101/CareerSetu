@@ -126,7 +126,15 @@ def dashboard(db: Session, user: User, lang: str, role_id: uuid.UUID | None = No
 
     role_scores = [s for s in scores if role and s.role_id == role.id]
     latest = role_scores[-1] if role_scores else None
-    trend = [{"date": s.created_at.isoformat(), "total": float(s.total)} for s in role_scores][-12:]
+    from ..models import AssessmentSnapshot
+    trend = []
+    if role:   # assessment history (includes labelled demo history), else the scores themselves
+        snaps = db.execute(select(AssessmentSnapshot).where(AssessmentSnapshot.user_id == user.id,
+                                                            AssessmentSnapshot.role_id == role.id)
+                           .order_by(AssessmentSnapshot.created_at)).scalars().all()
+        trend = [{"date": s.created_at.isoformat(), "total": float(s.total)} for s in snaps][-12:]
+    if not trend:
+        trend = [{"date": s.created_at.isoformat(), "total": float(s.total)} for s in role_scores][-12:]
 
     roadmap = None
     if role:
