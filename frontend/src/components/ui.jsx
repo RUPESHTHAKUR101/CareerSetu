@@ -1,45 +1,54 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
 
-export function Button({ variant = 'primary', className = '', busy = false, children, ...props }) {
-  const styles = {
-    primary: 'bg-brand-700 text-white hover:bg-brand-800 disabled:bg-brand-700/50',
-    secondary: 'bg-white text-brand-800 border border-brand-700 hover:bg-brand-50 disabled:opacity-50',
-    ghost: 'text-brand-800 hover:bg-brand-50 disabled:opacity-50',
-    danger: 'bg-red-700 text-white hover:bg-red-800',
-  }
+const buttonStyles = {
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover disabled:bg-subtle disabled:text-muted',
+  secondary: 'border border-line-strong bg-surface text-fg hover:bg-subtle disabled:border-line disabled:bg-subtle disabled:text-muted',
+  ghost: 'text-accent hover:bg-accent-soft disabled:text-muted',
+  danger: 'bg-danger text-on-danger hover:bg-danger-hover disabled:bg-subtle disabled:text-muted',
+}
+
+export const buttonClass = (variant = 'primary', className = '') =>
+  `inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-center font-semibold transition-colors active:translate-y-px disabled:translate-y-0 disabled:cursor-not-allowed ${buttonStyles[variant]} ${className}`
+
+export const linkClass = 'font-semibold text-accent underline underline-offset-2 hover:text-accent-hover'
+export const chipClass = 'rounded-full border border-line-strong bg-surface px-3 py-1.5 text-fg transition-colors hover:border-accent hover:bg-accent-soft'
+export const checkboxClass = 'h-5 w-5 shrink-0 accent-accent'
+
+export function Button({ variant = 'primary', className = '', busy = false, disabled = false, children, ...props }) {
   return (
-    <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent-500 min-h-[44px] ${styles[variant]} ${className}`}
-      disabled={busy || props.disabled}
-      aria-busy={busy || undefined}
-      {...props}
-    >
+    <button className={buttonClass(variant, className)} disabled={busy || disabled} aria-busy={busy || undefined} {...props}>
       {busy && <Spinner small />}
       {children}
     </button>
   )
 }
 
-export function Card({ className = '', children, as: Tag = 'section', ...props }) {
-  return <Tag className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6 ${className}`} {...props}>{children}</Tag>
+export function ButtonLink({ variant = 'primary', className = '', ...props }) {
+  return <Link className={buttonClass(variant, className)} {...props} />
 }
 
-export function Field({ id, label, hint, children, required }) {
+export function Card({ className = '', children, as: Tag = 'section', ...props }) {
+  return <Tag className={`rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6 ${className}`} {...props}>{children}</Tag>
+}
+
+export function Field({ id, label, hint, error, children, required }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block font-medium text-slate-800">
-        {label} {required && <span className="text-red-700" aria-hidden="true">*</span>}
+      <label htmlFor={id} className="block font-semibold text-fg">
+        {label} {required && <span className="text-danger" aria-hidden="true">*</span>}
       </label>
       {children}
-      {hint && <p id={`${id}-hint`} className="text-sm text-slate-600">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="text-sm text-muted">{hint}</p>}
+      {error && <p id={`${id}-error`} className="text-sm text-danger" role="alert">{error}</p>}
     </div>
   )
 }
 
 export const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40'
+  'min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-fg transition-colors placeholder:text-muted hover:border-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent aria-[invalid=true]:border-danger'
 
 export function Spinner({ small }) {
   return (
@@ -53,10 +62,26 @@ export function Spinner({ small }) {
 export function Loading({ label }) {
   const { t } = useTranslation()
   return (
-    <div className="flex items-center gap-3 py-8 text-brand-800" role="status" aria-live="polite">
-      <Spinner /> <span>{label || t('common.loading')}</span>
+    <div className="flex items-center gap-3 py-8 text-muted" role="status" aria-live="polite">
+      <span className="text-accent"><Spinner /></span> <span>{label || t('common.loading')}</span>
     </div>
   )
+}
+
+// Status line for a slow action: the same spinner and wording pattern on every screen.
+export function BusyNote({ children }) {
+  return <p role="status" className="flex items-center gap-2 text-muted"><span className="text-accent"><Spinner small /></span>{children}</p>
+}
+
+const noticeStyles = {
+  success: 'border-success/40 bg-success-soft',
+  warning: 'border-warning/40 bg-warning-soft',
+  danger: 'border-danger/40 bg-danger-soft',
+  info: 'border-info/40 bg-info-soft',
+}
+
+export function Notice({ tone = 'info', className = '', children, ...props }) {
+  return <div className={`rounded-lg border p-3 text-fg ${noticeStyles[tone]} ${className}`} role={tone === 'danger' ? 'alert' : 'status'} {...props}>{children}</div>
 }
 
 export function ErrorBox({ error, onRetry }) {
@@ -64,27 +89,64 @@ export function ErrorBox({ error, onRetry }) {
   if (!error) return null
   const msg = typeof error.text === 'function' ? error.text(i18n.language) : t('common.error')
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
+    <Notice tone="danger">
       <p>{msg}</p>
-      {onRetry && <button className="mt-2 font-semibold underline" onClick={onRetry}>{t('common.retry')}</button>}
-    </div>
+      {onRetry && <button type="button" className={`mt-1 ${linkClass}`} onClick={onRetry}>{t('common.retry')}</button>}
+    </Notice>
   )
+}
+
+// A place where a list would be, when there is nothing to list.
+export function Empty({ children }) {
+  return <div className="rounded-lg border border-dashed border-line-strong p-6 text-center text-muted">{children}</div>
 }
 
 export function Badge({ tone = 'slate', children }) {
   const tones = {
-    slate: 'bg-slate-100 text-slate-700', green: 'bg-brand-100 text-brand-800', amber: 'bg-accent-100 text-accent-700',
-    red: 'bg-red-100 text-red-800', blue: 'bg-sky-100 text-sky-800',
+    slate: 'bg-subtle text-muted', green: 'bg-success-soft text-success', amber: 'bg-warning-soft text-warning',
+    red: 'bg-danger-soft text-danger', blue: 'bg-info-soft text-info',
   }
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ${tones[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${tones[tone]}`}>{children}</span>
 }
 
 export function PageTitle({ title, subtitle }) {
   return (
-    <header className="mb-5 space-y-1">
-      <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{title}</h1>
-      {subtitle && <p className="text-slate-600">{subtitle}</p>}
+    <header className="mb-6 space-y-1">
+      <h1 className="text-2xl font-bold text-fg sm:text-3xl">{title}</h1>
+      {subtitle && <p className="text-muted">{subtitle}</p>}
     </header>
+  )
+}
+
+// Moves focus between the options of a tablist or radiogroup with the arrow keys, as those roles promise.
+export function arrowKeys(e, onMove) {
+  const delta = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+  if (!delta) return
+  e.preventDefault()
+  const items = [...e.currentTarget.querySelectorAll('[role=tab], [role=radio]')]
+  const next = items[(items.indexOf(document.activeElement) + delta + items.length) % items.length]
+  next?.focus()
+  if (next) onMove(next)
+}
+
+export function ConfirmDialog({ open, title, message, confirmLabel, busy, onConfirm, onCancel }) {
+  const { t } = useTranslation()
+  const ref = useRef(null)
+  useEffect(() => {
+    const d = ref.current
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog ref={ref} aria-labelledby="confirm-title" onCancel={(e) => { e.preventDefault(); onCancel() }}
+      className="!m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-6 text-fg shadow-pop backdrop:bg-canvas/80">
+      <h2 id="confirm-title" className="text-xl font-semibold">{title}</h2>
+      <p className="mt-2 text-muted">{message}</p>
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <Button variant="secondary" onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button variant="danger" busy={busy} onClick={onConfirm}>{confirmLabel}</Button>
+      </div>
+    </dialog>
   )
 }
 

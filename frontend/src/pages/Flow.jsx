@@ -6,7 +6,7 @@ import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
 import FileDrop from '../components/FileDrop'
-import { Badge, Button, Card, ErrorBox, Field, inputClass, Loading, PageTitle } from '../components/ui'
+import { arrowKeys, Badge, BusyNote, Button, Card, chipClass, Empty, ErrorBox, Field, inputClass, linkClass, Loading, Notice, PageTitle } from '../components/ui'
 
 const LAST_RESULT = 'cs_last_result'
 export const remember = (v) => { try { sessionStorage.setItem(LAST_RESULT, JSON.stringify(v)) } catch { /* ignore */ } }
@@ -46,34 +46,39 @@ export function Onboarding() {
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
   const tab = (m, label) => (
-    <button type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-      className={`flex-1 rounded-xl px-3 py-2.5 font-semibold ${mode === m ? 'bg-brand-700 text-white' : 'bg-white text-brand-800 ring-1 ring-slate-200'}`}>
+    <button type="button" role="tab" id={`tab-${m}`} data-mode={m} aria-selected={mode === m} aria-controls="onboarding-panel"
+      tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)}
+      className={`min-h-[44px] flex-1 rounded-md px-3 py-2 font-semibold transition-colors ${mode === m ? 'border border-line bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}`}>
       {label}
     </button>
   )
   return (
     <div className="mx-auto max-w-2xl">
       <PageTitle title={t('onboarding.title')} subtitle={t('onboarding.subtitle')} />
-      <div role="tablist" className="mb-4 flex gap-2">{tab('text', t('onboarding.text_title'))}{tab('upload', t('onboarding.upload_title'))}</div>
+      <div role="tablist" className="mb-4 flex gap-1 rounded-lg bg-subtle p-1" onKeyDown={(e) => arrowKeys(e, (el) => setMode(el.dataset.mode))}>
+        {tab('text', t('onboarding.text_title'))}{tab('upload', t('onboarding.upload_title'))}
+      </div>
       <Card>
-        {mode === 'upload' ? (
-          <div className="space-y-3">
-            <p className="text-slate-700">{t('onboarding.upload_body')}</p>
-            <FileDrop id="resume" file={file} onFile={setFile} />
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <Field id="about" label={t('onboarding.text_title')} hint={t('onboarding.text_body')}>
-              <AssameseInput id="about" multiline rows={6} value={text} onChange={setText} placeholder={t('onboarding.text_placeholder')} describedBy="about-hint" />
-            </Field>
-            <button type="button" className="text-sm font-medium text-brand-800 underline" onClick={() => setText(t('onboarding.text_placeholder').replace(/^[^:：]+[:：]\s*/, ''))}>
-              {t('onboarding.examples')}
-            </button>
-          </div>
-        )}
-        <div className="mt-5 space-y-3">
+        <div id="onboarding-panel" role="tabpanel" aria-labelledby={`tab-${mode}`}>
+          {mode === 'upload' ? (
+            <div className="space-y-3">
+              <p className="text-muted">{t('onboarding.upload_body')}</p>
+              <FileDrop id="resume" file={file} onFile={setFile} />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <Field id="about" label={t('onboarding.text_title')} hint={t('onboarding.text_body')}>
+                <AssameseInput id="about" multiline rows={6} value={text} onChange={setText} placeholder={t('onboarding.text_placeholder')} describedBy="about-hint" />
+              </Field>
+              <button type="button" className={`text-sm ${linkClass}`} onClick={() => setText(t('onboarding.text_placeholder').replace(/^[^:：]+[:：]\s*/, ''))}>
+                {t('onboarding.examples')}
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="mt-6 space-y-3">
           <ErrorBox error={err} />
-          {busy && <p role="status" className="text-brand-800">{t('onboarding.processing')}</p>}
+          {busy && <BusyNote>{t('onboarding.processing')}</BusyNote>}
           <Button busy={busy} className="w-full" disabled={mode === 'upload' ? !file : text.trim().length < 5} onClick={submit}>
             {mode === 'upload' ? t('file.upload') : t('onboarding.continue')}
           </Button>
@@ -122,31 +127,31 @@ export function ConfirmSkills() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageTitle title={t('confirm.title')} subtitle={t('confirm.subtitle')} />
-      {warnings.map((w) => <p key={w.code} className="mb-3 rounded-xl bg-accent-100 p-3 text-accent-700" role="status">{i18n.language === 'as' ? w.message_as : w.message_en}</p>)}
+      {warnings.map((w) => <Notice key={w.code} tone="warning" className="mb-3">{i18n.language === 'as' ? w.message_as : w.message_en}</Notice>)}
       {last?.converted_text && (
-        <Card className="mb-4"><p className="text-sm text-slate-600">{t('confirm.converted')}</p><p lang="as" className="mt-1 font-as text-lg">{last.converted_text}</p></Card>
+        <Card className="mb-4"><p className="text-sm text-muted">{t('confirm.converted')}</p><p lang="as" className="mt-1 font-as text-xl">{last.converted_text}</p></Card>
       )}
       <Card>
-        {!data.skills.length && !added.length && <p className="text-slate-700">{t('confirm.none')}</p>}
-        <ul className="divide-y divide-slate-100">
+        {!data.skills.length && !added.length && <Empty>{t('confirm.none')}</Empty>}
+        <ul className="divide-y divide-line">
           {data.skills.map((s) => (
-            <li key={s.skill_id} className={`flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between ${removed.has(s.skill_id) ? 'opacity-50' : ''}`}>
-              <div>
-                <p className="font-semibold text-slate-900">{name(s)}</p>
-                <p className="text-sm text-slate-600">
-                  <span className="font-medium">{t('confirm.evidence')}: </span>
+            <li key={s.skill_id} className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-start sm:justify-between">
+              <div className={removed.has(s.skill_id) ? 'text-muted line-through' : ''}>
+                <p className="font-semibold">{name(s)}</p>
+                <p className="text-sm text-muted">
+                  <span className="font-semibold">{t('confirm.evidence')}: </span>
                   {s.evidence_line ? `“${s.evidence_line}”` : t('confirm.no_evidence')}
                 </p>
               </div>
-              <Button variant="ghost" className="self-start" onClick={() => toggle(s.skill_id)}>
+              <Button variant="ghost" className="shrink-0 self-start" onClick={() => toggle(s.skill_id)}>
                 {removed.has(s.skill_id) ? t('confirm.undo') : t('confirm.remove')}
               </Button>
             </li>
           ))}
           {added.map((s) => (
-            <li key={s.skill_id} className="flex items-center justify-between py-3">
+            <li key={s.skill_id} className="flex items-center justify-between gap-2 py-3">
               <span className="font-semibold">{name(s)} <Badge tone="green">+</Badge></span>
-              <Button variant="ghost" onClick={() => setAdded((a) => a.filter((x) => x.skill_id !== s.skill_id))}>{t('confirm.remove')}</Button>
+              <Button variant="ghost" className="shrink-0" onClick={() => setAdded((a) => a.filter((x) => x.skill_id !== s.skill_id))}>{t('confirm.remove')}</Button>
             </li>
           ))}
         </ul>
@@ -158,7 +163,7 @@ export function ConfirmSkills() {
             <ul className="flex flex-wrap gap-2" aria-live="polite">
               {hits.map((h) => (
                 <li key={h.skill_id}>
-                  <button type="button" className="rounded-full bg-brand-50 px-3 py-1.5 text-brand-900 ring-1 ring-brand-200 hover:bg-brand-100"
+                  <button type="button" className={chipClass}
                     onClick={() => { if (!added.some((a) => a.skill_id === h.skill_id) && !data.skills.some((s) => s.skill_id === h.skill_id)) setAdded((a) => [...a, h]); setQ('') }}>
                     {t('confirm.add')}: {name(h)}
                   </button>
@@ -197,6 +202,8 @@ export function PickRole() {
       nav(`/score/${s.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
+  // Keyboard: one Tab stop for the whole group (the selected role, or the first), arrows move between roles.
+  const tabStop = roles.some((r) => r.id === selected) ? selected : roles[0]?.id
   return (
     <div className="mx-auto max-w-4xl">
       <PageTitle title={t('role.title')} subtitle={t('role.subtitle')} />
@@ -204,17 +211,22 @@ export function PickRole() {
         <AssameseInput id="role-q" value={q} onChange={setQ} translitDefault={false} />
       </Field>
       <div className="mt-4">
-        {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : (
-          <ul className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('role.title')}>
+        {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : !roles.length ? <Empty>{t('role.none')}</Empty> : (
+          <ul className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('role.title')} onKeyDown={(e) => arrowKeys(e, (el) => setSelected(el.dataset.role))}>
             {roles.map((r) => (
-              <li key={r.id}>
-                <button type="button" role="radio" aria-checked={selected === r.id} onClick={() => setSelected(r.id)}
-                  className={`h-full w-full rounded-2xl bg-white p-4 text-left shadow-sm ring-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 ${selected === r.id ? 'ring-brand-700' : 'ring-slate-200 hover:ring-brand-300'}`}>
-                  <span className="block text-lg font-semibold text-slate-900">{i18n.language === 'as' ? r.title_as : r.title_en}</span>
-                  <span className="mt-1 block text-sm text-slate-500">{i18n.language === 'as' ? r.title_en : r.title_as}</span>
-                  <span className="mt-2 inline-block"><Badge tone="green">{t(`role.families.${r.role_family}`)}</Badge></span>
+              <li key={r.id} role="none">
+                <button type="button" role="radio" data-role={r.id} aria-checked={selected === r.id} tabIndex={r.id === tabStop ? 0 : -1} onClick={() => setSelected(r.id)}
+                  className={`flex h-full w-full flex-col items-start rounded-xl border-2 p-4 text-left shadow-card transition-colors ${selected === r.id ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'}`}>
+                  <span className="flex w-full items-start justify-between gap-2">
+                    <span className="block text-xl font-semibold text-fg">{i18n.language === 'as' ? r.title_as : r.title_en}</span>
+                    {selected === r.id && (
+                      <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7" /></svg>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-sm text-muted">{i18n.language === 'as' ? r.title_en : r.title_as}</span>
+                  <span className="mt-2 inline-block"><Badge tone="slate">{t(`role.families.${r.role_family}`)}</Badge></span>
                   {selected === r.id && (r.notes_en || r.notes_as) && (
-                    <span className="mt-2 block text-sm text-slate-700">{i18n.language === 'as' ? r.notes_as : r.notes_en}</span>
+                    <span className="mt-2 block text-sm text-fg">{i18n.language === 'as' ? r.notes_as : r.notes_en}</span>
                   )}
                 </button>
               </li>
@@ -222,9 +234,9 @@ export function PickRole() {
           </ul>
         )}
       </div>
-      <div className="sticky bottom-0 mt-6 space-y-3 bg-slate-50/95 py-3">
+      <div className="sticky bottom-0 mt-6 space-y-3 border-t border-line bg-canvas/95 py-3">
         <ErrorBox error={err} />
-        {busy && <p role="status" className="text-brand-800">{t('role.scoring')}</p>}
+        {busy && <BusyNote>{t('role.scoring')}</BusyNote>}
         <Button busy={busy} disabled={!selected} className="w-full" onClick={go}>{t('role.score_me')}</Button>
       </div>
     </div>

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useLoad } from '../hooks'
 import ScoreRing, { Bar } from '../components/ScoreRing'
-import { Badge, Button, Card, ErrorBox, Loading, PageTitle } from '../components/ui'
+import { Badge, BusyNote, Button, ButtonLink, Card, ErrorBox, linkClass, Loading, Notice, PageTitle } from '../components/ui'
 
 // /score and /roadmap without an id: jump to the latest one.
 export function Latest({ kind }) {
@@ -42,54 +42,60 @@ export function Score() {
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <Card className="flex flex-col items-center gap-3 text-center">
           <ScoreRing value={s.total} />
-          <p className="text-sm text-slate-600">{t('score.same_in_all')}</p>
-          {s.hidden_text_found && <p className="rounded-lg bg-accent-100 p-2 text-sm text-accent-700">{t('score.hidden_note')}</p>}
-          <p className="text-xs text-slate-500">{t('score.config', { v: s.config_version, src: s.rubric_source })}</p>
+          <p className="text-sm text-muted">{t('score.same_in_all')}</p>
+          {s.hidden_text_found && <Notice tone="warning" className="text-sm">{t('score.hidden_note')}</Notice>}
+          <div className="mt-auto w-full space-y-3 pt-2">
+            <ErrorBox error={err} />
+            {busy && <BusyNote>{t('score.making_roadmap')}</BusyNote>}
+            <Button busy={busy} className="w-full" onClick={toRoadmap}>{t('score.to_roadmap')}</Button>
+          </div>
+          <p className="text-xs text-muted">{t('score.config', { v: s.config_version })}</p>
         </Card>
         <Card>
-          <h2 className="mb-3 text-lg font-semibold">{t('score.breakdown')}</h2>
+          <h2 className="mb-3 text-xl font-semibold">{t('score.breakdown')}</h2>
           <div className="space-y-3">
             {s.components.map((c) => <Bar key={c.key} label={t(`components.${c.key}`)} value={c.score} weight={c.weight} />)}
           </div>
         </Card>
       </div>
       <Card>
-        <h2 className="mb-3 text-lg font-semibold">{t('score.fixes')}</h2>
-        <ol className="space-y-3">
-          {s.top_fixes.map((f, i) => (
-            <li key={`${f.code}-${i}`} className="flex items-start gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 font-bold text-white">{i + 1}</span>
-              <div className="flex-1">
-                <p className="font-medium text-slate-900">{f.title}</p>
-              </div>
-              <Badge tone="green">{t('score.gain', { g: f.gain })}</Badge>
-            </li>
-          ))}
-        </ol>
+        <h2 className="mb-3 text-xl font-semibold">{t('score.fixes')}</h2>
+        {s.top_fixes.length ? (
+          <ol className="space-y-3">
+            {s.top_fixes.map((f, i) => (
+              <li key={`${f.code}-${i}`} className="flex items-start gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-fg">{i + 1}</span>
+                <p className="flex-1 font-semibold text-fg">{f.title}</p>
+                <span className="shrink-0"><Badge tone="green">{t('score.gain', { g: f.gain })}</Badge></span>
+              </li>
+            ))}
+          </ol>
+        ) : <p className="text-muted">{t('history.empty')}</p>}
       </Card>
       <Card>
-        <h2 className="mb-2 text-lg font-semibold">{t('score.explanation')}</h2>
-        {loading ? <Loading /> : <p className="whitespace-pre-line leading-relaxed text-slate-800">{s.explanation}</p>}
+        <h2 className="mb-2 text-xl font-semibold">{t('score.explanation')}</h2>
+        {loading ? <Loading /> : <p className="whitespace-pre-line text-fg">{s.explanation}</p>}
       </Card>
       <div className="grid gap-5 md:grid-cols-2">
         <Card>
-          <h2 className="mb-2 font-semibold">{t('score.matched')}</h2>
-          <ul className="flex flex-wrap gap-2">{s.matched_skills.map((m) => <li key={m.skill_id}><Badge tone="green">{skillName(m)}</Badge></li>)}</ul>
+          <h2 className="mb-3 text-xl font-semibold">{t('score.matched')}</h2>
+          {s.matched_skills.length
+            ? <ul className="flex flex-wrap gap-2">{s.matched_skills.map((m) => <li key={m.skill_id}><Badge tone="green">{skillName(m)}</Badge></li>)}</ul>
+            : <p className="text-muted">{t('history.empty')}</p>}
         </Card>
         <Card>
-          <h2 className="mb-2 font-semibold">{t('score.missing')}</h2>
-          <ul className="flex flex-wrap gap-2">
-            {s.missing_skills.map((m) => <li key={m.skill_id}><Badge tone={m.must_have ? 'red' : 'amber'}>{skillName(m)} · {t(m.must_have ? 'score.must' : 'score.nice')}</Badge></li>)}
-          </ul>
+          <h2 className="mb-3 text-xl font-semibold">{t('score.missing')}</h2>
+          {s.missing_skills.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {s.missing_skills.map((m) => <li key={m.skill_id}><Badge tone={m.must_have ? 'red' : 'amber'}>{skillName(m)} · {t(m.must_have ? 'score.must' : 'score.nice')}</Badge></li>)}
+            </ul>
+          ) : <p className="text-muted">{t('roadmap.no_gaps')}</p>}
         </Card>
       </div>
-      <ErrorBox error={err} />
-      {busy && <p role="status" className="text-brand-800">{t('score.making_roadmap')}</p>}
       <div className="flex flex-wrap gap-3">
-        <Button busy={busy} onClick={toRoadmap}>{t('score.to_roadmap')}</Button>
-        <Link to="/chat" className="rounded-xl border border-brand-700 px-4 py-2.5 font-semibold text-brand-800 hover:bg-brand-50">{t('score.to_chat')}</Link>
-        <Link to="/jobs" className="rounded-xl border border-brand-700 px-4 py-2.5 font-semibold text-brand-800 hover:bg-brand-50">{t('score.to_jobs')}</Link>
-        <Link to="/role" className="rounded-xl px-4 py-2.5 font-semibold text-brand-800 hover:bg-brand-50">{t('score.rescore')}</Link>
+        <ButtonLink to="/chat" variant="secondary">{t('score.to_chat')}</ButtonLink>
+        <ButtonLink to="/jobs" variant="secondary">{t('score.to_jobs')}</ButtonLink>
+        <ButtonLink to="/role" variant="ghost">{t('score.rescore')}</ButtonLink>
       </div>
     </div>
   )
@@ -117,23 +123,23 @@ export function Roadmap() {
     <div className="space-y-5" lang={rm.lang}>
       <PageTitle title={t('roadmap.title')} subtitle={t('roadmap.for_role', { role: rm.role_title })} />
       {rm.lang !== lang && (
-        <Card className="flex flex-wrap items-center justify-between gap-3 bg-accent-100">
+        <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-3">
           <p>{t('roadmap.other_lang', { lang: t(`lang.${rm.lang}`) })}</p>
           <Button busy={busy} onClick={regenerate}>{t('roadmap.regenerate')}</Button>
-        </Card>
+        </Notice>
       )}
       <ErrorBox error={err} />
-      {rm.gaps.summary && <Card><p className="leading-relaxed">{rm.gaps.summary}</p>
-        {rm.gaps.drift_flag && <p className="mt-2 text-sm text-accent-700">{t('roadmap.drift')}</p>}</Card>}
+      {rm.gaps.summary && <Card><p>{rm.gaps.summary}</p>
+        {rm.gaps.drift_flag && <p className="mt-2 text-sm text-warning">{t('roadmap.drift')}</p>}</Card>}
       <Card>
-        <h2 className="mb-3 text-lg font-semibold">{t('roadmap.gaps')}</h2>
+        <h2 className="mb-3 text-xl font-semibold">{t('roadmap.gaps')}</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {['must_have', 'nice_to_have'].map((k) => (
             <div key={k}>
-              <h3 className="mb-2 font-medium">{t(k === 'must_have' ? 'roadmap.must' : 'roadmap.nice')}</h3>
+              <h3 className="mb-2 font-semibold">{t(k === 'must_have' ? 'roadmap.must' : 'roadmap.nice')}</h3>
               {rm.gaps[k]?.length ? (
                 <ul className="flex flex-wrap gap-2">{rm.gaps[k].map((g) => <li key={g.skill}><Badge tone={k === 'must_have' ? 'red' : 'amber'}>{gapName(g)}</Badge></li>)}</ul>
-              ) : <p className="text-slate-600">{t('roadmap.no_gaps')}</p>}
+              ) : <p className="text-muted">{t('roadmap.no_gaps')}</p>}
             </div>
           ))}
         </div>
@@ -142,14 +148,14 @@ export function Roadmap() {
         {rm.plan.map((w) => (
           <li key={w.week}>
             <Card className="h-full">
-              <p className="text-sm font-semibold uppercase tracking-wide text-accent-700">{t('roadmap.week', { n: w.week })}</p>
-              <h3 className="mt-1 text-lg font-semibold">{w.focus}</h3>
-              <h4 className="mt-3 text-sm font-semibold text-slate-700">{t('roadmap.goals')}</h4>
+              <p className="text-sm font-semibold text-accent">{t('roadmap.week', { n: w.week })}</p>
+              <h3 className="mt-1 text-xl font-semibold">{w.focus}</h3>
+              <h4 className="mt-3 text-sm font-semibold text-muted">{t('roadmap.goals')}</h4>
               <ul className="mt-1 list-disc space-y-1 pl-5">{w.goals.map((g, i) => <li key={i}>{g}</li>)}</ul>
               {w.resources?.length > 0 && (<>
-                <h4 className="mt-3 text-sm font-semibold text-slate-700">{t('roadmap.resources')}</h4>
+                <h4 className="mt-3 text-sm font-semibold text-muted">{t('roadmap.resources')}</h4>
                 <ul className="mt-1 space-y-1">{w.resources.map((r) => (
-                  <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer" className="text-brand-800 underline">{r.title}</a></li>
+                  <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer" className={linkClass}>{r.title}</a></li>
                 ))}</ul>
               </>)}
               {w.outcome && <p className="mt-3 text-sm"><span className="font-semibold">{t('roadmap.outcome')}: </span>{w.outcome}</p>}
@@ -158,8 +164,8 @@ export function Roadmap() {
         ))}
       </ol>
       <div className="flex flex-wrap gap-3">
-        <Link to="/chat" className="rounded-xl bg-brand-700 px-4 py-2.5 font-semibold text-white hover:bg-brand-800">{t('score.to_chat')}</Link>
-        <Link to="/jobs" className="rounded-xl border border-brand-700 px-4 py-2.5 font-semibold text-brand-800 hover:bg-brand-50">{t('score.to_jobs')}</Link>
+        <ButtonLink to="/chat">{t('score.to_chat')}</ButtonLink>
+        <ButtonLink to="/jobs" variant="secondary">{t('score.to_jobs')}</ButtonLink>
       </div>
     </div>
   )

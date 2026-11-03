@@ -26,9 +26,24 @@
     "saved": "Language saved"
   },
   "landing": {
-    "title": "Find the job you are ready for, and what to learn next",
+    "title": "Find the job you are ready for,",
+    "title_highlight": "and what to learn next",
     "subtitle": "Upload your resume or write about yourself in Assamese or English. Get a market-fit score, your skill gaps, a week-by-week roadmap and a counsellor who answers in your language.",
     "cta": "Get started",
+    "demo": "Start demo",
+    "demo_hint": "No sign-up needed. This creates a temporary account, and AI will read whatever you enter in the demo.",
+    "demo_name": "Demo Student",
+    "scene_score": "Example score",
+    "how_title": "From your profile to your next job in four steps",
+    "s1_title": "Share your profile",
+    "s1_body": "Upload a resume or write a few lines about yourself.",
+    "s2_title": "Check your skills",
+    "s2_body": "Remove anything wrong and add what is missing.",
+    "s3_title": "See your score",
+    "s3_body": "Get a score for your target role and the top three fixes.",
+    "s4_title": "Follow your roadmap",
+    "s4_body": "Learn week by week, ask the counsellor and find jobs.",
+    "band_title": "Ready to see where you stand?",
     "have_account": "I already have an account",
     "f1_title": "Market-fit score",
     "f1_body": "A score out of 100 for your target role, with the working shown and the top three fixes.",
@@ -63,7 +78,10 @@
     "consent_ai": "I agree that Career Setu may process my resume and profile with AI to give me scores and advice. (Required)",
     "consent_share": "Share my scores and skill gaps with my college placement cell. (Optional)",
     "consent_required": "Please accept AI processing to continue.",
-    "policy": "Policy version 2026-11-01"
+    "policy": "Policy version 2026-11-01",
+    "name_required": "Please enter your name.",
+    "email_invalid": "Please enter a valid email address, like name@example.com.",
+    "password_short": "Your password needs at least 8 characters."
   },
   "onboarding": {
     "title": "Tell us about yourself",
@@ -121,7 +139,8 @@
       "banking": "Banking",
       "tea": "Tea industry",
       "design": "Design"
-    }
+    },
+    "none": "No roles match your search. Try another word."
   },
   "score": {
     "title": "Your market-fit score",
@@ -142,7 +161,7 @@
     "rescore": "Score another role",
     "same_in_all": "The number is the same in every language; only the explanation changes.",
     "hidden_note": "Hidden text was found in your file and ignored. It did not change your score.",
-    "config": "Scoring config v{{v}} · rubric by {{src}}",
+    "config": "Scoring method v{{v}}",
     "making_roadmap": "Building your roadmap…"
   },
   "roadmap": {
@@ -174,7 +193,8 @@
     "converted": "Read as: {{text}}",
     "suggest1": "APSC CCE পৰীক্ষাৰ বাবে কেনেকৈ প্ৰস্তুতি ল'ম?",
     "suggest2": "moi data analyst hobo bisaru",
-    "suggest3": "What should I learn first?"
+    "suggest3": "What should I learn first?",
+    "consent_link": "Turn on AI processing in your history page"
   },
   "jobs": {
     "title": "Jobs for you",
@@ -239,9 +259,10 @@
     "url": "Link to the original posting",
     "post": "Post opening",
     "posted": "Opening posted.",
-    "drift": "Assamese AI calls: {{t}} · drift flags: {{d}}",
+    "drift": "Assamese AI answers: {{t}} · flagged for language review: {{d}}",
     "gap_students_one": "{{count}} student",
-    "gap_students_other": "{{count}} students"
+    "gap_students_other": "{{count}} students",
+    "role_none": "No specific role"
   },
   "profile": {
     "title": "Profile",
@@ -249,7 +270,8 @@
     "delete": "Delete my account",
     "delete_confirm": "Delete your account and data? This cannot be undone.",
     "share": "Share with placement cell",
-    "ai": "AI processing"
+    "ai": "AI processing",
+    "saved": "Your choice is saved."
   },
   "common": {
     "loading": "Loading…",
@@ -260,7 +282,8 @@
     "offline_ai": "AI is in offline mode: answers come from built-in templates.",
     "required": "Required",
     "or": "or",
-    "save": "Save"
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "components": {
     "skill_coverage": "Skill coverage",
@@ -270,5 +293,9 @@
     "parseability": "Parseability and format",
     "language_clarity": "Language and clarity",
     "completeness": "Completeness"
+  },
+  "theme": {
+    "to_dark": "Switch to dark theme",
+    "to_light": "Switch to light theme"
   }
 }

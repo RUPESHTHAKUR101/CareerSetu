@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import BackButton from './components/BackButton'
 import Header from './components/Header'
 import { RequireAuth } from './components/ui'
 import Chat from './pages/Chat'
@@ -11,10 +13,14 @@ import { Latest, Roadmap, Score } from './pages/Results'
 const student = (el) => <RequireAuth role={['student']}>{el}</RequireAuth>
 
 export default function App() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-canvas text-fg">
       <Header />
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
+      {/* The opening page runs edge to edge and sets its own width. */}
+      <main id="main" tabIndex={-1} className={pathname === '/' ? 'focus:outline-none' : 'mx-auto max-w-6xl px-4 py-4 focus:outline-none sm:py-6'}>
+        <BackButton />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/language" element={<LanguagePick />} />

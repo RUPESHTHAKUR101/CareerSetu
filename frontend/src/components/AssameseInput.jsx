@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
-import { inputClass } from './ui'
+import { chipClass, inputClass } from './ui'
 
 // A text box that accepts any Unicode keyboard, plus a built-in "Type in English letters" mode:
 // when the student presses space after a Latin word, /transliterate returns up to 4 Assamese suggestions shown as chips.
+// `action` sits at the end of the controls row (the chat's Send button).
 export default function AssameseInput({ id, value, onChange, multiline = false, rows = 4, placeholder, describedBy,
-  translitDefault, onEnter, ...rest }) {
+  translitDefault, onEnter, action, ...rest }) {
   const { t, i18n } = useTranslation()
   const [translit, setTranslit] = useState(translitDefault ?? i18n.language === 'as')
   const [chips, setChips] = useState(null) // {word, start, end, candidates}
@@ -56,34 +57,36 @@ export default function AssameseInput({ id, value, onChange, multiline = false, 
         rows={multiline ? rows : undefined}
         placeholder={placeholder}
         aria-describedby={[describedBy, translit ? `${id}-tl-hint` : null].filter(Boolean).join(' ') || undefined}
-        className={`${inputClass} leading-relaxed`}
+        className={inputClass}
         onKeyDown={(e) => {
           if (!multiline && e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter() }
           if (e.key === 'Escape') setChips(null)
         }}
         {...rest}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={translit}
-            onChange={(e) => { setTranslit(e.target.checked); setChips(null) }} />
-          {t('translit.toggle')}
-        </label>
-        {translit && <span id={`${id}-tl-hint`} className="text-xs text-slate-500">{t('translit.hint')}</span>}
-      </div>
       {chips && (
-        <div role="group" aria-label={t('translit.suggestions', { word: chips.word })} className="flex flex-wrap gap-2">
+        <div role="group" aria-label={t('translit.suggestions', { word: chips.word })} className="flex flex-wrap items-center gap-2">
           {chips.candidates.map((c) => (
-            <button key={c} type="button" lang="as" onClick={() => choose(c)}
-              className="rounded-full border border-brand-700 bg-brand-50 px-3 py-1.5 font-as text-brand-900 hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500">
+            <button key={c} type="button" lang="as" onClick={() => choose(c)} className={`${chipClass} font-as`}>
               {c}
             </button>
           ))}
-          <button type="button" onClick={() => setChips(null)} className="rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">
+          <button type="button" onClick={() => setChips(null)} className="rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-subtle hover:text-fg">
             {t('translit.keep', { word: chips.word })}
           </button>
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-fg">
+            <input type="checkbox" className="h-4 w-4 shrink-0 accent-accent" checked={translit}
+              onChange={(e) => { setTranslit(e.target.checked); setChips(null) }} />
+            {t('translit.toggle')}
+          </label>
+          {translit && <p id={`${id}-tl-hint`} className="text-sm text-muted">{t('translit.hint')}</p>}
+        </div>
+        {action}
+      </div>
     </div>
   )
 }

@@ -2,12 +2,133 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens: every colour in the app comes from here. tailwind.config.js maps them to class names (bg-surface,
+   text-muted, ...), so components never name a colour and follow the theme by themselves.
+   Values are "R G B" so Tailwind's opacity modifiers work (bg-canvas/95).
+   To change the accent, edit the --color-accent* lines in both blocks.
+   The inline style in index.html repeats --color-bg so the first paint matches the theme. */
+:root {
+  color-scheme: light;
+  --color-bg: 246 247 249; /* #F6F7F9 */
+  --color-surface: 255 255 255; /* #FFFFFF */
+  --color-subtle: 238 241 244; /* #EEF1F4 */
+  --color-border: 221 225 231; /* #DDE1E7 */
+  --color-border-strong: 133 142 156; /* #858E9C */
+  --color-text-primary: 20 24 31; /* #14181F */
+  --color-text-secondary: 75 85 99; /* #4B5563 */
+  --color-accent: 4 120 87; /* #047857 */
+  --color-accent-hover: 6 95 70; /* #065F46 */
+  --color-accent-soft: 227 244 238; /* #E3F4EE */
+  --color-on-accent: 255 255 255; /* #FFFFFF */
+  --color-success: 22 101 52; /* #166534 */
+  --color-success-soft: 230 246 235; /* #E6F6EB */
+  --color-warning: 154 74 8; /* #9A4A08 */
+  --color-warning-soft: 254 243 224; /* #FEF3E0 */
+  --color-danger: 185 28 28; /* #B91C1C */
+  --color-danger-hover: 153 27 27; /* #991B1B */
+  --color-danger-soft: 253 236 236; /* #FDECEC */
+  --color-on-danger: 255 255 255; /* #FFFFFF */
+  --color-info: 3 105 161; /* #0369A1 */
+  --color-info-soft: 229 243 250; /* #E5F3FA */
+  --shadow-card: 0 1px 2px rgb(20 24 31 / 0.05);
+  --shadow-pop: 0 12px 32px rgb(20 24 31 / 0.18);
+}
+
+/* Soft dark greys, not pure black. The accent is lighter here and carries dark text. */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: 15 17 21; /* #0F1115 */
+  --color-surface: 23 26 33; /* #171A21 */
+  --color-subtle: 32 36 45; /* #20242D */
+  --color-border: 45 50 60; /* #2D323C */
+  --color-border-strong: 111 120 134; /* #6F7886 */
+  --color-text-primary: 233 235 239; /* #E9EBEF */
+  --color-text-secondary: 167 175 188; /* #A7AFBC */
+  --color-accent: 52 211 153; /* #34D399 */
+  --color-accent-hover: 110 231 183; /* #6EE7B7 */
+  --color-accent-soft: 17 49 42; /* #11312A */
+  --color-on-accent: 5 46 34; /* #052E22 */
+  --color-success: 74 222 128; /* #4ADE80 */
+  --color-success-soft: 19 48 30; /* #13301E */
+  --color-warning: 251 191 36; /* #FBBF24 */
+  --color-warning-soft: 51 39 15; /* #33270F */
+  --color-danger: 248 113 113; /* #F87171 */
+  --color-danger-hover: 252 165 165; /* #FCA5A5 */
+  --color-danger-soft: 58 28 30; /* #3A1C1E */
+  --color-on-danger: 43 10 10; /* #2B0A0A */
+  --color-info: 125 211 252; /* #7DD3FC */
+  --color-info-soft: 16 48 63; /* #10303F */
+  --shadow-card: none;
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
 @layer base {
-  html { -webkit-text-size-adjust: 100%; }
-  body { @apply font-sans antialiased; line-height: 1.6; }
+  /* scroll-padding keeps a focused field clear of the sticky header. */
+  html { -webkit-text-size-adjust: 100%; background-color: rgb(var(--color-bg)); scroll-padding-top: 5rem; }
+  body { @apply bg-canvas font-sans text-fg antialiased; line-height: 1.5; }
   /* Assamese: Noto Sans Bengali first (covers ৰ U+09F0 and ৱ U+09F1) and a more generous line height for matras. */
   html[data-lang='as'] body, [lang='as'] { font-family: 'Noto Sans Bengali', 'Noto Sans', system-ui, sans-serif; line-height: 1.8; }
-  h1, h2, h3 { line-height: 1.35; }
+  h1, h2, h3 { line-height: 1.3; }
   html[data-lang='as'] h1, html[data-lang='as'] h2, html[data-lang='as'] h3 { line-height: 1.5; }
-  :focus-visible { outline-offset: 2px; }
+  /* One focus ring for every control. Inputs swap it for a ring of the same colour (inputClass). */
+  :focus-visible { outline: 2px solid rgb(var(--color-accent)); outline-offset: 2px; }
+  ::selection { background-color: rgb(var(--color-accent-soft)); }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  }
 }
+
+/* Landing page only. Nearly all of this animates transform and opacity, which stay smooth on low-end phones, and the
+   reduced-motion rule above jumps each animation to its final state. --d is a per-element delay set in the JSX.
+   .hero-title is the one size outside the type scale: an opening page needs a headline larger than 32px. */
+@layer components {
+  .hero-title { font-size: clamp(2rem, 1.4rem + 3vw, 3.25rem); line-height: 1.15; letter-spacing: -0.02em; }
+  html[data-lang='as'] .hero-title { letter-spacing: 0; }
+  .hero-highlight {
+    background: linear-gradient(90deg, rgb(var(--color-accent)), rgb(var(--color-info)), rgb(var(--color-accent))) 0 0 / 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    animation: hero-shimmer 8s linear infinite;
+  }
+  .hero-grid {
+    background-image: radial-gradient(rgb(var(--color-border-strong) / 0.3) 1px, transparent 1px);
+    background-size: 24px 24px;
+    -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%); mask-image: linear-gradient(to bottom, black, transparent 85%);
+  }
+  .hero-glow { position: absolute; border-radius: 9999px; background: radial-gradient(circle, rgb(var(--color-accent) / 0.26), transparent 68%); animation: hero-drift 16s ease-in-out infinite alternate; }
+  .hero-glow-alt { background: radial-gradient(circle, rgb(var(--color-info) / 0.2), transparent 68%); animation-duration: 21s; animation-direction: alternate-reverse; }
+  .hero-rise { animation: hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) both; }
+
+  .scene-draw { stroke-dasharray: 100; animation: scene-draw 1.5s ease-out var(--d, 0ms) both; }
+  .scene-run { stroke-dasharray: 7 93; opacity: 0.9; animation: scene-run 4.5s linear 1.6s infinite both; }
+  .scene-run-late { animation-delay: 3.85s; }
+  .scene-wave { animation: scene-wave 5s linear infinite; }
+  .scene-wave-slow { animation-duration: 8s; }
+  .scene-ping { transform-box: fill-box; transform-origin: center; animation: scene-ping 2.8s ease-out var(--d, 0s) infinite; }
+  .scene-pop { animation: scene-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--d, 0ms) both; }
+  .scene-float { animation: scene-float 5s ease-in-out var(--d, 0ms) infinite; }
+  .scene-ring { stroke-dasharray: 82 100; animation: scene-ring 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s both; }
+
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; transition-delay: var(--d, 0ms); }
+  .reveal.is-in { opacity: 1; transform: none; }
+  .step-line { transform: scaleX(0); transform-origin: left; transition: transform 1.2s ease 0.2s; }
+  .is-in .step-line { transform: none; }
+  .lift { transition: transform 0.2s ease, border-color 0.2s ease; }
+  .lift:hover { transform: translateY(-4px); border-color: rgb(var(--color-accent)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene-run, .scene-ping { display: none; }
+    .reveal, .step-line { opacity: 1; transform: none; }
+  }
+}
+
+@keyframes hero-shimmer { to { background-position: -200% 0; } }
+@keyframes hero-drift { from { transform: translate(-6%, -4%) scale(1); } to { transform: translate(8%, 6%) scale(1.15); } }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes scene-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes scene-run { from { stroke-dashoffset: 7; } to { stroke-dashoffset: -100; } }
+@keyframes scene-wave { to { transform: translateX(60px); } }
+@keyframes scene-ping { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes scene-pop { from { opacity: 0; transform: translateY(12px) scale(0.85); } }
+@keyframes scene-float { 50% { transform: translateY(-8px); } }
+@keyframes scene-ring { from { stroke-dasharray: 0 100; } }
