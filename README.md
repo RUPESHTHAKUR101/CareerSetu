@@ -1,7 +1,6 @@
 # Career Setu · কেৰিয়াৰ সেতু
 
-A bilingual **Assamese + English** career and placement navigator for students of colleges in Assam (PS-02
-SkillBridge). Upload a resume or write about yourself in Assamese, English or Assamese typed in English letters, and
+A bilingual **Assamese + English** career and placement navigator for students of colleges in Assam. Upload a resume or write about yourself in Assamese, English or Assamese typed in English letters, and
 get a role-fit score that shows its working, skill levels and gaps, a 4-12 week roadmap you can tick off, a counsellor
 who answers in your language, ranked jobs, outreach drafts where every claim quotes your resume, and a placement
 readiness dashboard. Placement cells see cohort gaps from consenting students only and can refresh market data.
