@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -29,6 +30,9 @@ HERE = Path(__file__).parent
 AS1 = "মই ডিব্ৰুগড় বিশ্ববিদ্যালয়ৰ কম্পিউটাৰ বিজ্ঞানৰ ছাত্ৰ। মই পাইথন আৰু SQL জানো। ডাটা এনালিষ্ট হ'ব বিচাৰো।"
 WIDTHS = (360, 768, 1280)
 problems: list[str] = []
+# the skill check and role pick carry the resume they work on: /confirm?resume=<id>, /role?resume=<id>
+CONFIRM = re.compile(r"/confirm(\?|$)")
+ROLE = re.compile(r"/role(\?|$)")
 
 
 def shot(page: Page, out: Path, name: str) -> None:
@@ -72,11 +76,11 @@ def flow_assamese(page: Page, out: Path) -> None:
     page.fill("#about", AS1)
     shot(page, out, "03_onboarding_as")
     page.get_by_role("button", name="আগবাঢ়ক").click()
-    page.wait_for_url("**/confirm", timeout=60000)
+    page.wait_for_url(CONFIRM, timeout=60000)
     expect(page.get_by_text("Python").first).to_be_visible()
     shot(page, out, "04_confirm_as")
     page.get_by_role("button", name="নিশ্চিত কৰি পদ বাছক").click()
-    page.wait_for_url("**/role")
+    page.wait_for_url(ROLE)
     page.get_by_role("radio", name="ডাটা এনালিষ্ট").click()
     shot(page, out, "05_role_as")
     page.get_by_role("button", name="মোৰ স্ক'ৰ চাওক").click()
@@ -146,10 +150,10 @@ def flow_english(page: Page, out: Path) -> None:
     page.get_by_role("tab", name="Upload your resume").click()
     page.set_input_files("#resume", str(HERE / "fixtures" / "en1_cse_resume.pdf"))
     page.get_by_role("button", name="Upload and analyse").click()
-    page.wait_for_url("**/confirm", timeout=60000)
+    page.wait_for_url(CONFIRM, timeout=60000)
     shot(page, out, "11_confirm_en")
     page.get_by_role("button", name="Confirm and choose a role").click()
-    page.wait_for_url("**/role")
+    page.wait_for_url(ROLE)
     page.get_by_role("radio", name="Software Developer").click()
     page.get_by_role("button", name="Get my score").click()
     page.wait_for_url("**/score/**", timeout=60000)
@@ -168,6 +172,7 @@ def flow_english(page: Page, out: Path) -> None:
     page.get_by_role("button", name="See gaps and roadmap").click()
     page.wait_for_url("**/roadmap/**", timeout=60000)
     shot(page, out, "14_roadmap_en")
+    resume_library(page, out)
     page.goto(BASE + "/jobs")
     page.wait_for_selector("text=View job", timeout=60000)
     shot(page, out, "15_jobs_en")
@@ -194,6 +199,38 @@ def flow_english(page: Page, out: Path) -> None:
     page.goto(BASE + "/dashboard")
     page.wait_for_selector("text=Placement readiness", timeout=30000)
     shot(page, out, "22_dashboard_en")
+
+
+def resume_library(page: Page, out: Path) -> None:
+    """Several resumes per account: add a named second resume, score it for the same role, compare, switch back."""
+    page.goto(BASE + "/resumes")
+    main = page.locator("main")
+    expect(main.get_by_role("heading", name="My resumes")).to_be_visible(timeout=30000)
+    expect(main.get_by_text("Active", exact=True)).to_have_count(1)
+    main.get_by_role("link", name="Add a resume").first.click()
+    page.wait_for_url("**/onboarding")
+    page.get_by_role("tab", name="Upload your resume").click()
+    page.set_input_files("#resume", str(HERE / "fixtures" / "en1_cse_resume.docx"))
+    page.fill("#resume-name", "Internship CV")
+    page.get_by_role("button", name="Upload and analyse").click()
+    page.wait_for_url(CONFIRM, timeout=60000)
+    expect(page.get_by_text("Skills in “Internship CV”")).to_be_visible()
+    page.goto(BASE + "/resumes")
+    expect(main.locator("li h2")).to_have_count(2, timeout=30000)
+    card = main.locator("li", has=page.get_by_role("heading", name="Internship CV"))
+    expect(card.get_by_text("Active", exact=True)).to_be_visible()
+    card.get_by_role("button", name="Score for a role").click()
+    dialog = page.get_by_role("dialog")
+    dialog.locator("#score-role").select_option(label="Software Developer")
+    dialog.get_by_role("button", name="Get my score").click()
+    page.wait_for_url("**/score/**", timeout=60000)
+    expect(page.get_by_text("Resume: Internship CV")).to_be_visible()
+    page.goto(BASE + "/resumes")
+    expect(main.get_by_role("heading", name="Compare resumes")).to_be_visible(timeout=30000)
+    other = main.locator("li", has=page.get_by_role("heading", name=re.compile("cse resume", re.I)))
+    other.get_by_role("button", name="Use this one").click()
+    expect(other.get_by_text("Active", exact=True)).to_be_visible(timeout=15000)
+    shot(page, out, "14b_resumes_en")
 
 
 def flow_officer(page: Page, out: Path, password: str) -> None:

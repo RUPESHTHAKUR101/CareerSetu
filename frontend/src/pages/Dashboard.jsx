@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowRight, Calculator, CheckCircle2, Circle, Compass, Flame, Map, Target, Upload, Zap } from 'lucide-react'
 import { api } from '../api'
+import { fmtScore } from '../format'
 import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import { Funnel, SkillRadar, Sparkline, BarList } from '../components/charts'
@@ -27,7 +28,7 @@ export function Dashboard() {
       <Page>
         <PageTitle eyebrow={t('dash.eyebrow')} title={t('dash.hello', { name: first })} subtitle={t('dash.start_sub')} />
         <EmptyState icon={Upload} title={t('dash.empty_title')} body={t('dash.empty_body')}
-          action={<Button as={Link} to="/onboarding" iconRight={ArrowRight}>{t('landing.cta')}</Button>} />
+          action={<Button as={Link} to="/onboarding" iconRight={ArrowRight}>{t('dash.empty_cta')}</Button>} />
       </Page>
     )
   }
@@ -68,8 +69,8 @@ export function Dashboard() {
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <Card title={t('dash.latest_score')}>
             {d.latest_score ? (<>
-              <p className="font-display text-4xl font-semibold tnum">{d.latest_score.total}</p>
-              <Sparkline data={d.trend} label={t('dash.trend')} />
+              <p className="font-display text-4xl font-semibold tnum">{fmtScore(d.latest_score.total)}</p>
+              {d.trend?.length > 1 && <Sparkline data={d.trend} label={t('dash.trend')} />}
               <Link to={`/score/${d.latest_score.id}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-ink-800 hover:underline">{t('dash.open_score')}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
             </>) : <Button as={Link} to="/role" variant="secondary" icon={Target}>{t('dash.get_score')}</Button>}
           </Card>

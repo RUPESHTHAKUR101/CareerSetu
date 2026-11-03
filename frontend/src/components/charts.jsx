@@ -16,7 +16,7 @@ const tip = { contentStyle: { borderRadius: 10, border: '1px solid rgb(230 225 2
 export function SrTable({ caption, rows }) {
   return (
     <table className="sr-only"><caption>{caption}</caption>
-      <tbody>{rows.map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody></table>
+      <tbody>{rows.map(([a, b], i) => <tr key={`${i}-${a}`}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody></table>
   )
 }
 
@@ -28,7 +28,7 @@ export function SkillRadar({ data, label, youLabel, roleLabel }) {
     <figure>
       <div className="h-64" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <RadarChart data={rows} outerRadius="72%">
+          <RadarChart data={rows} outerRadius="64%" margin={{ top: 8, right: 44, bottom: 8, left: 44 }}>
             <PolarGrid stroke={C.line} />
             <PolarAngleAxis dataKey="name" tick={{ fontSize: 12, fill: C.muted }} />
             <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />

@@ -62,7 +62,7 @@ function MarketCard() {
         <div className="space-y-2">
           <Field id="m-source" label={t('market.source')}>
             <Select id="m-source" value={source} onChange={(e) => setSource(e.target.value)}>
-              {['sample', 'rss', 'api'].map((x) => <option key={x} value={x}>{t(`market.src_${x}`)}</option>)}
+              {['sample', 'rss', 'api', 'freehire'].map((x) => <option key={x} value={x}>{t(`market.src_${x}`)}</option>)}
             </Select>
           </Field>
           <Button icon={RefreshCw} busy={busy || active} onClick={refresh} className="w-full">{t('market.refresh')}</Button>

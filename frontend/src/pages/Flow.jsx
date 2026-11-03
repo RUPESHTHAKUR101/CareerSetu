@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
-  CheckCircle2, ChevronDown, Compass, FileCheck2, FileText, PenLine, Plus, Search, ShieldAlert, Upload, X,
+  CheckCircle2, ChevronDown, Compass, FileCheck2, FileText, Info, Layers, PenLine, Plus, Search, ShieldAlert, Upload, X,
 } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
 import FileDrop from '../components/FileDrop'
+import { resumeName } from '../format'
 import {
-  Badge, Button, Card, EmptyState, ErrorBox, Field, Notice, Page, PageSkeleton, PageTitle, Stepper, Tabs,
-  WorkingPanel, cx, listItem,
+  Badge, Button, Card, EmptyState, ErrorBox, Field, Input, Notice, Page, PageSkeleton, PageTitle, Stepper, Tabs,
+  WorkingPanel, cx, listItem, useToast,
 } from '../components/ui'
 
 const LAST_RESULT = 'cs_last_result'
@@ -39,8 +40,11 @@ export function Onboarding() {
   const [mode, setMode] = useState('text')
   const [file, setFile] = useState(null)
   const [text, setText] = useState('')
+  const [label, setLabel] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
+  const toast = useToast()
+  const { data: lib } = useLoad(() => api('/resumes').catch(() => null), [])
   const submit = async () => {
     setBusy(true); setErr(null)
     try {
@@ -48,21 +52,25 @@ export function Onboarding() {
       if (mode === 'upload') {
         const form = new FormData()
         form.append('file', file)
+        if (label.trim()) form.append('label', label.trim())
         res = await api('/resumes', { method: 'POST', form })
       } else {
-        res = await api('/profile/from-text', { method: 'POST', body: { text, lang: i18n.language } })
+        res = await api('/profile/from-text', { method: 'POST', body: { text, lang: i18n.language, label: label.trim() || undefined } })
       }
       remember(res)
-      nav('/confirm')
+      if (res.duplicate) toast(t('resumes.duplicate'))
+      nav(`/confirm?resume=${res.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
+  const count = lib?.items?.length || 0
   const steps = mode === 'upload'
     ? [t('onboarding.st_upload'), t('onboarding.st_text_layer'), t('onboarding.st_hidden'), t('onboarding.st_skills')]
     : [t('onboarding.st_language'), t('onboarding.st_read'), t('onboarding.st_skills')]
   return (
     <Page className="mx-auto max-w-3xl">
       <FlowSteps current={1} />
-      <PageTitle title={t('onboarding.title')} subtitle={t('onboarding.subtitle')} />
+      <PageTitle title={t('onboarding.title')} subtitle={t('onboarding.subtitle')}
+        actions={count > 0 && <Button as={Link} to="/resumes" variant="secondary" icon={Layers}>{t('resumes.manage')} · {count}</Button>} />
       <Tabs label={t('onboarding.title')} value={mode} onChange={setMode} className="mb-4"
         tabs={[{ id: 'text', label: t('onboarding.text_title'), icon: PenLine }, { id: 'upload', label: t('onboarding.upload_title'), icon: Upload }]} />
       <Card>
@@ -88,8 +96,13 @@ export function Onboarding() {
             </div>
           </div>
         )}
+        <Field id="resume-name" className="mt-5" label={t('resumes.name_label')} hint={t('resumes.name_hint')}>
+          <Input id="resume-name" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)}
+            placeholder={t('resumes.name_placeholder')} aria-describedby="resume-name-hint" />
+        </Field>
         <div className="mt-6 space-y-3">
           <ErrorBox error={err} />
+          {err?.code === 'resume_limit' && <Button as={Link} to="/resumes" variant="secondary" icon={Layers}>{t('resumes.manage')}</Button>}
           {busy && <WorkingPanel title={t('onboarding.processing')} steps={steps} />}
           <Button busy={busy} size="lg" className="w-full" disabled={mode === 'upload' ? !file : text.trim().length < 5} onClick={submit}>
             {mode === 'upload' ? t('file.upload') : t('onboarding.continue')}
@@ -111,8 +124,10 @@ function SkillChip({ s, removed, onToggle, lang, manual }) {
           title={t(`confirm.conf_${conf}`)} aria-hidden="true" />
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-          <span className={cx('font-semibold', removed && 'line-through')}>{s.name_en}</span>
-          {lang === 'as' && s.name_as && <span lang="as" className="truncate text-sm text-muted">· {s.name_as}</span>}
+          <span className="min-w-0 flex-1">
+            <span className={cx('block font-semibold leading-snug', removed && 'line-through')}>{s.name_en}</span>
+            {lang === 'as' && s.name_as && <span lang="as" className="block truncate text-sm text-muted" title={s.name_as}>{s.name_as}</span>}
+          </span>
           <ChevronDown className={cx('ml-auto h-4 w-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden="true" />
         </button>
         <button type="button" onClick={onToggle} aria-label={`${removed ? t('confirm.undo') : t('confirm.remove')}: ${s.name_en}`}
@@ -134,8 +149,12 @@ export function ConfirmSkills() {
   const { t, i18n } = useTranslation()
   const nav = useNavigate()
   const { refreshMe } = useAuth()
-  const last = recall()
-  const { data, error, loading, reload } = useLoad(() => api('/resumes/current'), [])
+  const [params] = useSearchParams()
+  const rid = params.get('resume')
+  const recalled = recall()
+  const { data, error, loading, reload } = useLoad(() => api(rid ? `/resumes/${rid}` : '/resumes/current'), [rid])
+  // the onboarding result (warnings, converted text) belongs to one resume only
+  const last = recalled && data && recalled.id === data.id ? recalled : null
   const [removed, setRemoved] = useState(new Set())
   const [added, setAdded] = useState([])
   const [q, setQ] = useState('')
@@ -153,7 +172,7 @@ export function ConfirmSkills() {
     return Object.entries(g).sort((a, b) => b[1].length - a[1].length)
   }, [data])
   if (loading) return <PageSkeleton />
-  if (error?.code === 'no_resume') return <Navigate to="/onboarding" replace />
+  if (error?.code === 'no_resume' || (rid && error?.code === 'not_found')) return <Navigate to={rid ? '/resumes' : '/onboarding'} replace />
   if (error) return <ErrorBox error={error} onRetry={reload} />
   const lang = i18n.language
   const toggle = (id) => setRemoved((r) => { const n = new Set(r); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -167,7 +186,7 @@ export function ConfirmSkills() {
         await api('/me', { method: 'PATCH', body: { target_role_ids: [last.profile.target_role_id] } })
         await refreshMe()
       }
-      nav('/role')
+      nav(`/role?resume=${data.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
   const warnings = last?.warnings || []
@@ -176,14 +195,21 @@ export function ConfirmSkills() {
   return (
     <Page className="mx-auto max-w-4xl">
       <FlowSteps current={2} />
-      <PageTitle title={t('confirm.title')} subtitle={t('confirm.subtitle')} />
+      <PageTitle title={t('confirm.title')} subtitle={t('confirm.subtitle')}
+        actions={<Button as={Link} to="/resumes" variant="secondary" icon={Layers}>{t('resumes.switch')}</Button>} />
       <div className="mb-4 space-y-2">
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <FileText className="h-4 w-4 text-muted" aria-hidden="true" />
+          <span className="font-semibold">{t('resumes.viewing', { name: resumeName(data, t) })}</span>
+          {data.is_current && <Badge tone="tea" className="text-xs">{t('resumes.active')}</Badge>}
+        </p>
+        {!data.is_current && <Notice tone="ink" icon={Info}>{t('resumes.not_active_note')}</Notice>}
         {warnings.map((w) => <Notice key={w.code} icon={ShieldAlert}>{lang === 'as' ? w.message_as : w.message_en}</Notice>)}
         {data.source !== 'text' && (
           <div className="flex flex-wrap gap-2 text-sm">
             <Badge tone={qa.text_layer_ok ? 'tea' : 'gamosa'} icon={FileCheck2}>{t(qa.text_layer_ok ? 'confirm.q_text_ok' : 'confirm.q_text_bad')}</Badge>
             {qa.hidden_text_removed && <Badge tone="muga" icon={ShieldAlert}>{t('confirm.warning_hidden')}</Badge>}
-            {qa.sections?.length > 0 && <Badge tone="ink" icon={FileText}>{t('confirm.q_sections', { n: qa.sections.length })}</Badge>}
+            {qa.sections?.length > 0 && <Badge tone="ink" icon={FileText}>{t('confirm.q_sections', { count: qa.sections.length, n: qa.sections.length })}</Badge>}
           </div>
         )}
         {last?.converted_text && (
@@ -254,6 +280,8 @@ export function PickRole() {
   const { t, i18n } = useTranslation()
   const nav = useNavigate()
   const { user, refreshMe } = useAuth()
+  const [params] = useSearchParams()
+  const resumeId = params.get('resume')
   const [q, setQ] = useState('')
   const [fam, setFam] = useState('all')
   const [debounced, setDebounced] = useState('')
@@ -271,7 +299,7 @@ export function PickRole() {
     try {
       await api('/me', { method: 'PATCH', body: { target_role_ids: [selected] } })
       refreshMe().catch(() => {})
-      const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang } })
+      const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang, resume_id: resumeId || undefined } })
       nav(`/score/${s.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }

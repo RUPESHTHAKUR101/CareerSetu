@@ -7,6 +7,7 @@ import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
 import { LanguageToggle } from '../components/Shell'
+import { fmtScore } from '../format'
 import {
   Badge, Button, Card, EmptyState, ErrorBox, Field, Input, Modal, Page, PageSkeleton, PageTitle, Toggle, scoreTone, useToast,
 } from '../components/ui'
@@ -20,11 +21,11 @@ export function History() {
   if (loading) return <PageSkeleton />
   if (error) return <ErrorBox error={error} onRetry={reload} />
   const items = [
-    ...data.scores.map((s) => ({ at: s.created_at, icon: Target, to: `/score/${s.id}`, title: s.role, meta: <Badge tone={scoreTone(s.total)}>{s.total}</Badge>, kind: t('history.scores') })),
+    ...data.scores.map((s) => ({ at: s.created_at, icon: Target, to: `/score/${s.id}`, title: s.role, meta: <Badge tone={scoreTone(s.total)} className="tnum">{fmtScore(s.total)}</Badge>, kind: t('history.scores') })),
     ...data.roadmaps.map((r) => ({ at: r.created_at, icon: Map, to: `/roadmap/${r.id}`, title: r.role, meta: <span className="text-xs text-muted">{t('history.weeks', { n: r.weeks })} · {t(`lang.${r.lang}`)}</span>, kind: t('history.roadmaps') })),
     ...data.chats.map((c) => ({ at: c.created_at, icon: Bot, to: '/chat', title: t('history.chat_in', { lang: t(`lang.${c.lang}`) }), kind: t('history.chats') })),
     ...data.drafts.map((d) => ({ at: d.created_at, icon: PenLine, to: '/drafts', title: t(`drafts.type_${d.draft_type}`), meta: <span className="text-xs text-muted">{t(`lang.${d.lang}`)}</span>, kind: t('history.drafts') })),
-    ...data.resumes.map((r) => ({ at: r.created_at, icon: FileText, to: '/confirm', title: t(r.source === 'text' ? 'history.text' : 'history.upload'), meta: r.is_current && <Badge tone="tea">{t('history.current')}</Badge>, kind: t('history.resumes') })),
+    ...data.resumes.map((r) => ({ at: r.created_at, icon: FileText, to: `/confirm?resume=${r.id}`, title: r.label || r.file_name || t(r.source === 'text' ? 'history.text' : 'history.upload'), meta: r.is_current && <Badge tone="tea">{t('history.current')}</Badge>, kind: t('history.resumes') })),
   ].sort((a, b) => b.at.localeCompare(a.at))
   return (
     <Page className="mx-auto max-w-3xl">

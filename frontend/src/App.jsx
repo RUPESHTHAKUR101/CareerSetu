@@ -12,6 +12,7 @@ import { Interview } from './pages/Interview'
 import { History, Settings } from './pages/Other'
 import { Officer, OfficerOpenings, OfficerStudents } from './pages/Officer'
 import { Progress } from './pages/Progress'
+import { Resumes } from './pages/Resumes'
 import { LanguagePick, Landing, Login, Signup } from './pages/Public'
 import { Latest, Roadmap, Score } from './pages/Results'
 
@@ -32,6 +33,7 @@ export default function App() {
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route path="/start" element={<RequireAuth role={STUDENT}><Start /></RequireAuth>} />
         <Route path="/dashboard" element={<RequireAuth role={STUDENT}><Dashboard /></RequireAuth>} />
+        <Route path="/resumes" element={<RequireAuth role={STUDENT}><Resumes /></RequireAuth>} />
         <Route path="/onboarding" element={<RequireAuth role={STUDENT}><Onboarding /></RequireAuth>} />
         <Route path="/confirm" element={<RequireAuth role={STUDENT}><ConfirmSkills /></RequireAuth>} />
         <Route path="/role" element={<RequireAuth role={STUDENT}><PickRole /></RequireAuth>} />

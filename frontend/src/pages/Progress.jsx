@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowDownRight, ArrowUpRight, LineChart as LineIcon, Minus, RefreshCw, Target } from 'lucide-react'
 import { api } from '../api'
+import { fmtScore } from '../format'
 import { useLoad } from '../hooks'
 import { SrTable } from '../components/charts'
 import { Badge, Button, Card, EmptyState, ErrorBox, Notice, Page, PageSkeleton, PageTitle, Select, cx, useToast } from '../components/ui'
@@ -57,7 +58,7 @@ export function Progress() {
         </>} />
       {data.has_demo && <Notice tone="muga">{t('progress.demo_note')}</Notice>}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card><p className="text-sm text-muted">{t('progress.latest')}</p><p className="mt-1 font-display text-4xl font-semibold tnum">{last.total}</p></Card>
+        <Card><p className="text-sm text-muted">{t('progress.latest')}</p><p className="mt-1 font-display text-4xl font-semibold tnum">{fmtScore(last.total)}</p></Card>
         <Card><p className="text-sm text-muted">{t('progress.since_last')}</p><p className="mt-2 text-2xl"><Delta value={data.since_last} /></p></Card>
         <Card><p className="text-sm text-muted">{t('progress.since_first')}</p><p className="mt-2 text-2xl"><Delta value={data.since_first} /></p></Card>
       </div>
@@ -85,7 +86,7 @@ export function Progress() {
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
               <span className="flex items-center gap-2"><span className="tnum text-muted">{r.label}</span>{r.is_demo && <Badge tone="muga">{t('progress.demo')}</Badge>}</span>
               <span className="flex items-center gap-4 text-sm">
-                <span>{t('progress.score')} <b className="tnum">{r.total}</b> <Delta value={r.delta} /></span>
+                <span>{t('progress.score')} <b className="tnum">{fmtScore(r.total)}</b> <Delta value={r.delta} /></span>
                 <span>{t('dash.readiness')} <b className="tnum">{r.readiness ?? '–'}</b> <Delta value={r.readiness_delta} /></span>
               </span>
             </li>

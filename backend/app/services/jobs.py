@@ -67,12 +67,32 @@ def _factors(ctx: dict, job: Job, skill_fit: float, families: dict) -> dict:
                        job_family=families.get(job.role_id), **ctx)
 
 
+def source_facts(job: Job, source_name: str | None) -> dict:
+    """What the UI shows about where a posting came from and how fresh it is."""
+    m = job.meta or {}
+    reality = m.get("reality") or {}
+    warn = None
+    if reality.get("fake_freshness"):
+        warn = "fake_freshness"
+    elif (reality.get("repost_count") or 0) >= 3:
+        warn = "reposted"
+    elif (reality.get("mass_posting_count") or 0) >= 10:
+        warn = "mass_posting"
+    return {"source": source_name, "is_external": source_name not in (None, "seed", "employer"),
+            "source_url": m.get("freehire_url"), "employment_type": m.get("employment_type"),
+            "seniority": m.get("seniority"), "work_mode": m.get("work_mode"),
+            "experience_years_min": m.get("experience_years_min"), "skills_raw": m.get("skills_raw") or [],
+            "freshness": {"class": reality.get("class"), "age_days": reality.get("age_days"),
+                          "repost_count": reality.get("repost_count"), "warning": warn} if reality else None}
+
+
 def _stages(db: Session, user: User) -> dict:
     return {a.job_id: a.stage for a in db.execute(select(Application).where(Application.user_id == user.id)).scalars()}
 
 
 def recommended(db: Session, user: User, lang: str, *, role_id: str | None = None, location: str | None = None,
-                assam_only: bool = False, limit: int = 10, min_fit: float = 0, max_fit: float = 100) -> dict:
+                assam_only: bool = False, limit: int = 10, min_fit: float = 0, max_fit: float = 100,
+                kind: str | None = None, source: str | None = None, with_reasons: bool = True) -> dict:
     have, names = _student_skill_ids(db, user)
     prof = db.get(StudentProfile, user.id)
     target = None
@@ -92,10 +112,33 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
         params["loc"] = f"%{location}%"
     if assam_only:
         sql += " AND c.is_assam"
+    if kind:
+        sql += " AND j.meta->>'employment_type' = :kind"
+        params["kind"] = kind
+    if source:
+        sql += " AND j.source_id = (SELECT id FROM job_sources WHERE name = :src)"
+        params["src"] = source
     sql += " ORDER BY j.embedding <=> CAST(:v AS vector) LIMIT 50"
     rows = db.execute(text(sql), params).all()
     ids = [r.id for r in rows]
     sims = {r.id: float(r.sim) for r in rows}
+    if target:
+        # Live postings imported for this role a moment ago whose embedding is still being computed in the background:
+        # the source already matched them to the role, so they rank with a neutral similarity until it arrives.
+        pend_sql = ("SELECT j.id FROM jobs j LEFT JOIN companies c ON c.id = j.company_id WHERE j.is_live "
+                    "AND j.embedding IS NULL AND j.role_id = :rid AND (j.expires_at IS NULL OR j.expires_at > now())")
+        pend_params: dict = {"rid": target.id}
+        for cond, key, val in ((location, "loc", f"%{location}%"), (kind, "kind", kind), (source, "src", source)):
+            if cond:
+                pend_sql += {"loc": " AND j.location ILIKE :loc", "kind": " AND j.meta->>'employment_type' = :kind",
+                             "src": " AND j.source_id = (SELECT id FROM job_sources WHERE name = :src)"}[key]
+                pend_params[key] = val
+        if assam_only:
+            pend_sql += " AND c.is_assam"
+        for r in db.execute(text(pend_sql + " LIMIT 40"), pend_params).all():
+            if r.id not in sims:
+                ids.append(r.id)
+                sims[r.id] = 0.8
     jobs = {j.id: j for j in db.execute(select(Job).where(Job.id.in_(ids))).scalars()} if ids else {}
     comps = {c.id: c for c in db.execute(select(Company)).scalars()}
     sources = {s.id: s.name for s in db.execute(select(JobSource)).scalars()}
@@ -128,7 +171,7 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
                             "matched_skills": m, "missing_skills": mi[:4], "fit": round(f)} for _, j, c, f, m, mi in top]}
     reasons = {}
     reasons_source = None
-    if top:
+    if top and with_reasons:   # the UI lists jobs first (with_reasons=False) and fetches the AI reasons after
         res = gateway.generate("job_reasons", reasons_in, lang, user_id=str(user.id))
         reasons_source = gateway.public_source(res.source)
         valid = {str(j.id) for _, j, *_ in top}
@@ -143,7 +186,7 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
                     "reason": reasons.get(str(j.id)) or "", "next_action": next_action, "original_url": j.original_url,
                     "is_demo": sources.get(j.source_id) == "seed", "stage": stages.get(j.id),
                     "factors": factor_by_job[j.id],
-                    "role_id": str(j.role_id) if j.role_id else None})
+                    "role_id": str(j.role_id) if j.role_id else None, **source_facts(j, sources.get(j.source_id))})
     return {"jobs": out, "reasons_source": reasons_source, "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
 
 
@@ -151,8 +194,11 @@ def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
     j = db.get(Job, job_id)
     if not j:
         raise AppError("not_found")
-    c = db.get(Company, j.company_id) if j.company_id else None
     src = db.get(JobSource, j.source_id)
+    if src and src.name == "freehire":
+        from . import freehire
+        freehire.recheck(db, j)         # a closed posting stops being live (best effort, at most every 12 h)
+    c = db.get(Company, j.company_id) if j.company_id else None
     have, _ = _student_skill_ids(db, user)
     skills = _job_skills(db, [j.id]).get(j.id, [])
     skill_fit, matched, missing = _fit(have, skills)
@@ -167,7 +213,7 @@ def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
             "skills": skills, "matched_skills": matched, "missing_skills": missing,
             "role_id": str(j.role_id) if j.role_id else None, "is_demo": bool(src and src.name == "seed"),
             "stage": _stages(db, user).get(j.id), "is_assam": bool(c and c.is_assam), "factors": fm["factors"],
-            "your_skills": _student_skill_ids(db, user)[1]}
+            "your_skills": _student_skill_ids(db, user)[1], "is_live": j.is_live, **source_facts(j, src.name if src else None)}
 
 
 def post_job(db: Session, officer: User, body: dict) -> dict:

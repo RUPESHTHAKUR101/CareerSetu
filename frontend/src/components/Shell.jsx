@@ -120,7 +120,7 @@ export function AuthLayout() {
 // ── Logged-in ───────────────────────────────────────────────────────────────
 export const STUDENT_NAV = [
   { to: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard, mobile: true },
-  { to: '/confirm', key: 'nav.resume', icon: FileText },
+  { to: '/resumes', key: 'nav.resume', icon: FileText, also: ['/confirm', '/onboarding'] },
   { to: '/careers', key: 'nav.careers', icon: Compass, also: ['/explore'] },
   { to: '/score', key: 'nav.score', icon: Target, mobile: true },
   { to: '/roadmap', key: 'nav.roadmap', icon: Map, mobile: true },

@@ -4,12 +4,13 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   ArrowRight, Bot, Briefcase, Calculator, Check, CheckCircle2, CircleDashed, ExternalLink, EyeOff, Languages, ListChecks,
-  Map as MapIcon, RefreshCw, Sparkles, TrendingUp, Zap,
+  FileText, Map as MapIcon, RefreshCw, Sparkles, TrendingUp, Zap,
 } from 'lucide-react'
 import { api } from '../api'
 import { useLoad } from '../hooks'
 import { BarList, SkillRadar } from '../components/charts'
 import SkillLevels from '../components/SkillLevels'
+import { resumeName } from '../format'
 import {
   Accordion, Badge, Button, Card, EmptyState, ErrorBox, Notice, Page, PageSkeleton, PageTitle, Progress, RadialGauge,
   Segmented, SourceTag, WorkingPanel, cx, listItem, scoreTone, useToast,
@@ -71,7 +72,16 @@ export function Score() {
   return (
     <Page className="space-y-6">
       <PageTitle eyebrow={t('score.eyebrow')} title={t('score.title')} subtitle={t('score.for_role', { role: s.role_title })}
-        actions={<Button as={Link} to="/role" variant="secondary" icon={RefreshCw}>{t('score.rescore')}</Button>} />
+        actions={<>
+          <Button as={Link} to="/resumes" variant="ghost" icon={FileText}>{t('resumes.manage')}</Button>
+          <Button as={Link} to={`/role?resume=${s.resume_id}`} variant="secondary" icon={RefreshCw}>{t('score.rescore')}</Button>
+        </>} />
+      {s.resume && (
+        <p className="-mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+          <FileText className="h-4 w-4" aria-hidden="true" />{t('resumes.scored_resume', { name: resumeName(s.resume, t) })}
+          {s.resume.is_current && <Badge tone="tea" className="text-xs">{t('resumes.active')}</Badge>}
+        </p>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
         <Card className="text-center">
@@ -84,7 +94,7 @@ export function Score() {
         </Card>
         <Card title={t('score.breakdown')} action={<span className="text-xs text-muted">{t('score.points_hint')}</span>}>
           <BarList label={t('score.breakdown')}
-            items={s.components.map((c) => ({ key: c.key, label: `${t(`components.${c.key}`)} · ${t('score.weight', { w: Math.round(c.weight * 100) })}`,
+            items={[...s.components].sort((a, b) => b.weight - a.weight).map((c) => ({ key: c.key, label: `${t(`components.${c.key}`)} · ${t('score.weight', { w: Math.round(c.weight * 100) })}`,
               value: c.score, tone: c.score >= 70 ? 'tea' : c.score >= 45 ? 'ink' : 'muga' }))}
             valueFmt={(v, it) => `${Math.round(v)} → ${s.components.find((c) => c.key === it.key).points.toFixed(1)}`} />
         </Card>
