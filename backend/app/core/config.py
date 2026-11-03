@@ -25,14 +25,23 @@ class Settings(BaseSettings):
 
     llm_provider: str = "mock"          # gemini | anthropic | mock
     llm_api_key: str = ""
+    # Each accepts an ordered, comma-separated list: on 429/503/quota the next model is tried (quota is per model).
     llm_model_fast: str = ""
     llm_model_smart: str = ""
     llm_timeout_seconds: int = 60
+    # Optional last-resort provider (OpenAI-compatible, free models). Used only when the key is set.
+    openrouter_api_key: str = ""
+    openrouter_models: str = ""
+    # Record real AI answers and replay them later with zero API calls: record | replay | off
+    llm_demo_cache: str = "off"
 
     embeddings_backend: str = "e5"      # e5 | hash
     embeddings_model: str = "intfloat/multilingual-e5-base"
+    hf_home: str = ""                   # optional model cache folder (e.g. on a drive with free space)
 
     xlit_url: str = ""
+    adzuna_app_id: str = ""             # optional market-data API (scripts.market_refresh --api, "Refresh now")
+    adzuna_app_key: str = ""
 
     cors_origins: str = "http://localhost:5173"
     ai_rate_limit_per_minute: int = 20
@@ -55,6 +64,19 @@ class Settings(BaseSettings):
     def llm_enabled(self) -> bool:
         return self.llm_provider in ("gemini", "anthropic") and bool(self.llm_api_key)
 
+    @property
+    def openrouter_enabled(self) -> bool:
+        return bool(self.openrouter_api_key) and self.llm_provider != "mock"
+
+    @property
+    def demo_cache_mode(self) -> str:
+        m = (self.llm_demo_cache or "off").strip().lower()
+        return m if m in ("record", "replay") else "off"
+
+    @property
+    def demo_cache_dir(self) -> Path:
+        return self.var_dir / "demo_cache"
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -62,3 +84,6 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+if settings.hf_home:
+    import os as _os
+    _os.environ.setdefault("HF_HOME", settings.hf_home)

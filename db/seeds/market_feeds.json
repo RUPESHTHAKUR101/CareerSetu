@@ -1,0 +1,4 @@
+{
+ "note": "RSS/Atom feeds for `Refresh now` with source rss. Add only official or public-sector notice feeds and career-page feeds whose terms allow automated reading; each URL is also checked against robots.txt and fetched at most once per second. Map a role title (as in roles.json) to a list of feed URLs. Never add Naukri, LinkedIn, Indeed, Hirect or any site whose terms forbid automated access (refused in code).",
+ "feeds": {}
+}

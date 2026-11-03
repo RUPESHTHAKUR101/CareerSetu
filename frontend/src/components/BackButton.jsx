@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { useAuth } from '../auth'
 
 const TRAIL = 'cs_trail'
@@ -32,7 +33,6 @@ export default function BackButton() {
     const idx = window.history.state?.idx ?? 0
     try { sessionStorage.setItem(TRAIL, JSON.stringify({ ...readTrail(), [idx]: pathname })) } catch { /* ignore */ }
   }, [pathname])
-  if (pathname === '/') return null
   const back = () => {
     const trail = readTrail()
     const idx = window.history.state?.idx ?? 0
@@ -43,10 +43,8 @@ export default function BackButton() {
   }
   return (
     <button type="button" onClick={back}
-      className="-ml-2 mb-3 inline-flex min-h-[44px] items-center gap-2 rounded-lg px-2 font-semibold text-muted transition-colors hover:bg-subtle hover:text-fg">
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M19 12H5m6-6-6 6 6 6" />
-      </svg>
+      className="-ml-2 mb-2 inline-flex min-h-[44px] items-center gap-2 rounded-ctl px-2 font-semibold text-muted transition-colors hover:bg-ink-50 hover:text-ink-900">
+      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
       {t('common.back')}
     </button>
   )

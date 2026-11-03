@@ -93,3 +93,49 @@ Choices made without stopping to ask, per the build brief. Newest at the bottom 
   pricing is low) or use a paid key for 4 Nov.
 * **D-25 Counsellor scope.** The counsellor now also receives any role the question names (`mentioned_roles`), may
   give general, well-known study advice, and still never states specific dates, vacancies, cut-offs or salaries.
+
+## Upgrade for the 4 Nov demo (3 Nov 2026)
+
+* **D-26 Model chains per tier.** `LLM_MODEL_FAST` / `LLM_MODEL_SMART` accept ordered lists. Quota is per model, so a
+  429 moves straight to the next model and skips the exhausted one until its retryDelay; OpenRouter is an optional
+  last resort (only with `OPENROUTER_API_KEY`). The deterministic templates stay the final fallback.
+* **D-27 Record and replay.** `LLM_DEMO_CACHE=record|replay|off`. Keys drop database ids (skill, role and job ids
+  change on every re-seed) so a recording still matches after `reset_demo`; the counsellor also has a loose key
+  (language + question) because its context carries chat history. Template fallbacks are never recorded.
+* **D-28 Every AI text says where it came from.** API responses carry `source: live | cache | fallback`; the UI shows
+  "Offline summary" on fallback text and never presents a template as model output.
+* **D-29 Readiness is code.** Readiness = 0.50 role score + 0.25 roadmap progress + 0.15 profile completeness + 0.10
+  application activity, weights versioned in `readiness_configs`; same number in both languages (docs/SCORING.md).
+* **D-30 Market data extends the existing snapshot table.** `role_market_snapshots` (0001) gained source, notes,
+  sample flag and config version instead of a duplicate table. Weights move at most +/-30% from the curated
+  baseline, shrunk for small samples; one scoring-config version per family per refresh run.
+* **D-31 Sample corpus, clearly labelled.** `db/seeds/market_corpus.json` is generated from each role's skill list
+  with a fixed seed and marked `is_sample`; every place that shows a snapshot says "sample data". Exam roles (APSC,
+  SSC, RRB, IBPS, TET, Oil India GT, tea estate) are not market-calibrated: their syllabus is set by the notifying body.
+* **D-32 No scraping of sites that forbid it.** The importer refuses Naukri, LinkedIn, Indeed, Hirect, Glassdoor and
+  Monster hosts in code, checks robots.txt, sends an honest user agent and waits one second between requests.
+* **D-33 More roles, no invented numbers.** 22 roles (core engineering, QA, DevOps, security, marketing, content,
+  bank clerk, SSC CGL, RRB NTPC, school teacher, BPO) and 315 skills with Assamese names and romanised aliases;
+  translated (not transliterated) names are flagged REVIEW_AS. No salaries or vacancy counts anywhere.
+* **D-34 Career recommendations are ranked in code.** fit = 0.70 weighted skill overlap (must-haves double) + 0.30
+  profile-role similarity (e5 cosine stretched from the 0.70-0.90 band); the model writes only the one-line reasons.
+* **D-35 Outreach writer as prompt v2.** `draft_v2.md` adds cold email, LinkedIn note (max 300 characters), referral
+  request, follow-up and thank-you; `draft_v1.md` is unchanged. Drafting for a saved job moves it to "drafted".
+* **D-36 Assessment snapshots.** Every new score also saves an assessment snapshot with the readiness at that moment,
+  for the Progress page. Demo history (three earlier points) is inserted by `reset_demo` with `is_demo = true` and the
+  UI labels it.
+* **D-37 Skill levels and gap priority in code.** strong (confirmed, evidence >= 4), intermediate (evidence 3 or
+  level >= 3), beginner (weak evidence or only mentioned), missing; priority high for a missing must-have, medium for
+  a missing skill with weight >= 0.6 or a must-have at beginner level, low otherwise.
+* **D-38 Job-match factors.** fit = 0.60 skills + 0.10 each for experience, education, role preference and location,
+  each computed from the posting text and the profile; skill overlap stays dominant.
+* **D-39 Roadmap pace.** A role's configured weeks assume about 10 hours a week; 5/15/20+ hours re-plan the count
+  (4 to 12 weeks).
+* **D-40 Production build for the demo.** On Windows the Vite dev server's first load of the icon library is slow, so
+  the demo and the browser e2e use `npm run build` + `npm run preview` on 127.0.0.1:4173. Vite and the proxy bind
+  127.0.0.1 because Node may resolve `localhost` to ::1 while uvicorn listens on IPv4.
+* **D-41 One console per service.** A Ctrl+C in a shared Windows console reaches every process attached to it, which
+  stopped PostgreSQL several times; `scripts/start_all.py` opens each service in its own window.
+* **D-42 Design system.** Brahmaputra ink, Muga gold, tea green and gamosa red as CSS variables; Inter, Fraunces and
+  Noto Sans/Serif Bengali self-hosted; recharts and framer-motion with `prefers-reduced-motion` respected. Gold text
+  uses a darker muga-700 so it passes WCAG AA on light surfaces.

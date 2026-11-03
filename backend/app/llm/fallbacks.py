@@ -266,7 +266,103 @@ def translit(inputs: dict, lang: str) -> dict:
     return {"candidates": [" ".join((transliterate_word(w, 1) or [w])[0] for w in words)]}
 
 
+OUTREACH_TEXT = {
+    # draft_type: (en subject, as subject, en opening, as opening, en close, as close)
+    "cold_email": ("Interest in roles at {company}", "{company} ত কামৰ সুযোগৰ বিষয়ে",
+                   "Hello,\n\nI am a student interested in the {title} role at {company}.",
+                   "নমস্কাৰ,\n\nমই {company} ৰ {title} পদৰ প্ৰতি আগ্ৰহী এজন ছাত্ৰ/ছাত্ৰী।",
+                   "I would be glad to share more details. Thank you for your time.",
+                   "অধিক তথ্য দিবলৈ মই সাজু। আপোনাৰ সময়ৰ বাবে ধন্যবাদ।"),
+    "referral_request": ("Referral request: {title} at {company}", "প্ৰেৰণৰ অনুৰোধ: {company} ৰ {title}",
+                         "Hello,\n\nI am applying for the {title} role at {company} and would be grateful for a referral.",
+                         "নমস্কাৰ,\n\nমই {company} ৰ {title} পদৰ বাবে আবেদন কৰিছোঁ আৰু আপোনাৰ পৰা এটা প্ৰেৰণ (referral) পালে উপকৃত হ'ম।",
+                         "Thank you for considering this.", "এই অনুৰোধ বিবেচনা কৰাৰ বাবে ধন্যবাদ।"),
+    "follow_up": ("Following up on my application: {title}", "মোৰ আবেদনৰ বিষয়ে: {title}",
+                  "Hello,\n\nI recently applied for the {title} role at {company} and wanted to follow up.",
+                  "নমস্কাৰ,\n\nমই শেহতীয়াকৈ {company} ৰ {title} পদৰ বাবে আবেদন কৰিছিলোঁ, সেই বিষয়ে খবৰ ল'বলৈ লিখিছোঁ।",
+                  "I remain very interested in the role. Thank you.", "এই পদৰ প্ৰতি মোৰ আগ্ৰহ এতিয়াও আছে। ধন্যবাদ।"),
+    "thank_you": ("Thank you: {title} interview", "ধন্যবাদ: {title} সাক্ষাৎকাৰ",
+                  "Hello,\n\nThank you for the opportunity to interview for the {title} role at {company}.",
+                  "নমস্কাৰ,\n\n{company} ৰ {title} পদৰ সাক্ষাৎকাৰৰ সুযোগ দিয়াৰ বাবে ধন্যবাদ।",
+                  "I look forward to hearing from you.", "আপোনাৰ উত্তৰৰ অপেক্ষাত থাকিম।"),
+}
+
+
+def outreach(inputs: dict, lang: str) -> dict:
+    kind = inputs.get("draft_type", "cover_letter")
+    if kind == "cover_letter":
+        return {"subject": None, **draft(inputs, lang)}
+    job = inputs.get("job", {}) or {}
+    fmt = {"company": job.get("company") or ("the company" if lang != "as" else "প্ৰতিষ্ঠানটো"),
+           "title": job.get("title") or ("this role" if lang != "as" else "এই পদ")}
+    base = draft(inputs, lang)
+    claims = base["claims"][:2]
+    name = inputs.get("student_name", "")
+    if kind == "linkedin_note":
+        skills = "; ".join(c["claim"][:60] for c in claims[:1])
+        body = (f"নমস্কাৰ, মই {name}। {fmt['company']} ৰ কামৰ প্ৰতি মোৰ আগ্ৰহ আছে। {skills}"
+                if lang == "as" else f"Hello, I am {name}. I am interested in work at {fmt['company']}. {skills}")
+        return {"subject": None, "body": body[:300], "claims": claims[:1]}
+    t = OUTREACH_TEXT.get(kind, OUTREACH_TEXT["cold_email"])
+    i = 1 if lang == "as" else 0
+    lines = [(f"মোৰ ৰিজিউমত আছে: {c['claim']}" if lang == "as" else f"From my resume: {c['claim']}") for c in claims]
+    body = t[2 + i].format(**fmt) + "\n\n" + "\n".join(lines) + "\n\n" + t[4 + i] + f"\n\n{name}"
+    return {"subject": t[i].format(**fmt), "body": body, "claims": claims}
+
+
+def career_reasons(inputs: dict, lang: str) -> dict:
+    out = []
+    for r in inputs.get("roles", []):
+        have = ", ".join(r.get("matched_skills", [])[:2])
+        miss = (r.get("missing_must_have") or [None])[0]
+        if lang == "as":
+            a = f"আপোনাৰ {have} দক্ষতা এই পথৰ লগত মিলে।" if have else "এই পথৰ বাবে নতুনকৈ আৰম্ভ কৰিব লাগিব।"
+            b = f" পৰৱৰ্তী শিকিবলগীয়া: {miss}।" if miss else ""
+        else:
+            a = f"Your {have} skills fit this path." if have else "This path needs a fresh start."
+            b = f" Learn next: {miss}." if miss else ""
+        out.append({"id": r["id"], "reason": a + b})
+    return {"reasons": out}
+
+
+INTERVIEW_Q = {
+    "en": [("Tell me about yourself and why you want to work as a {role}.", "Course, one project, and why this role."),
+           ("Which of your skills is strongest for this role? Give one example of using {skill}.", "A specific task, what you did, the result."),
+           ("Describe a project you are proud of. What was your part?", "Your own contribution, tools used, what you learned."),
+           ("A deadline is close and a task is not working. What do you do?", "Stay calm, break it down, ask for help early."),
+           ("How are you learning {missing}?", "A concrete plan: resource, practice, timeline.")],
+    "as": [("নিজৰ বিষয়ে কওক আৰু আপুনি কিয় {role} হিচাপে কাম কৰিব বিচাৰে?", "পাঠ্যক্ৰম, এটা প্ৰজেক্ট আৰু এই পদ কিয়।"),
+           ("এই পদৰ বাবে আপোনাৰ আটাইতকৈ শক্তিশালী দক্ষতা কোনটো? {skill} ব্যৱহাৰৰ এটা উদাহৰণ দিয়ক।", "নিৰ্দিষ্ট কাম, আপুনি কি কৰিলে, ফলাফল কি হ'ল।"),
+           ("আপুনি গৌৰৱ কৰা এটা প্ৰজেক্টৰ কথা কওক। তাত আপোনাৰ ভূমিকা কি আছিল?", "নিজৰ অৱদান, ব্যৱহৃত সঁজুলি, কি শিকিলে।"),
+           ("সময়সীমা ওচৰ চাপিছে আৰু এটা কাম হোৱা নাই। আপুনি কি কৰিব?", "শান্ত থাকক, কামটো ভাগ কৰক, সোনকালে সহায় বিচাৰক।"),
+           ("আপুনি {missing} কেনেকৈ শিকি আছে?", "এটা নিৰ্দিষ্ট পৰিকল্পনা: সমল, অনুশীলন, সময়।")],
+}
+
+
+def interview_questions(inputs: dict, lang: str) -> dict:
+    fmt = {"role": inputs.get("role", ""), "skill": (inputs.get("skills") or ["Excel"])[0],
+           "missing": (inputs.get("missing") or ["a new skill"])[0]}
+    qs = [{"question": q.format(**fmt), "tip": tip} for q, tip in INTERVIEW_Q["as" if lang == "as" else "en"]]
+    return {"questions": qs[: int(inputs.get("n", 5))]}
+
+
+def interview_feedback(inputs: dict, lang: str) -> dict:
+    words = len((inputs.get("answer") or "").split())
+    rating = 1 if words < 3 else 2 if words < 15 else 3 if words < 40 else 4
+    if lang == "as":
+        fb = ("উত্তৰটো চুটি আছিল। এটা নিৰ্দিষ্ট উদাহৰণ আৰু ফলাফল যোগ কৰক।" if rating <= 2
+              else "আপুনি প্ৰশ্নটোৰ উত্তৰ দিছে। পৰিস্থিতি, আপোনাৰ কাম আৰু ফলাফল এই ক্ৰমত কওক।")
+    else:
+        fb = ("The answer was short. Add one specific example and its result." if rating <= 2
+              else "You answered the question. Tell it in order: situation, what you did, and the result.")
+    return {"rating": rating, "feedback": fb, "better_answer": ""}
+
+
 FALLBACKS = {
+    "outreach": outreach,
+    "career_reasons": career_reasons,
+    "interview_questions": interview_questions,
+    "interview_feedback": interview_feedback,
     "resume_extract": resume_extract,
     "profile_from_text": profile_from_text,
     "score_rubric": score_rubric,

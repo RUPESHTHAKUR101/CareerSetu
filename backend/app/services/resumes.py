@@ -51,6 +51,8 @@ def upload(db: Session, user: User, data: bytes, filename: str) -> dict:
     except ParseError as exc:
         raise AppError(exc.code if exc.code in ("unsupported_type", "bad_file", "empty_file", "too_many_pages") else "bad_file") from exc
     clean_lines = neutralise_lines(parsed.lines)
+    if sum(len(ln.strip()) for ln in clean_lines) < 20:   # nothing readable (blank, or a scanned image)
+        raise AppError("empty_file")
     extract = gateway.generate("resume_extract", {"lines": numbered(clean_lines)}, "en", user_id=str(user.id))
     llm_skills = extract.output.get("skills", []) if isinstance(extract.output, dict) else []
     scanned = skill_svc.scan_lines(db, clean_lines)
@@ -146,7 +148,11 @@ def resume_view(db: Session, resume: Resume) -> dict:
         "created_at": resume.created_at.isoformat() if resume.created_at else None,
         "parsed": {k: v for k, v in resume.parsed.items() if k in ("sections", "page_count", "contact", "file_type",
                                                                     "education", "input_kind")},
-        "skills": sorted([{"skill_id": str(s.id), "name_en": s.name_en, "name_as": s.name_as,
+        "quality": {"text_layer_ok": not resume.parsed.get("unreadable_reasons"),
+                    "unreadable_reasons": list(resume.parsed.get("unreadable_reasons") or []),
+                    "hidden_text_removed": bool(resume.parsed.get("hidden_text")),
+                    "has_tables": bool(resume.parsed.get("has_tables")), "sections": sorted((resume.parsed.get("sections") or {}).keys())},
+        "skills": sorted([{"skill_id": str(s.id), "name_en": s.name_en, "name_as": s.name_as, "category": s.category,
                            "evidence_line": rs.evidence_line, "level": rs.level, "confirmed": rs.confirmed}
                           for rs, s in rows], key=lambda x: x["name_en"]),
     }

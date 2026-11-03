@@ -16,7 +16,7 @@ EMBED_DIM = 768
 
 LangCode = ENUM("as", "en", name="lang_code", create_type=False)
 UserRole = ENUM("student", "placement_officer", "admin", name="user_role", create_type=False)
-AppStage = ENUM("saved", "applied", "screening", "interview", "offer", "rejected", name="app_stage", create_type=False)
+AppStage = ENUM("saved", "drafted", "applied", "screening", "interview", "offer", "rejected", name="app_stage", create_type=False)
 TZ = TIMESTAMP(timezone=True)
 
 
@@ -159,6 +159,10 @@ class RoleMarketSnapshot(Base):
     sample_size: Mapped[int] = mapped_column(Integer, nullable=False)
     skills: Mapped[list] = mapped_column(JSONB, nullable=False)
     confidence: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False, server_default="curated")
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    config_version: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _created()
 
 
@@ -285,6 +289,25 @@ class OutreachDraft(Base):
     lang: Mapped[str] = mapped_column(LangCode, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     claims: Mapped[list] = mapped_column(JSONB, nullable=False)
+    meta: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    created_at: Mapped[datetime] = _created()
+
+
+class RoadmapProgress(Base):
+    __tablename__ = "roadmap_progress"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    roadmap_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roadmaps.id", ondelete="CASCADE"), nullable=False)
+    week: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    goal_index: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    done_at: Mapped[datetime] = mapped_column(TZ, nullable=False, server_default=text("now()"))
+
+
+class ReadinessConfig(Base):
+    __tablename__ = "readiness_configs"
+    id: Mapped[uuid.UUID] = _pk()
+    version: Mapped[int] = mapped_column(Integer, unique=True, nullable=False)
+    weights: Mapped[dict] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = _created()
 
 
@@ -332,3 +355,32 @@ class LlmCall(Base):
     outcome: Mapped[str] = mapped_column(Text, nullable=False)
     drift_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_at: Mapped[datetime] = _created()
+
+
+class AssessmentSnapshot(Base):
+    __tablename__ = "assessment_snapshots"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False)
+    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id", ondelete="SET NULL"))
+    total: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
+    readiness: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    components: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    market_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("role_market_snapshots.id"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
+
+
+class MarketRun(Base):
+    __tablename__ = "market_runs"
+    id: Mapped[uuid.UUID] = _pk()
+    started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    postings: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    snapshots: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    changed: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'"))
+    errors: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'"))
+    started_at: Mapped[datetime] = mapped_column(TZ, nullable=False, server_default=text("now()"))
+    finished_at: Mapped[datetime | None] = mapped_column(TZ)
