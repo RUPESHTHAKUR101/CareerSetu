@@ -98,4 +98,4 @@ Market data never comes from sites whose terms forbid automated access (Naukri, 
 
 Deployment (Vercel/Netlify + Render/Railway + Neon/Supabase, and the offline fallback): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-Team HELIX · Game of Codes, ANAZORI v16.0, CCSA, Dibrugarh University.
+
