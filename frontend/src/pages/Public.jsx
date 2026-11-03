@@ -277,7 +277,7 @@ export function Signup() {
           </fieldset>
           <ErrorBox error={err} />
           <Button type="submit" busy={busy} className="w-full">{t('auth.submit_signup')}</Button>
-          <p className="text-center text-sm"><Link to="/login" className={linkClass}>{t('auth.have_account')}</Link></p>
+          <p className="text-center text-sm"><Link to="/login" className={`inline-block py-3 ${linkClass}`}>{t('auth.have_account')}</Link></p>
         </form>
       </Card>
     </div>
@@ -316,7 +316,7 @@ export function Login() {
           </Field>
           <ErrorBox error={err} />
           <Button type="submit" busy={busy} className="w-full">{t('auth.submit_login')}</Button>
-          <p className="text-center text-sm"><Link to="/language" className={linkClass}>{t('auth.no_account')}</Link></p>
+          <p className="text-center text-sm"><Link to="/language" className={`inline-block py-3 ${linkClass}`}>{t('auth.no_account')}</Link></p>
         </form>
       </Card>
     </div>

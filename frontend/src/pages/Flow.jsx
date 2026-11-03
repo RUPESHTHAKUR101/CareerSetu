@@ -70,7 +70,7 @@ export function Onboarding() {
               <Field id="about" label={t('onboarding.text_title')} hint={t('onboarding.text_body')}>
                 <AssameseInput id="about" multiline rows={6} value={text} onChange={setText} placeholder={t('onboarding.text_placeholder')} describedBy="about-hint" />
               </Field>
-              <button type="button" className={`text-sm ${linkClass}`} onClick={() => setText(t('onboarding.text_placeholder').replace(/^[^:：]+[:：]\s*/, ''))}>
+              <button type="button" className={`py-3 text-sm ${linkClass}`} onClick={() => setText(t('onboarding.text_placeholder').replace(/^[^:：]+[:：]\s*/, ''))}>
                 {t('onboarding.examples')}
               </button>
             </div>
