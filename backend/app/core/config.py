@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     embeddings_backend: str = "e5"      # e5 | hash
     embeddings_model: str = "intfloat/multilingual-e5-base"
+    hf_home: str = ""                   # optional model cache folder (e.g. on a drive with free space)
 
     xlit_url: str = ""
 
@@ -81,3 +82,6 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+if settings.hf_home:
+    import os as _os
+    _os.environ.setdefault("HF_HOME", settings.hf_home)

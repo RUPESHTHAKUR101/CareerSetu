@@ -7,8 +7,10 @@ Drives the locally installed Microsoft Edge through Playwright (no browser downl
      score -> roadmap -> counsellor (AS-2 question + romanized question)
   B. English: sign up -> upload EN-1 resume -> Software Developer -> score -> switch language on the score page
      (no logout) -> roadmap -> jobs -> job detail -> cover letter draft
-  C. Placement officer dashboard (demo officer)
+  C. Placement officer: cohort dashboard, openings, students who share (demo officer)
+  Also visits every new student page (dashboard, explore careers, applications, drafts, mock interview, settings).
 At 360, 768 and 1280 px it checks there is no horizontal scroll, and saves screenshots to --out.
+With --docs, the 1280 px screenshots are also copied to docs/screenshots/.
 """
 from __future__ import annotations
 
@@ -43,11 +45,16 @@ def signup(page: Page, name: str) -> str:
     page.fill("#full_name", name)
     page.fill("#email", email)
     page.fill("#password", "password123")
-    page.locator("fieldset input[type=checkbox]").nth(0).check()
-    page.locator("fieldset input[type=checkbox]").nth(1).check()
+    page.locator("label[for=consent-ai]").click()
+    page.locator("label[for=consent-share]").click()
     page.locator("form button[type=submit]").click()
     page.wait_for_url("**/onboarding")
     return email
+
+
+def score_value(page: Page) -> str:
+    """The final score (the visible number counts up, so read the gauge's data-value)."""
+    return page.locator("main [role=img][data-value]").first.get_attribute("data-value")
 
 
 def flow_assamese(page: Page, out: Path) -> None:
@@ -95,6 +102,13 @@ def flow_assamese(page: Page, out: Path) -> None:
     page.wait_for_function("document.querySelectorAll('li p.whitespace-pre-line').length >= 4", timeout=60000)
     page.wait_for_timeout(1500)
     shot(page, out, "08_chat_as")
+    # new student pages, in Assamese
+    page.goto(BASE + "/dashboard")
+    page.wait_for_selector("text=প্লেচমেণ্টৰ প্ৰস্তুতি", timeout=30000)
+    shot(page, out, "09_dashboard_as")
+    page.goto(BASE + "/explore")
+    page.wait_for_selector("text=এই পদৰ বাবে মোৰ স্ক'ৰ চাওক", timeout=60000)
+    shot(page, out, "10_explore_as")
 
 
 def flow_english(page: Page, out: Path) -> None:
@@ -112,13 +126,13 @@ def flow_english(page: Page, out: Path) -> None:
     page.get_by_role("radio", name="Software Developer").click()
     page.get_by_role("button", name="Get my score").click()
     page.wait_for_url("**/score/**", timeout=60000)
-    total_en = page.locator("[role=img] span").first.inner_text()
+    total_en = score_value(page)
     shot(page, out, "12_score_en")
     # switch language on the same page: UI and AI explanation change, the number does not, no logout
     page.locator("header").get_by_role("button", name="অসমীয়া").click()
     expect(page.get_by_role("heading", name="আপোনাৰ মাৰ্কেট-ফিট স্ক'ৰ")).to_be_visible(timeout=30000)
     page.wait_for_timeout(1500)
-    total_as = page.locator("[role=img] span").first.inner_text()
+    total_as = score_value(page)
     if total_as != total_en:
         problems.append(f"score changed with language: {total_en} vs {total_as}")
     shot(page, out, "13_score_switched_as")
@@ -137,6 +151,22 @@ def flow_english(page: Page, out: Path) -> None:
     page.goto(BASE + "/history")
     page.wait_for_selector("text=Your history")
     shot(page, out, "17_history_en")
+    page.goto(BASE + "/applications")
+    page.wait_for_selector("text=Track every job", timeout=30000)
+    shot(page, out, "18_applications_en")
+    page.goto(BASE + "/drafts")
+    page.wait_for_selector("text=My drafts", timeout=30000)
+    shot(page, out, "19_drafts_en")
+    page.goto(BASE + "/interview")
+    page.get_by_role("button", name="Start the interview").click()
+    page.wait_for_selector("text=Question 1", timeout=60000)
+    shot(page, out, "20_interview_en")
+    page.goto(BASE + "/settings")
+    page.wait_for_selector("text=Your data", timeout=30000)
+    shot(page, out, "21_settings_en")
+    page.goto(BASE + "/dashboard")
+    page.wait_for_selector("text=Placement readiness", timeout=30000)
+    shot(page, out, "22_dashboard_en")
 
 
 def flow_officer(page: Page, out: Path, password: str) -> None:
@@ -146,12 +176,23 @@ def flow_officer(page: Page, out: Path, password: str) -> None:
     page.locator("form button[type=submit]").click()
     page.wait_for_url("**/officer", timeout=30000)
     page.wait_for_selector("text=Placement cell dashboard")
-    shot(page, out, "21_officer_en")
+    shot(page, out, "31_officer_en")
+    page.goto(BASE + "/officer/openings")
+    page.wait_for_selector("text=Posted openings", timeout=30000)
+    shot(page, out, "32_officer_openings_en")
+    page.goto(BASE + "/officer/students")
+    page.wait_for_selector("text=Students who share", timeout=30000)
+    shot(page, out, "33_officer_students_en")
+    page.locator("header").get_by_role("button", name="অসমীয়া").click()
+    page.goto(BASE + "/officer")
+    page.wait_for_selector("text=প্লেচমেণ্ট চেলৰ ডেশ্বব'ৰ্ড", timeout=30000)
+    shot(page, out, "34_officer_as")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(HERE.parent / "var" / "e2e"))
+    ap.add_argument("--docs", action="store_true", help="copy the 1280 px screenshots to docs/screenshots/")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -182,6 +223,13 @@ def main() -> int:
             ctx.close()
         browser.close()
     print(f"screenshots: {out}")
+    if args.docs:
+        import shutil
+        docs = HERE.parents[1] / "docs" / "screenshots"
+        docs.mkdir(parents=True, exist_ok=True)
+        for f in sorted(out.glob("*_1280.png")):
+            shutil.copy(f, docs / f.name.replace("_1280", ""))
+        print(f"copied 1280 px screenshots to {docs}")
     for pr in problems:
         print("PROBLEM:", pr)
     return 1 if problems else 0

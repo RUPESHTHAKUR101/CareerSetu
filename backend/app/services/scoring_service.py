@@ -15,9 +15,10 @@ from ..core.errors import AppError
 from ..llm import gateway
 from ..llm.untrusted import neutralise_lines, numbered
 from ..models import (
-    Resume, ResumeScore, RoleMarketSnapshot, ResumeSkill, Role, RoleSkill, ScoringConfig, SkillAlias, SkillTaxonomy, User,
+    AssessmentSnapshot, Resume, ResumeScore, RoleMarketSnapshot, ResumeSkill, Role, RoleSkill, ScoringConfig, SkillAlias, SkillTaxonomy, User,
 )
 from ..scoring import texts
+from ..scoring.levels import skill_levels
 from ..scoring.engine import ResumeFacts, ResumeSkill as RS, RoleProfile, RoleSkill as RoleSk, Rubric, ScoringEngine
 from . import market
 from .resumes import current_resume
@@ -120,7 +121,9 @@ def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id:
     components = data["components"]
     components["_meta"] = {"matched_skills": data["matched_skills"], "missing_skills": data["missing_skills"],
                            "confidence": data["confidence"], "config_version": profile.config_version,
-                           "rubric_source": facts.rubric.source, "hidden_text_found": bool(facts.hidden_text)}
+                           "rubric_source": facts.rubric.source, "hidden_text_found": bool(facts.hidden_text),
+                           "rubric_evidence": {k: int(v) for k, v in facts.rubric.evidence.items()},
+                           "market_snapshot_id": profile.snapshot_id}
     score = ResumeScore(resume_id=resume.id, role_id=role.id, job_id=job_id, config_id=uuid.UUID(profile.config_id),
                         snapshot_id=uuid.UUID(profile.snapshot_id) if profile.snapshot_id else None,
                         total=result.total, components=components, top_fixes=data["top_fixes"])
@@ -135,7 +138,22 @@ def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id:
     else:
         score.explanation_en = text
     db.commit()
+    save_snapshot(db, user, score)
     return score
+
+
+def save_snapshot(db: Session, user: User, score: ResumeScore, *, is_demo: bool = False, at=None) -> AssessmentSnapshot:
+    """Every new score is also an assessment snapshot (progress over time), with the readiness at that moment."""
+    from .dashboard import dashboard
+    readiness = dashboard(db, user, "en", score.role_id)["readiness"]["score"]
+    comps = {k: v["score"] for k, v in score.components.items() if not k.startswith("_")}
+    snap = AssessmentSnapshot(user_id=user.id, role_id=score.role_id, score_id=score.id, total=score.total,
+                              readiness=readiness, components=comps, market_snapshot_id=score.snapshot_id, is_demo=is_demo)
+    if at is not None:
+        snap.created_at = at
+    db.add(snap)
+    db.commit()
+    return snap
 
 
 class _ScoreView:
@@ -143,6 +161,23 @@ class _ScoreView:
 
     def __init__(self, score: ResumeScore, comps: dict):
         self.total, self.components, self.top_fixes = score.total, comps, score.top_fixes
+
+
+def _category_coverage(db: Session, meta: dict) -> list[dict]:
+    """Role skill weight covered per skill category (confirmed = full weight, mentioned only = half), for the radar."""
+    matched, missing = meta.get("matched_skills", []), meta.get("missing_skills", [])
+    ids = [uuid.UUID(m["skill_id"]) for m in matched + missing]
+    if not ids:
+        return []
+    cat = {str(s.id): s.category or "other" for s in db.execute(select(SkillTaxonomy).where(SkillTaxonomy.id.in_(ids))).scalars()}
+    acc: dict[str, list[float]] = {}
+    for m in matched:
+        a = acc.setdefault(cat.get(m["skill_id"], "other"), [0.0, 0.0])
+        a[0] += float(m["weight"]) * (1.0 if m.get("how") == "confirmed" else 0.5)
+        a[1] += float(m["weight"])
+    for m in missing:
+        acc.setdefault(cat.get(m["skill_id"], "other"), [0.0, 0.0])[1] += float(m["weight"])
+    return [{"category": k, "you": round(100 * v[0] / v[1], 1) if v[1] else 0.0, "role": 100} for k, v in sorted(acc.items())]
 
 
 def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None = None) -> dict:
@@ -163,6 +198,8 @@ def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None =
         db.commit()
     i = 1 if lang == "as" else 0
     return {
+        "categories": _category_coverage(db, meta),
+        "skill_levels": skill_levels(meta),
         "id": str(score.id), "resume_id": str(score.resume_id), "role_id": str(score.role_id),
         "role_title": role.title_as if lang == "as" else role.title_en, "lang": lang,
         "total": float(score.total),

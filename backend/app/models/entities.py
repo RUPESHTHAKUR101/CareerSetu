@@ -355,3 +355,32 @@ class LlmCall(Base):
     outcome: Mapped[str] = mapped_column(Text, nullable=False)
     drift_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_at: Mapped[datetime] = _created()
+
+
+class AssessmentSnapshot(Base):
+    __tablename__ = "assessment_snapshots"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False)
+    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id", ondelete="SET NULL"))
+    total: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
+    readiness: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    components: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    market_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("role_market_snapshots.id"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
+
+
+class MarketRun(Base):
+    __tablename__ = "market_runs"
+    id: Mapped[uuid.UUID] = _pk()
+    started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    postings: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    snapshots: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    changed: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'"))
+    errors: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'"))
+    started_at: Mapped[datetime] = mapped_column(TZ, nullable=False, server_default=text("now()"))
+    finished_at: Mapped[datetime | None] = mapped_column(TZ)

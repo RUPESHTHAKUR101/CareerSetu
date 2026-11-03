@@ -100,3 +100,59 @@ def recommend(db: Session, user: User, lang: str, limit: int = 5) -> dict:
     return {"roles": top, "others": [{k: x[k] for k in ("id", "title", "fit")} for x in ranked[limit:]],
             "skills_confirmed": len(have), "source": source,
             "method": {"overlap_weight": OVERLAP_W, "semantic_weight": SEMANTIC_W}}
+
+
+# ── Careers browse, detail and compare ─────────────────────────────────────
+def role_detail(db: Session, role: Role, lang: str) -> dict:
+    from ..models import Job
+    from .market import latest_snapshot, snapshot_view
+    rows = db.execute(select(RoleSkill, SkillTaxonomy).join(SkillTaxonomy, SkillTaxonomy.id == RoleSkill.skill_id)
+                      .where(RoleSkill.role_id == role.id).order_by(RoleSkill.weight.desc())).all()
+    cfg = role.config or {}
+    snap = snapshot_view(latest_snapshot(db, role.id), lang)
+    share = {s["skill"]: s["share"] for s in (snap or {}).get("skills", [])}
+    resources, seen = [], set()
+    for _, sk in rows:
+        for r in sk.resources or []:
+            if r["url"] not in seen:
+                seen.add(r["url"])
+                resources.append({"title": r["title"], "url": r["url"], "skill": sk.name_en})
+    jobs = db.execute(select(Job.id).where(Job.role_id == role.id, Job.is_live.is_(True))).all()
+    return {
+        "id": str(role.id), "title": role.title_as if lang == "as" else role.title_en, "title_en": role.title_en,
+        "title_as": role.title_as, "role_family": role.role_family, "weeks": int(cfg.get("weeks", 8)),
+        "notes": cfg.get("notes_as" if lang == "as" else "notes_en", ""),
+        "signals": [s.get("label_as" if lang == "as" else "label_en", s["key"]) for s in cfg.get("signals", [])],
+        "skills": [{"skill_id": str(sk.id), "name_en": sk.name_en, "name_as": sk.name_as, "category": sk.category,
+                    "weight": float(rs.weight), "must_have": rs.must_have, "demand_share": share.get(sk.name_en)}
+                   for rs, sk in rows],
+        "resources": resources[:8],
+        "market": snap, "open_jobs": len(jobs),
+    }
+
+
+def list_careers(db: Session, lang: str) -> list[dict]:
+    from .market import latest_snapshot
+    out = []
+    for r in db.execute(select(Role).order_by(Role.title_en)).scalars():
+        d = role_detail(db, r, lang)
+        snap = latest_snapshot(db, r.id)
+        out.append({k: d[k] for k in ("id", "title", "title_en", "title_as", "role_family", "weeks", "notes", "open_jobs")}
+                   | {"must_have": [s["name_en"] for s in d["skills"] if s["must_have"]][:5],
+                      "rising": [x["skill"] for x in (d["market"] or {}).get("rising", [])][:3],
+                      "n_postings": snap.sample_size if snap else None, "is_sample": snap.is_sample if snap else None})
+    return out
+
+
+def compare(db: Session, ids: list, lang: str) -> dict:
+    roles = [db.get(Role, i) for i in ids]
+    details = [role_detail(db, r, lang) for r in roles if r]
+    names = []
+    for d in details:
+        for s in d["skills"]:
+            if s["name_en"] not in names:
+                names.append(s["name_en"])
+    matrix = [{"skill": n, "roles": [next(({"must_have": s["must_have"], "weight": s["weight"]} for s in d["skills"]
+                                           if s["name_en"] == n), None) for d in details]} for n in names]
+    matrix.sort(key=lambda m: (-sum(1 for x in m["roles"] if x), -max((x["weight"] for x in m["roles"] if x), default=0)))
+    return {"roles": details, "matrix": matrix, "shared": [m["skill"] for m in matrix if all(m["roles"])]}

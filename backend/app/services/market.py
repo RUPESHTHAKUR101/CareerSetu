@@ -66,26 +66,67 @@ class FileAdapter:
             yield Posting(p["role"], p.get("title", ""), p.get("text", ""), self.name, p.get("url"))
 
 
+USER_AGENT = "CareerSetuMarketRefresh/1.0 (student career guidance research; respects robots.txt)"
+MIN_INTERVAL_S = 1.0        # at most one request per second to any host
+
+
+def blocked(url: str) -> bool:
+    return any(h in url for h in BLOCKED_HOSTS)
+
+
+def robots_allows(url: str, fetch=None) -> bool:
+    """True when the host's robots.txt allows our user agent to fetch `url` (a missing robots.txt allows)."""
+    from urllib import robotparser
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    rp = robotparser.RobotFileParser()
+    try:
+        if fetch is None:
+            import httpx
+            r = httpx.get(f"{parts.scheme}://{parts.netloc}/robots.txt", timeout=10, headers={"User-Agent": USER_AGENT})
+            text = r.text if r.status_code == 200 else ""
+        else:
+            text = fetch(f"{parts.scheme}://{parts.netloc}/robots.txt")
+    except Exception:  # noqa: BLE001
+        return False          # cannot check: do not fetch
+    rp.parse(text.splitlines())
+    return rp.can_fetch(USER_AGENT, url)
+
+
 class RssAdapter:
-    """RSS/Atom feeds of sanctioned public sources. `feeds` maps a role title_en to a list of feed URLs."""
+    """RSS/Atom feeds of sanctioned public sources. `feeds` maps a role title_en to a list of feed URLs.
+    Every URL is checked against the blocklist and the host's robots.txt, fetched with an honest user agent and
+    rate-limited to one request per second."""
 
     def __init__(self, feeds: dict[str, list[str]]):
         self.feeds = feeds
         self.name, self.sample = "rss", False
+        self.errors: list[str] = []
 
     def postings(self) -> Iterator[Posting]:
+        import time
+
         import httpx
         from xml.etree import ElementTree as ET
+        last = 0.0
         for role, urls in self.feeds.items():
             for url in urls:
-                if any(h in url for h in BLOCKED_HOSTS):
-                    logger.warning("skipping %s: its terms forbid automated access", url)
+                if blocked(url):
+                    self.errors.append(f"{url}: refused, the site's terms forbid automated access")
                     continue
+                if not robots_allows(url):
+                    self.errors.append(f"{url}: refused by robots.txt")
+                    continue
+                wait = MIN_INTERVAL_S - (time.monotonic() - last)
+                if wait > 0:
+                    time.sleep(wait)
+                last = time.monotonic()
                 try:
-                    r = httpx.get(url, timeout=20, headers={"User-Agent": "CareerSetu-market-refresh/1.0"})
+                    r = httpx.get(url, timeout=20, headers={"User-Agent": USER_AGENT})
                     r.raise_for_status()
                     root = ET.fromstring(r.content)
                 except Exception as exc:  # noqa: BLE001
+                    self.errors.append(f"{url}: {type(exc).__name__}")
                     logger.warning("feed %s failed: %s", url, exc)
                     continue
                 for item in root.iter():
@@ -158,7 +199,7 @@ def count_skills(db: Session, postings: list[Posting]) -> dict[uuid.UUID, int]:
 
 
 def refresh_role(db: Session, role: Role, postings: list[Posting], source: str, is_sample: bool,
-                 notes: str | None = None, min_postings: int = 5) -> RoleMarketSnapshot | None:
+                 notes: str | None = None, min_postings: int = 5, bumped_by_family: dict | None = None) -> RoleMarketSnapshot | None:
     if len(postings) < min_postings:
         logger.info("%s: only %d postings, keeping the previous weights", role.title_en, len(postings))
         return None
@@ -169,10 +210,14 @@ def refresh_role(db: Session, role: Role, postings: list[Posting], source: str, 
     base = {str(rs.skill_id): float(rs.weight) for rs, _ in rows}
     shares = demand_shares({str(k): v for k, v in counts.items()}, n)
     new = calibrate(base, shares, n)
-    cfg = db.execute(select(ScoringConfig).where(ScoringConfig.role_family == role.role_family)
-                     .order_by(ScoringConfig.version.desc()).limit(1)).scalar_one()
-    bumped = ScoringConfig(role_family=role.role_family, version=cfg.version + 1, weights=dict(cfg.weights))
-    db.add(bumped)
+    bumped = (bumped_by_family or {}).get(role.role_family)
+    if bumped is None:   # one config version per role family per refresh run
+        cfg = db.execute(select(ScoringConfig).where(ScoringConfig.role_family == role.role_family)
+                         .order_by(ScoringConfig.version.desc()).limit(1)).scalar_one()
+        bumped = ScoringConfig(role_family=role.role_family, version=cfg.version + 1, weights=dict(cfg.weights))
+        db.add(bumped)
+        if bumped_by_family is not None:
+            bumped_by_family[role.role_family] = bumped
     # Skills the postings ask for that are not yet in the role's profile: shown as "also asked for", never scored.
     role_ids = {rs.skill_id for rs, _ in rows}
     extra_ids = sorted((k for k in counts if k not in role_ids), key=lambda k: -counts[k])[:5]
@@ -196,6 +241,7 @@ def refresh(db: Session, adapters: list, roles: list[Role] | None = None) -> lis
     roles = roles or list(db.execute(select(Role)).scalars())
     by_title = {r.title_en: r for r in roles}
     out = []
+    bumped: dict = {}
     for ad in adapters:
         grouped: dict[str, list[Posting]] = {}
         for p in ad.postings():
@@ -206,11 +252,87 @@ def refresh(db: Session, adapters: list, roles: list[Role] | None = None) -> lis
         for title, posts in grouped.items():
             role = by_title.get(title)
             if role:
-                snap = refresh_role(db, role, posts, ad.name, bool(ad.sample), note)
+                snap = refresh_role(db, role, posts, ad.name, bool(ad.sample), note, bumped_by_family=bumped)
                 if snap:
                     out.append(snap)
     db.commit()
     return out
+
+
+# ── runs started from the placement-cell dashboard ─────────────────────────
+SOURCES = ("sample", "rss", "api")
+
+
+def adapters_for(source: str, roles: list[Role]) -> tuple[list, list[str]]:
+    """The adapters for a run source, and any reason it cannot run."""
+    from ..core.config import REPO_ROOT
+    seeds = REPO_ROOT / "db" / "seeds"
+    if source == "sample":
+        return [FileAdapter(seeds / "market_corpus.json", sample=True)], []
+    if source == "rss":
+        feeds_file = seeds / "market_feeds.json"
+        feeds = json.loads(feeds_file.read_text(encoding="utf-8")).get("feeds", {}) if feeds_file.exists() else {}
+        feeds = {k: v for k, v in feeds.items() if v}
+        return ([RssAdapter(feeds)], []) if feeds else ([], ["No RSS feeds configured in db/seeds/market_feeds.json."])
+    api = ApiAdapter(r.title_en for r in roles)
+    return ([api], []) if api.active else ([], ["ADZUNA_APP_ID and ADZUNA_APP_KEY are not set in .env."])
+
+
+def execute_run(run_id) -> None:
+    """Background task body: runs the importer and records the outcome on the market_runs row."""
+    from ..core.db import SessionLocal
+    from ..models import MarketRun
+    from .skills import invalidate_cache
+    with SessionLocal() as db:
+        run = db.get(MarketRun, run_id)
+        if not run:
+            return
+        run.status = "running"
+        db.commit()
+        try:
+            roles = list(db.execute(select(Role)).scalars())
+            adapters, problems = adapters_for(run.source, roles)
+            if problems:
+                run.status, run.errors, run.finished_at = "failed", problems, datetime.now(UTC)
+                db.commit()
+                return
+            invalidate_cache()
+            before = {r.id: calibrated_weights(latest_snapshot(db, r.id)) for r in roles}
+            postings = 0
+            for ad in adapters:
+                ad_posts = list(ad.postings())
+                postings += len(ad_posts)
+                ad.postings = (lambda xs=ad_posts: iter(xs))   # reuse the fetched list in refresh()
+            snaps = refresh(db, adapters, roles)
+            names = {r.id: r.title_en for r in roles}
+            changed = []
+            for sn in snaps:
+                old = before.get(sn.role_id) or {}
+                for sk in sn.skills:
+                    if sk.get("extra"):
+                        continue
+                    prev = old.get(sk["skill_id"], sk["base_weight"])
+                    if abs(sk["weight"] - prev) >= 0.005:
+                        changed.append({"role": names[sn.role_id], "skill": sk["name_en"], "from": round(prev, 3),
+                                        "to": sk["weight"]})
+            run.status, run.postings, run.snapshots = "done", postings, len(snaps)
+            run.is_sample = any(getattr(a, "sample", False) for a in adapters)
+            run.changed = changed[:60]
+            run.errors = [e for a in adapters for e in getattr(a, "errors", [])][:20]
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("market run failed")
+            db.rollback()
+            run = db.get(MarketRun, run_id)
+            run.status, run.errors = "failed", [f"{type(exc).__name__}: {str(exc)[:200]}"]
+        run.finished_at = datetime.now(UTC)
+        db.commit()
+
+
+def run_view(r) -> dict:
+    return {"id": str(r.id), "source": r.source, "status": r.status, "is_sample": r.is_sample, "postings": r.postings,
+            "snapshots": r.snapshots, "changed": r.changed, "errors": r.errors,
+            "started_at": r.started_at.isoformat() if r.started_at else None,
+            "finished_at": r.finished_at.isoformat() if r.finished_at else None}
 
 
 # ── reads ───────────────────────────────────────────────────────────────────

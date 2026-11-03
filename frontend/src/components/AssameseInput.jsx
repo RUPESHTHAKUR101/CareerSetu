@@ -64,22 +64,22 @@ export default function AssameseInput({ id, value, onChange, multiline = false, 
         {...rest}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={translit}
+        <label className="inline-flex min-h-[32px] cursor-pointer items-center gap-2 text-sm text-muted">
+          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--ink-700))]" checked={translit}
             onChange={(e) => { setTranslit(e.target.checked); setChips(null) }} />
           {t('translit.toggle')}
         </label>
-        {translit && <span id={`${id}-tl-hint`} className="text-xs text-slate-500">{t('translit.hint')}</span>}
+        {translit && <span id={`${id}-tl-hint`} className="text-xs text-muted">{t('translit.hint')}</span>}
       </div>
       {chips && (
         <div role="group" aria-label={t('translit.suggestions', { word: chips.word })} className="flex flex-wrap gap-2">
           {chips.candidates.map((c) => (
             <button key={c} type="button" lang="as" onClick={() => choose(c)}
-              className="rounded-full border border-brand-700 bg-brand-50 px-3 py-1.5 font-as text-brand-900 hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500">
+              className="min-h-[36px] rounded-full border border-muga-500 bg-muga-100 px-3 py-1 font-as text-ink-900 hover:bg-muga-300/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-muga-500">
               {c}
             </button>
           ))}
-          <button type="button" onClick={() => setChips(null)} className="rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">
+          <button type="button" onClick={() => setChips(null)} className="min-h-[36px] rounded-full px-3 py-1 text-sm text-muted hover:bg-ink-50">
             {t('translit.keep', { word: chips.word })}
           </button>
         </div>

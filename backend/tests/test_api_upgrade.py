@@ -129,3 +129,63 @@ def test_placement_cell_views(client):  # noqa: F811
     # students cannot read placement-cell data
     st = _student(client)
     assert client.get("/api/v1/admin/students", headers=st["h"]).status_code == 403
+
+
+# ── Phase 2 ─────────────────────────────────────────────────────────────────
+def test_score_has_skill_levels_and_snapshot_saved(client, as_student):  # noqa: F811
+    lv = as_student["score"]["skill_levels"]
+    assert sum(lv["levels"].values()) == len(lv["skills"]) > 0
+    p = client.get("/api/v1/progress?lang=as", headers=as_student["h"]).json()
+    assert p["role"]["id"] == as_student["role_id"] and len(p["points"]) >= 1
+    assert p["points"][-1]["total"] == as_student["score"]["total"] and p["points"][-1]["is_demo"] is False
+    # a second score adds a point and a delta
+    client.post("/api/v1/scores", headers=as_student["h"], json={"role_id": as_student["role_id"], "lang": "en"})
+    p2 = client.get("/api/v1/progress", headers=as_student["h"]).json()
+    assert len(p2["points"]) == len(p["points"]) + 1 and p2["since_last"] == 0.0     # same resume, same number
+
+
+def test_roadmap_pace_and_levels(client, as_student):  # noqa: F811
+    rm = client.post("/api/v1/roadmaps", headers=as_student["h"], json={
+        "role_id": as_student["role_id"], "score_id": as_student["score"]["id"], "lang": "as", "hours_per_week": 20}).json()
+    assert rm["hours_per_week"] == 20 and len(rm["plan"]) <= 4 and rm["skill_levels"]
+    bad = client.post("/api/v1/roadmaps", headers=as_student["h"], json={"role_id": as_student["role_id"], "hours_per_week": 7})
+    assert bad.status_code in (400, 422)
+
+
+def test_careers_browse_detail_compare(client):  # noqa: F811
+    cs = client.get("/api/v1/careers?lang=as").json()
+    assert len(cs) >= 18 and all(c["title_as"] for c in cs)
+    da = next(c for c in cs if c["title_en"] == "Data Analyst")
+    d = client.get(f"/api/v1/roles/{da['id']}?lang=as").json()
+    assert d["skills"] and d["market"]["is_sample"] and d["resources"]
+    ids = ",".join(c["id"] for c in cs[:3])
+    cmp = client.get(f"/api/v1/roles/compare?ids={ids}").json()
+    assert len(cmp["roles"]) == 3 and all(len(m["roles"]) == 3 for m in cmp["matrix"])
+    assert client.get(f"/api/v1/roles/compare?ids={cs[0]['id']}").status_code in (400, 422)
+
+
+def test_job_factor_breakdown(client, as_student):  # noqa: F811
+    jobs = client.get("/api/v1/jobs/recommended?lang=en", headers=as_student["h"]).json()["jobs"]
+    f = jobs[0]["factors"]
+    assert [x["key"] for x in f] == ["skills", "experience", "education", "preference", "location"]
+    assert abs(jobs[0]["fit"] - round(sum(x["score"] * x["weight"] for x in f), 1)) < 0.11
+    detail = client.get(f"/api/v1/jobs/{jobs[0]['id']}", headers=as_student["h"]).json()
+    assert detail["factors"] == f
+
+
+def test_market_refresh_run(client):  # noqa: F811
+    pw = os.environ.get("SEED_DEMO_PASSWORD")
+    if not pw:
+        pytest.skip("SEED_DEMO_PASSWORD not set")
+    tok = client.post("/api/v1/auth/login", json={"email": "officer@demo.careersetu.in", "password": pw}).json()
+    h = {"Authorization": f"Bearer {tok['access_token']}"}
+    r = client.post("/api/v1/admin/market/refresh?source=sample", headers=h)
+    assert r.status_code == 202
+    runs = client.get("/api/v1/admin/market/runs", headers=h).json()
+    run = next(x for x in runs if x["id"] == r.json()["id"])
+    assert run["status"] == "done" and run["is_sample"] and run["postings"] > 0 and run["snapshots"] > 0
+    rss = client.post("/api/v1/admin/market/refresh?source=rss", headers=h).json()
+    rss_run = next(x for x in client.get("/api/v1/admin/market/runs", headers=h).json() if x["id"] == rss["id"])
+    assert rss_run["status"] == "failed" and rss_run["errors"]         # no feeds configured: says so, no crash
+    st = _student(client)
+    assert client.post("/api/v1/admin/market/refresh", headers=st["h"]).status_code == 403

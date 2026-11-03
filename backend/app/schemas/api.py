@@ -82,6 +82,7 @@ class RoadmapIn(BaseModel):
     role_id: str
     score_id: str | None = None
     lang: Lang | None = None
+    hours_per_week: Literal[5, 10, 15, 20] | None = None
 
 
 class ChatSessionIn(BaseModel):

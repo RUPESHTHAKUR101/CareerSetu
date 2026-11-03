@@ -8,6 +8,7 @@ Rich state (after scripts.seed, scripts.seed_demo_cohort and, for the market pan
     goals ticked across three days -> one counsellor answer -> two jobs in the tracker (saved, drafted).
   * student.en@demo.careersetu.in (English): EN-1 resume upload -> Software Developer score -> roadmap with progress ->
     applications at saved / applied / interview -> a cover letter and a cold email.
+  * both students: three earlier assessment snapshots (labelled demo data) so the progress charts have a trend.
   * officer@demo.careersetu.in: unchanged (the cohort comes from scripts.seed_demo_cohort).
 Everything goes through the normal API, so AI answers come from the live model, the demo cache, or labelled fallbacks.
 """
@@ -25,7 +26,8 @@ from sqlalchemy import delete, select, update  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.db import SessionLocal  # noqa: E402
 from app.models import (  # noqa: E402
-    Application, ChatSession, OutreachDraft, Resume, Roadmap, RoadmapProgress, StudentProfile, User,
+    Application, AssessmentSnapshot, ChatSession, OutreachDraft, Resume, Roadmap, RoadmapProgress,
+    StudentProfile, User,
 )
 
 AS_EMAIL, EN_EMAIL = "student.as@demo.careersetu.in", "student.en@demo.careersetu.in"
@@ -38,7 +40,7 @@ def wipe(db, email: str) -> None:
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     if not user:
         raise SystemExit(f"{email} not found: run python -m scripts.seed first")
-    for model in (Roadmap, ChatSession, OutreachDraft, Application, Resume):
+    for model in (AssessmentSnapshot, Roadmap, ChatSession, OutreachDraft, Application, Resume):
         db.execute(delete(model).where(model.user_id == user.id))
     db.execute(update(StudentProfile).where(StudentProfile.user_id == user.id).values(target_role_ids=[]))
     db.commit()
@@ -88,6 +90,29 @@ def spread_ticks(email: str) -> None:
         db.commit()
 
 
+# Demo history (labelled is_demo): three earlier assessments, 21, 14 and 7 days ago, below today's real score, so
+# the Progress page and dashboard trend have a line to draw. These are demo data, not the student's real history.
+HISTORY = ((21, 14.0, 12.0), (14, 9.0, 8.0), (7, 4.0, 3.5))
+
+
+def seed_history(email: str) -> None:
+    with SessionLocal() as db:
+        user = db.execute(select(User).where(User.email == email)).scalar_one()
+        latest = db.execute(select(AssessmentSnapshot).where(AssessmentSnapshot.user_id == user.id, AssessmentSnapshot.is_demo.is_(False))
+                            .order_by(AssessmentSnapshot.created_at.desc()).limit(1)).scalar_one_or_none()
+        if not latest:
+            return
+        now = datetime.now(UTC)
+        for days, d_total, d_ready in HISTORY:
+            comps = {k: max(0.0, round(float(v) - d_total, 2)) for k, v in (latest.components or {}).items()}
+            db.add(AssessmentSnapshot(user_id=user.id, role_id=latest.role_id, score_id=None,
+                                      total=max(0.0, round(float(latest.total) - d_total, 2)),
+                                      readiness=max(0.0, round(float(latest.readiness or 0) - d_ready, 2)),
+                                      components=comps, market_snapshot_id=latest.market_snapshot_id, is_demo=True,
+                                      created_at=now - timedelta(days=days)))
+        db.commit()
+
+
 def rich(client, password: str) -> None:
     # Assamese student
     a = Api(client, AS_EMAIL, password)
@@ -99,6 +124,7 @@ def rich(client, password: str) -> None:
     rm = a("POST", "/roadmaps", json={"role_id": rid, "score_id": s["id"], "lang": "as"})
     tick(a, rm, 5)
     spread_ticks(AS_EMAIL)
+    seed_history(AS_EMAIL)
     chat = a("POST", "/chat/sessions", json={"lang": "as"})
     a("POST", f"/chat/sessions/{chat['id']}/messages?stream=false", json={"content": AS_QUESTION, "lang": "as"})
     jobs = a("GET", "/jobs/recommended?lang=as")["jobs"]
@@ -115,6 +141,7 @@ def rich(client, password: str) -> None:
     rm = e("POST", "/roadmaps", json={"role_id": rid, "score_id": s["id"], "lang": "en"})
     tick(e, rm, 8)
     spread_ticks(EN_EMAIL)
+    seed_history(EN_EMAIL)
     jobs = e("GET", "/jobs/recommended?lang=en")["jobs"]
     oil = next((j for j in jobs if "Oil India" in (j.get("company") or "")), jobs[0])
     e("POST", "/drafts", json={"job_id": oil["id"], "draft_type": "cover_letter", "lang": "en"})

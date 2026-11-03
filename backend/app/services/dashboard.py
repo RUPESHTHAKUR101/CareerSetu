@@ -233,3 +233,34 @@ def next_actions(lang, resume, latest, roadmap, rprog, stage_counts, items) -> l
     if any(not i["ok"] for i in items):
         out.append(_act("profile", lang, "/settings"))
     return out[:3]
+
+
+# ── Progress over time (assessment snapshots) ───────────────────────────────
+def progress(db: Session, user: User, lang: str, role_id: uuid.UUID | None = None) -> dict:
+    from ..models import AssessmentSnapshot
+    rows = db.execute(select(AssessmentSnapshot).where(AssessmentSnapshot.user_id == user.id)
+                      .order_by(AssessmentSnapshot.created_at)).scalars().all()
+    roles_seen = list(dict.fromkeys(r.role_id for r in reversed(rows)))
+    prof = db.get(StudentProfile, user.id)
+    target = role_id or (prof.target_role_ids[0] if prof and prof.target_role_ids and prof.target_role_ids[0] in roles_seen
+                         else (roles_seen[0] if roles_seen else None))
+    series = [r for r in rows if r.role_id == target]
+    points = []
+    for i, r in enumerate(series):
+        prev = series[i - 1] if i else None
+        points.append({"id": str(r.id), "date": r.created_at.isoformat(), "total": float(r.total),
+                       "readiness": float(r.readiness) if r.readiness is not None else None,
+                       "delta": _round2(float(r.total) - float(prev.total)) if prev else None,
+                       "readiness_delta": (_round2(float(r.readiness) - float(prev.readiness))
+                                           if prev and r.readiness is not None and prev.readiness is not None else None),
+                       "components": r.components, "is_demo": r.is_demo})
+    role = db.get(Role, target) if target else None
+    t = (lambda x: x.title_as if lang == "as" else x.title_en)
+    first, last = (points[0], points[-1]) if points else (None, None)
+    return {"role": {"id": str(role.id), "title": t(role)} if role else None,
+            "roles": [{"id": str(r), "title": t(db.get(Role, r))} for r in roles_seen],
+            "points": points,
+            "since_last": last["delta"] if last else None,
+            "since_first": _round2(last["total"] - first["total"]) if points and len(points) > 1 else None,
+            "readiness_since_last": last["readiness_delta"] if last else None,
+            "has_demo": any(p["is_demo"] for p in points)}

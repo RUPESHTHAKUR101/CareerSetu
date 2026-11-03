@@ -5,7 +5,7 @@ import json
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
@@ -90,6 +90,34 @@ def list_roles(q: str | None = Query(default=None, max_length=80), db: Session =
             for r in rows]
 
 
+@router.get("/roles/compare")
+def roles_compare(ids: str = Query(min_length=1, max_length=200), lang: str | None = None, db: Session = Depends(get_db)):
+    """Side-by-side comparison of up to 3 roles."""
+    role_ids = [_uuid(i, "ids") for i in ids.split(",") if i.strip()][:3]
+    if len(role_ids) < 2:
+        raise AppError("validation_error", detail="ids")
+    return careers.compare(db, role_ids, lang or "en")
+
+
+@router.get("/careers")
+def list_careers(lang: str | None = None, db: Session = Depends(get_db)):
+    return careers.list_careers(db, lang or "en")
+
+
+@router.get("/roles/{role_id}")
+def role_detail(role_id: str, lang: str | None = None, db: Session = Depends(get_db)):
+    role = db.get(Role, _uuid(role_id))
+    if not role:
+        raise AppError("not_found")
+    return careers.role_detail(db, role, lang or "en")
+
+
+@router.get("/progress")
+def get_progress(lang: str | None = None, role_id: str | None = None, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    return dash_svc.progress(db, user, resolve_lang(lang, user), _uuid(role_id, "role_id") if role_id else None)
+
+
 @router.get("/roles/{role_id}/market")
 def role_market(role_id: str, lang: str | None = None, db: Session = Depends(get_db)):
     """Latest market snapshot for a role: postings counted, date, source, sample flag, rising skills."""
@@ -139,7 +167,7 @@ def get_score(score_id: str, lang: str | None = None, user: User = Depends(curre
 def create_roadmap(body: RoadmapIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
     check_ai(str(user.id))
     rm = guidance.create_roadmap(db, user, _uuid(body.role_id, "role_id"), resolve_lang(body.lang, user),
-                                 _uuid(body.score_id) if body.score_id else None)
+                                 _uuid(body.score_id) if body.score_id else None, body.hours_per_week)
     return guidance.roadmap_view(db, rm)
 
 
@@ -170,9 +198,16 @@ def new_chat(body: ChatSessionIn, user: User = Depends(ai_user), db: Session = D
 
 @router.get("/chat/sessions")
 def list_chats(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from ..models import ChatMessage
     rows = db.execute(select(ChatSession).where(ChatSession.user_id == user.id).order_by(ChatSession.created_at.desc())
                       .limit(20)).scalars().all()
-    return [{"id": str(s.id), "lang": s.lang, "created_at": s.created_at.isoformat()} for s in rows]
+    firsts = {}
+    if rows:
+        for m in db.execute(select(ChatMessage).where(ChatMessage.session_id.in_([s.id for s in rows]),
+                                                      ChatMessage.sender == "user").order_by(ChatMessage.id)).scalars():
+            firsts.setdefault(m.session_id, m.content)
+    return [{"id": str(s.id), "lang": s.lang, "created_at": s.created_at.isoformat(),
+             "title": (firsts.get(s.id) or "")[:80]} for s in rows]
 
 
 @router.get("/chat/sessions/{session_id}")
@@ -211,10 +246,11 @@ def send_message(session_id: str, body: ChatMessageIn, stream: bool = True, user
 @router.get("/jobs/recommended")
 def recommended(lang: str | None = None, role_id: str | None = None, location: str | None = None,
                 assam_only: bool = False, limit: int = Query(default=10, ge=1, le=25),
+                min_fit: float = Query(default=0, ge=0, le=100), max_fit: float = Query(default=100, ge=0, le=100),
                 user: User = Depends(ai_user), db: Session = Depends(get_db)):
     check_ai(str(user.id))
     return job_svc.recommended(db, user, resolve_lang(lang, user), role_id=role_id, location=location,
-                               assam_only=assam_only, limit=limit)
+                               assam_only=assam_only, limit=limit, min_fit=min_fit, max_fit=max_fit)
 
 
 @router.get("/jobs/{job_id}")
@@ -340,6 +376,27 @@ def admin_cohort_csv(lang: str | None = None, user: User = Depends(require_role(
     """Aggregated cohort data only (no personal rows)."""
     return PlainTextResponse(job_svc.cohort_csv(db, user, resolve_lang(lang, user)), media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=career-setu-cohort.csv"})
+
+
+@router.post("/admin/market/refresh", status_code=202)
+def admin_market_refresh(background: BackgroundTasks, source: str = Query(default="sample"),
+                         user: User = Depends(require_role("placement_officer", "admin")), db: Session = Depends(get_db)):
+    """Start a market-data refresh in the background; returns the run id. Sources: sample | rss | api."""
+    from ..models import MarketRun
+    if source not in market_svc.SOURCES:
+        raise AppError("validation_error", detail="source")
+    run = MarketRun(started_by=user.id, source=source, is_sample=source == "sample")
+    db.add(run)
+    db.commit()
+    background.add_task(market_svc.execute_run, run.id)
+    return market_svc.run_view(run)
+
+
+@router.get("/admin/market/runs")
+def admin_market_runs(user: User = Depends(require_role("placement_officer", "admin")), db: Session = Depends(get_db)):
+    from ..models import MarketRun
+    rows = db.execute(select(MarketRun).order_by(MarketRun.started_at.desc()).limit(10)).scalars().all()
+    return [market_svc.run_view(r) for r in rows]
 
 
 @router.post("/admin/jobs", status_code=201)

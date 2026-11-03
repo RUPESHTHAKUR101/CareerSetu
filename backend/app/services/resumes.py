@@ -146,7 +146,11 @@ def resume_view(db: Session, resume: Resume) -> dict:
         "created_at": resume.created_at.isoformat() if resume.created_at else None,
         "parsed": {k: v for k, v in resume.parsed.items() if k in ("sections", "page_count", "contact", "file_type",
                                                                     "education", "input_kind")},
-        "skills": sorted([{"skill_id": str(s.id), "name_en": s.name_en, "name_as": s.name_as,
+        "quality": {"text_layer_ok": not resume.parsed.get("unreadable_reasons"),
+                    "unreadable_reasons": list(resume.parsed.get("unreadable_reasons") or []),
+                    "hidden_text_removed": bool(resume.parsed.get("hidden_text")),
+                    "has_tables": bool(resume.parsed.get("has_tables")), "sections": sorted((resume.parsed.get("sections") or {}).keys())},
+        "skills": sorted([{"skill_id": str(s.id), "name_en": s.name_en, "name_as": s.name_as, "category": s.category,
                            "evidence_line": rs.evidence_line, "level": rs.level, "confirmed": rs.confirmed}
                           for rs, s in rows], key=lambda x: x["name_en"]),
     }

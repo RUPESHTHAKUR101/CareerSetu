@@ -26,7 +26,18 @@ def _resources(db: Session, skill_ids: list[str]) -> dict[str, list]:
     return {str(r.id): list(r.resources or []) for r in rows}
 
 
-def create_roadmap(db: Session, user: User, role_id: uuid.UUID, lang: str, score_id: uuid.UUID | None = None) -> Roadmap:
+PACES = (5, 10, 15, 20)        # hours per week the student can give
+BASE_PACE = 10                 # a role's configured week count assumes about 10 hours a week
+
+
+def weeks_for_pace(base_weeks: int, hours_per_week: int | None) -> int:
+    """More hours a week, fewer weeks (and the reverse), always 4 to 12 weeks."""
+    pace = hours_per_week or BASE_PACE
+    return max(4, min(12, round(base_weeks * BASE_PACE / pace)))
+
+
+def create_roadmap(db: Session, user: User, role_id: uuid.UUID, lang: str, score_id: uuid.UUID | None = None,
+                   hours_per_week: int | None = None) -> Roadmap:
     role = db.get(Role, role_id)
     if not role:
         raise AppError("not_found", detail="role")
@@ -50,8 +61,8 @@ def create_roadmap(db: Session, user: User, role_id: uuid.UUID, lang: str, score
                           "resources": res.get(m["skill_id"], [])} for m in missing if not m["must_have"]][:6],
         "mentioned_only": [m["name_en"] for m in matched if m.get("how") == "mentioned"],
     }
-    weeks = int((role.config or {}).get("weeks", 8))
-    weeks = max(4, min(12, weeks))
+    weeks = weeks_for_pace(int((role.config or {}).get("weeks", 8)), hours_per_week)
+    gaps["hours_per_week"] = hours_per_week or BASE_PACE
     inputs = {"role": role.title_en, "weeks": weeks,
               "gaps": {"must_have": [{"skill": g["skill"], "resources": g["resources"]} for g in gaps["must_have"]],
                        "nice_to_have": [{"skill": g["skill"], "resources": g["resources"]} for g in gaps["nice_to_have"]]},
@@ -73,8 +84,11 @@ def create_roadmap(db: Session, user: User, role_id: uuid.UUID, lang: str, score
 
 
 def roadmap_view(db: Session, rm: Roadmap) -> dict:
+    from ..scoring.levels import skill_levels
     role = db.get(Role, rm.role_id)
-    return {"id": str(rm.id), "role_id": str(rm.role_id), "role_title": role.title_as if rm.lang == "as" else role.title_en,
+    score = db.get(ResumeScore, rm.score_id) if rm.score_id else None
+    return {"skill_levels": skill_levels(score.components.get("_meta", {})) if score else None,
+            "hours_per_week": rm.gaps.get("hours_per_week", BASE_PACE), "id": str(rm.id), "role_id": str(rm.role_id), "role_title": role.title_as if rm.lang == "as" else role.title_en,
             "score_id": str(rm.score_id) if rm.score_id else None, "lang": rm.lang, "gaps": rm.gaps, "plan": rm.plan,
             "source": gateway.public_source(rm.gaps.get("ai_source")),
             "created_at": rm.created_at.isoformat() if rm.created_at else None}

@@ -18,6 +18,7 @@ from ..models import (
 )
 from . import resumes as resume_svc
 from .embeddings import embed_one
+from .match_factors import factors_for
 
 
 def _student_skill_ids(db: Session, user: User) -> tuple[set, list[str]]:
@@ -47,6 +48,23 @@ def _fit(have: set, skills: list[dict]) -> tuple[float, list[str], list[str]]:
     matched = [s["name_en"] for s in skills if s["skill_id"] in have]
     missing = [s["name_en"] for s in sorted(skills, key=lambda s: not s["must_have"]) if s["skill_id"] not in have]
     return 100.0 * got / total, matched, missing
+
+
+def _student_ctx(db: Session, user: User, target: Role | None) -> dict:
+    """What the match factors need about the student (profile, target role family, any experience shown)."""
+    prof = db.get(StudentProfile, user.id)
+    resume = resume_svc.current_resume(db, user.id)
+    sections = set(((resume.parsed or {}).get("sections") or {}).keys()) if resume else set()
+    text = (resume.raw_text or "").lower() if resume else ""
+    return {"degree": prof.degree if prof else None, "branch": prof.branch if prof else None,
+            "preferred_location": prof.location_pref if prof else None,
+            "has_experience": bool(sections & {"experience", "internship", "internships"}) or "intern" in text,
+            "target_role_id": target.id if target else None, "target_family": target.role_family if target else None}
+
+
+def _factors(ctx: dict, job: Job, skill_fit: float, families: dict) -> dict:
+    return factors_for(skill_fit, description=job.description, job_location=job.location, job_role_id=job.role_id,
+                       job_family=families.get(job.role_id), **ctx)
 
 
 def _stages(db: Session, user: User) -> dict:
@@ -84,9 +102,15 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
     jskills = _job_skills(db, ids) if ids else {}
     now = datetime.now(UTC)
     ranked = []
+    ctx = _student_ctx(db, user, target)
+    families = {r.id: r.role_family for r in db.execute(select(Role)).scalars()}
+    factor_by_job = {}
     for jid in ids:
         j = jobs[jid]
-        fit, matched, missing = _fit(have, jskills.get(jid, []))
+        skill_fit, matched, missing = _fit(have, jskills.get(jid, []))
+        fm = _factors(ctx, j, skill_fit, families)
+        factor_by_job[jid] = fm["factors"]
+        fit = fm["fit"]
         age = (now - j.posted_at).days if j.posted_at else 30
         recency = max(0.0, 1 - age / 60)
         comp = comps.get(j.company_id)
@@ -118,6 +142,7 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
                     "fit": round(fit, 1), "rank": round(rank, 4), "matched_skills": matched, "missing_skills": missing,
                     "reason": reasons.get(str(j.id)) or "", "next_action": next_action, "original_url": j.original_url,
                     "is_demo": sources.get(j.source_id) == "seed", "stage": stages.get(j.id),
+                    "factors": factor_by_job[j.id],
                     "role_id": str(j.role_id) if j.role_id else None})
     return {"jobs": out, "reasons_source": reasons_source, "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
 
@@ -130,13 +155,18 @@ def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
     src = db.get(JobSource, j.source_id)
     have, _ = _student_skill_ids(db, user)
     skills = _job_skills(db, [j.id]).get(j.id, [])
-    fit, matched, missing = _fit(have, skills)
+    skill_fit, matched, missing = _fit(have, skills)
+    prof = db.get(StudentProfile, user.id)
+    target = db.get(Role, prof.target_role_ids[0]) if prof and prof.target_role_ids else None
+    families = {r.id: r.role_family for r in db.execute(select(Role)).scalars()}
+    fm = _factors(_student_ctx(db, user, target), j, skill_fit, families)
+    fit = fm["fit"]
     return {"id": str(j.id), "title": j.title, "company": c.name if c else None, "location": j.location,
             "description": j.description, "original_url": j.original_url, "source": src.name if src else None,
             "posted_at": j.posted_at.isoformat() if j.posted_at else None, "fit": round(fit, 1),
             "skills": skills, "matched_skills": matched, "missing_skills": missing,
             "role_id": str(j.role_id) if j.role_id else None, "is_demo": bool(src and src.name == "seed"),
-            "stage": _stages(db, user).get(j.id), "is_assam": bool(c and c.is_assam),
+            "stage": _stages(db, user).get(j.id), "is_assam": bool(c and c.is_assam), "factors": fm["factors"],
             "your_skills": _student_skill_ids(db, user)[1]}
 
 
