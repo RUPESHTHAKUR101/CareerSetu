@@ -33,6 +33,11 @@ def _e5():
     return _model
 
 
+def is_ready() -> bool:
+    """True once the embedding model is loaded (always true for the hash test backend)."""
+    return settings.embeddings_backend != "e5" or _model is not None
+
+
 def warm_up() -> None:
     """Load the model in the background at API start, so the first job search does not wait ~a minute for it."""
     if settings.embeddings_backend != "e5":

@@ -150,7 +150,8 @@ export function JobDetail() {
   const { id } = useParams()
   const { t } = useTranslation()
   const { data: j, error, loading, reload } = useLoad(() => api(`/jobs/${id}`), [id])
-  if (loading) return <PageSkeleton />
+  // Skeleton only on first load: a reload after saving or drafting must not unmount the writer (and its draft).
+  if (loading && !j) return <PageSkeleton />
   if (error) return <ErrorBox error={error} onRetry={reload} />
   const have = new Set(j.matched_skills)
   return (

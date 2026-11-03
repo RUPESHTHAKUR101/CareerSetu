@@ -22,7 +22,9 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect, sync_playwright
 
-BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:5173")
+# Default: the production build served by `npm run preview` (scripts.start_all --demo). The dev server also works
+# (E2E_BASE=http://127.0.0.1:5173) but its first load is slow.
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:4173")
 HERE = Path(__file__).parent
 AS1 = "মই ডিব্ৰুগড় বিশ্ববিদ্যালয়ৰ কম্পিউটাৰ বিজ্ঞানৰ ছাত্ৰ। মই পাইথন আৰু SQL জানো। ডাটা এনালিষ্ট হ'ব বিচাৰো।"
 WIDTHS = (360, 768, 1280)
@@ -84,6 +86,14 @@ def flow_assamese(page: Page, out: Path) -> None:
     page.get_by_role("button", name="অভাৱ আৰু পথ-নক্সা চাওক").click()
     page.wait_for_url("**/roadmap/**", timeout=60000)
     expect(page.get_by_text("সপ্তাহ 8", exact=True)).to_be_visible()
+    boxes = page.locator("main input[type=checkbox]")
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    page.wait_for_timeout(800)
+    page.reload()
+    page.wait_for_selector("text=সপ্তাহ 8")
+    if not page.locator("main input[type=checkbox]").nth(1).is_checked():
+        problems.append("roadmap goal tick was not saved")
     shot(page, out, "07_roadmap_as")
     page.goto(BASE + "/chat")
     page.fill("#chat-input", "APSC CCE পৰীক্ষাৰ বাবে কেনেকৈ প্ৰস্তুতি ল'ম?")
@@ -109,9 +119,26 @@ def flow_assamese(page: Page, out: Path) -> None:
     page.goto(BASE + "/explore")
     page.wait_for_selector("text=এই পদৰ বাবে মোৰ স্ক'ৰ চাওক", timeout=60000)
     shot(page, out, "10_explore_as")
+    page.goto(BASE + "/progress")
+    page.wait_for_selector("text=আপোনাৰ অগ্ৰগতি", timeout=30000)
+    shot(page, out, "10b_progress_as")
+    page.goto(BASE + "/careers")
+    page.wait_for_selector("text=তুলনা কৰিবলৈ", timeout=30000)
+    cmp = page.locator("main button[aria-pressed]")
+    cmp.nth(0).click()
+    cmp.nth(1).click()
+    page.get_by_role("button", name="2 টা তুলনা কৰক").click()
+    page.wait_for_selector("[role=dialog] table", timeout=30000)
+    shot(page, out, "10c_careers_compare_as")
+    page.keyboard.press("Escape")
 
 
 def flow_english(page: Page, out: Path) -> None:
+    page.goto(BASE + "/login")
+    page.fill("#email", "student.en@demo.careersetu.in")
+    page.fill("#password", "definitely-wrong")
+    page.locator("form button[type=submit]").click()
+    page.wait_for_selector("text=Email or password is wrong.", timeout=30000)
     page.goto(BASE + "/language")
     page.locator("main").get_by_role("button", name="English").click()
     page.wait_for_url("**/signup")
@@ -183,6 +210,15 @@ def flow_officer(page: Page, out: Path, password: str) -> None:
     page.goto(BASE + "/officer/students")
     page.wait_for_selector("text=Students who share", timeout=30000)
     shot(page, out, "33_officer_students_en")
+    page.goto(BASE + "/officer")
+    page.wait_for_selector("text=Market data", timeout=30000)
+    page.get_by_role("button", name="Refresh now").click()
+    page.wait_for_selector("text=roles recalibrated", timeout=60000)
+    with page.expect_download(timeout=30000) as dl:
+        page.get_by_role("button", name="Export CSV (aggregated)").click()
+    if not dl.value.suggested_filename.endswith(".csv"):
+        problems.append("officer CSV export did not download a .csv")
+    shot(page, out, "35_officer_market_en")
     page.locator("header").get_by_role("button", name="অসমীয়া").click()
     page.goto(BASE + "/officer")
     page.wait_for_selector("text=প্লেচমেণ্ট চেলৰ ডেশ্বব'ৰ্ড", timeout=30000)
@@ -197,12 +233,28 @@ def main() -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     from app.core.config import settings
+    import json
+    import time
+    import urllib.request
+    api = BASE.rsplit(":", 1)[0] + ":8000/api/v1/health" if "127.0.0.1" in BASE or "localhost" in BASE else BASE + "/api/v1/health"
+    for _ in range(300):   # the API loads its embedding model in the background after start
+        try:
+            with urllib.request.urlopen(api, timeout=5) as r:
+                if json.load(r).get("embeddings_ready"):
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(1)
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
-        for name, fn in (("assamese", flow_assamese), ("english", flow_english)):
+        flows = [f for f in (("assamese", flow_assamese), ("english", flow_english))
+                 if not os.environ.get("E2E_ONLY") or f[0] in os.environ["E2E_ONLY"].split(",")]
+        for name, fn in flows:
             ctx = browser.new_context(viewport={"width": 1280, "height": 900})
             page = ctx.new_page()
-            page.on("console", lambda m, n=name: m.type == "error" and problems.append(f"{n} console: {m.text}"))
+            # 401s are expected: the wrong-password check, and the silent token refresh retries after them.
+            page.on("console", lambda m, n=name: m.type == "error" and "status of 401" not in m.text
+                    and problems.append(f"{n} console: {m.text}"))
             page.on("pageerror", lambda e, n=name: problems.append(f"{n} page error: {e}"))
             try:
                 fn(page, out)
@@ -211,7 +263,7 @@ def main() -> int:
                 page.screenshot(path=str(out / f"FAIL_{name}.png"), full_page=True)
                 problems.append(f"flow {name} failed: {type(exc).__name__}: {str(exc)[:300]}")
             ctx.close()
-        if settings.seed_demo_password:
+        if settings.seed_demo_password and (not os.environ.get("E2E_ONLY") or "officer" in os.environ["E2E_ONLY"]):
             ctx = browser.new_context()
             page = ctx.new_page()
             try:

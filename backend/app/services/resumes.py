@@ -51,6 +51,8 @@ def upload(db: Session, user: User, data: bytes, filename: str) -> dict:
     except ParseError as exc:
         raise AppError(exc.code if exc.code in ("unsupported_type", "bad_file", "empty_file", "too_many_pages") else "bad_file") from exc
     clean_lines = neutralise_lines(parsed.lines)
+    if sum(len(ln.strip()) for ln in clean_lines) < 20:   # nothing readable (blank, or a scanned image)
+        raise AppError("empty_file")
     extract = gateway.generate("resume_extract", {"lines": numbered(clean_lines)}, "en", user_id=str(user.id))
     llm_skills = extract.output.get("skills", []) if isinstance(extract.output, dict) else []
     scanned = skill_svc.scan_lines(db, clean_lines)

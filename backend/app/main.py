@@ -31,6 +31,11 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(core.router, prefix="/api/v1")
 
 
+def _emb_ready() -> bool:
+    from .services.embeddings import is_ready
+    return is_ready()
+
+
 @app.get("/api/v1/health")
 def health():
     db_ok = True
@@ -44,7 +49,7 @@ def health():
     chains = {t: providers.models_for(t) for t in ("fast", "smart")} if settings.llm_enabled else {}
     active = {t: next((m for m in chain if m not in skipped), None) for t, chain in chains.items()}
     return {"ok": db_ok, "db": db_ok, "llm_provider": settings.llm_provider if settings.llm_enabled else "mock",
-            "embeddings": settings.embeddings_backend,
+            "embeddings": settings.embeddings_backend, "embeddings_ready": _emb_ready(),
             "llm": {
                 "models": chains, "active_model": active,
                 "openrouter": settings.openrouter_enabled,
