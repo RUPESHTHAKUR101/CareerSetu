@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 // Light/dark theme. Until the student chooses, the OS setting applies (and is followed live); after that their choice
-// is remembered. The inline script in index.html applies the same rule before the first paint.
+// is remembered. The inline script in index.html applies the same rule before the first paint. It is one shared value,
+// so everything that reads it (the toggle, the logo, the search list) changes together.
 const KEY = 'cs_theme'
 const dark = () => window.matchMedia('(prefers-color-scheme: dark)')
+const listeners = new Set()
+let unsaved = null // private mode: the choice still applies for this visit
 
 function storedTheme() {
   try {
@@ -14,36 +17,39 @@ function storedTheme() {
   }
 }
 
-const readTheme = () => storedTheme() || (dark().matches ? 'dark' : 'light')
+const readTheme = () => storedTheme() || unsaved || (dark().matches ? 'dark' : 'light')
+const changed = () => listeners.forEach((listener) => listener())
+
+function subscribe(listener) {
+  if (!listeners.size) {
+    dark().addEventListener('change', changed)
+    window.addEventListener('storage', changed) // the choice was changed in another tab
+  }
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+    if (!listeners.size) {
+      dark().removeEventListener('change', changed)
+      window.removeEventListener('storage', changed)
+    }
+  }
+}
 
 export function useTheme() {
-  const [theme, setTheme] = useState(readTheme)
+  const theme = useSyncExternalStore(subscribe, readTheme)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
-  useEffect(() => {
-    const sync = () => setTheme(readTheme())
-    const media = dark()
-    media.addEventListener('change', sync)
-    window.addEventListener('storage', sync) // the choice was changed in another tab
-    return () => {
-      media.removeEventListener('change', sync)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
-
   const toggle = useCallback(() => {
-    setTheme((current) => {
-      const next = current === 'dark' ? 'light' : 'dark'
-      try {
-        localStorage.setItem(KEY, next)
-      } catch {
-        /* private mode: the choice still applies for this visit */
-      }
-      return next
-    })
+    const next = readTheme() === 'dark' ? 'light' : 'dark'
+    try {
+      localStorage.setItem(KEY, next)
+    } catch {
+      unsaved = next
+    }
+    changed()
   }, [])
 
   return { theme, toggle }

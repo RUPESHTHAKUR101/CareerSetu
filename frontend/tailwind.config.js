@@ -1,50 +1,61 @@
-/** @type {import('tailwindcss').Config} */
-// Career Setu design tokens: "Setu", the bridge, rooted in Assam.
-// ink = Brahmaputra deep blue, muga = Muga silk gold (signature accent), tea = success/progress,
-// gamosa = must-have gaps and errors (used sparingly). Values live as CSS variables in index.css.
-// text-* gets its own variables because the dark theme needs them to differ: bg-ink-800 stays a dark blue while
-// text-ink-800 turns light. text-ink-100 and text-ink-50 sit on the always-dark hero and sidebar, so they never change.
-const v = (name) => `rgb(var(--${name}) / <alpha-value>)`
+// Colours resolve to the CSS variables in src/index.css, which change with the theme. `colors` replaces Tailwind's
+// palette on purpose: a class like bg-slate-100 generates nothing, so hard-coded colours cannot creep back in.
+// color-mix keeps opacity modifiers working (bg-pill/95) now the variables hold plain hex values.
+const token = (name) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`
 
+/** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['class', '[data-theme="dark"]'],
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
+    colors: {
+      transparent: 'transparent',
+      current: 'currentColor',
+      // The palette's own names.
+      bg: token('bg'),
+      surface: token('surface'),
+      'surface-alt': token('surface-alt'),
+      border: token('border'),
+      'border-strong': token('border-strong'),
+      text: token('text'),
+      muted: token('text-muted'),
+      subtle: token('surface-alt'),
+      'text-subtle': token('text-subtle'),
+      primary: token('primary'),
+      'primary-hover': token('primary-hover'),
+      'on-primary': token('on-primary'),
+      tint: token('tint'),
+      'on-tint': token('on-tint'),
+      error: token('error'),
+      'error-bg': token('error-bg'),
+      // The names the components already use, pointed at the palette.
+      canvas: token('bg'),
+      line: { DEFAULT: token('border'), strong: token('border-strong') },
+      fg: token('text'),
+      accent: { DEFAULT: token('primary'), hover: token('primary-hover'), soft: token('tint') },
+      'on-accent': token('on-primary'),
+      // One brand colour: success, warning and info all use it. Only errors look different.
+      success: { DEFAULT: token('primary'), soft: token('tint') },
+      warning: { DEFAULT: token('primary'), soft: token('tint') },
+      info: { DEFAULT: token('primary'), soft: token('tint') },
+      danger: { DEFAULT: token('error'), hover: 'color-mix(in srgb, var(--error) 85%, var(--text))', soft: token('error-bg') },
+      'on-danger': token('on-primary'),
+      pill: { DEFAULT: token('surface'), line: token('border-strong') },
+      'on-pill': { DEFAULT: token('text'), muted: token('text-muted'), icon: token('text-muted') },
+      'nav-accent': token('primary'),
+      'on-nav-accent': token('on-primary'),
+      'hero-shade': token('shade'),
+    },
+    // Fixed type scale. Sizes only: line height comes from index.css, because Assamese needs more than English.
+    fontSize: { xs: '0.75rem', sm: '0.875rem', base: '1rem', xl: '1.25rem', '2xl': '1.5rem', '3xl': '2rem' },
+    // The three weights main.jsx loads. Deliberately one step lighter than the names suggest, so text is never heavy.
+    fontWeight: { normal: '400', semibold: '500', bold: '600' },
     extend: {
       fontFamily: {
         sans: ['"Inter Variable"', '"Noto Sans Bengali"', 'system-ui', 'sans-serif'],
-        display: ['"Fraunces Variable"', '"Noto Serif Bengali"', 'Georgia', 'serif'],
         as: ['"Noto Sans Bengali"', '"Inter Variable"', 'system-ui', 'sans-serif'],
       },
-      colors: {
-        ink: { 900: v('ink-900'), 800: v('ink-800'), 700: v('ink-700'), 500: v('ink-500'), 100: v('ink-100'), 50: v('ink-50') },
-        muga: { 700: v('muga-700'), 600: v('muga-600'), 500: v('muga-500'), 300: v('muga-300'), 100: v('muga-100') },
-        tea: { 700: v('tea-700'), 500: v('tea-500'), 100: v('tea-100') },
-        gamosa: { 700: v('gamosa-700'), 500: v('gamosa-500'), 100: v('gamosa-100') },
-        page: v('page'),
-        surface: v('surface'),
-        line: v('line'),
-        muted: v('muted'),
-        body: v('body'),
-        'on-gold': v('on-gold'),
-      },
-      textColor: {
-        ink: { 900: v('text-ink-900'), 800: v('text-ink-800'), 700: v('text-ink-700'), 500: v('text-ink-500'), 100: v('on-dark-100'), 50: v('on-dark-50') },
-        muga: { 700: v('text-muga-700'), 600: v('text-muga-600') },
-        tea: { 700: v('text-tea-700'), 500: v('text-tea-500') },
-        gamosa: { 700: v('text-gamosa-700'), 500: v('text-gamosa-500') },
-      },
-      borderRadius: { ctl: '10px', card: '14px' },
-      boxShadow: {
-        card: '0 1px 2px rgb(20 33 61 / 0.04), 0 1px 3px rgb(20 33 61 / 0.06)',
-        lift: '0 2px 4px rgb(20 33 61 / 0.04), 0 8px 24px -6px rgb(20 33 61 / 0.12)',
-        pop: '0 12px 40px -8px rgb(11 37 69 / 0.28)',
-      },
-      maxWidth: { content: '72rem' },
-      keyframes: {
-        shimmer: { '100%': { transform: 'translateX(100%)' } },
-        blink: { '0%, 80%, 100%': { opacity: 0.25 }, '40%': { opacity: 1 } },
-      },
-      animation: { shimmer: 'shimmer 1.4s infinite', blink: 'blink 1.2s infinite both' },
+      boxShadow: { card: 'var(--shadow-card)', pop: 'var(--shadow-pop)', nav: 'var(--shadow-nav)', stack: 'var(--shadow-stack)' },
     },
   },
   plugins: [],

@@ -1,36 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import {
-  CheckCircle2, ChevronDown, Compass, FileCheck2, FileText, PenLine, Plus, Search, ShieldAlert, Upload, X,
-} from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
 import FileDrop from '../components/FileDrop'
-import {
-  Badge, Button, Card, EmptyState, ErrorBox, Field, Notice, Page, PageSkeleton, PageTitle, Stepper, Tabs,
-  WorkingPanel, cx, listItem,
-} from '../components/ui'
+import { arrowKeys, Badge, BusyNote, Button, Card, chipClass, Empty, ErrorBox, Field, inputClass, linkClass, Loading, Notice, PageTitle } from '../components/ui'
 
 const LAST_RESULT = 'cs_last_result'
 export const remember = (v) => { try { sessionStorage.setItem(LAST_RESULT, JSON.stringify(v)) } catch { /* ignore */ } }
 export const recall = () => { try { return JSON.parse(sessionStorage.getItem(LAST_RESULT) || 'null') } catch { return null } }
 
-// Old entry point: everything now starts from the dashboard.
+// Decides where a returning student continues: onboarding, latest score, or role pick.
 export function Start() {
-  return <Navigate to="/dashboard" replace />
-}
-
-function FlowSteps({ current }) {
-  const { t } = useTranslation()
-  return (
-    <div className="mb-6 rounded-card border border-line bg-surface px-4 py-3">
-      <Stepper current={current} steps={[t('flow.step_profile'), t('flow.step_resume'), t('flow.step_skills'), t('flow.step_role')]} />
-    </div>
-  )
+  const { data, error, loading } = useLoad(() => api('/history'), [])
+  if (loading) return <Loading />
+  if (error || !data) return <Navigate to="/onboarding" replace />
+  if (!data.resumes.length) return <Navigate to="/onboarding" replace />
+  if (data.scores.length) return <Navigate to={`/score/${data.scores[0].id}`} replace />
+  return <Navigate to="/confirm" replace />
 }
 
 export function Onboarding() {
@@ -56,77 +45,46 @@ export function Onboarding() {
       nav('/confirm')
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
-  const steps = mode === 'upload'
-    ? [t('onboarding.st_upload'), t('onboarding.st_text_layer'), t('onboarding.st_hidden'), t('onboarding.st_skills')]
-    : [t('onboarding.st_language'), t('onboarding.st_read'), t('onboarding.st_skills')]
+  const tab = (m, label) => (
+    <button type="button" role="tab" id={`tab-${m}`} data-mode={m} aria-selected={mode === m} aria-controls="onboarding-panel"
+      tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)}
+      className={`min-h-[44px] flex-1 rounded-md px-3 py-2 font-semibold transition-colors ${mode === m ? 'border border-line bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}`}>
+      {label}
+    </button>
+  )
   return (
-    <Page className="mx-auto max-w-3xl">
-      <FlowSteps current={1} />
+    <div className="mx-auto max-w-2xl">
       <PageTitle title={t('onboarding.title')} subtitle={t('onboarding.subtitle')} />
-      <Tabs label={t('onboarding.title')} value={mode} onChange={setMode} className="mb-4"
-        tabs={[{ id: 'text', label: t('onboarding.text_title'), icon: PenLine }, { id: 'upload', label: t('onboarding.upload_title'), icon: Upload }]} />
+      <div role="tablist" className="mb-4 flex gap-1 rounded-lg bg-subtle p-1" onKeyDown={(e) => arrowKeys(e, (el) => setMode(el.dataset.mode))}>
+        {tab('text', t('onboarding.text_title'))}{tab('upload', t('onboarding.upload_title'))}
+      </div>
       <Card>
-        {mode === 'upload' ? (
-          <div className="space-y-4">
-            <p className="text-muted">{t('onboarding.upload_body')}</p>
-            <FileDrop id="resume" file={file} onFile={setFile} />
-            <Notice tone="ink" icon={ShieldAlert}>{t('onboarding.upload_privacy')}</Notice>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <Field id="about" label={t('onboarding.text_title')} hint={t('onboarding.text_body')}>
-              <AssameseInput id="about" multiline rows={6} value={text} onChange={setText} placeholder={t('onboarding.text_placeholder')} describedBy="about-hint" />
-            </Field>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted">{t('onboarding.examples')}:</span>
-              {['ex_as', 'ex_en', 'ex_rom'].map((k) => (
-                <button key={k} type="button" onClick={() => setText(t(`onboarding.${k}`))}
-                  className="min-h-[36px] rounded-full border border-line bg-surface px-3 font-medium text-ink-800 hover:bg-ink-50">
-                  {t(`onboarding.${k}_label`)}
-                </button>
-              ))}
+        <div id="onboarding-panel" role="tabpanel" aria-labelledby={`tab-${mode}`}>
+          {mode === 'upload' ? (
+            <div className="space-y-3">
+              <p className="text-muted">{t('onboarding.upload_body')}</p>
+              <FileDrop id="resume" file={file} onFile={setFile} />
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="space-y-3">
+              <Field id="about" label={t('onboarding.text_title')} hint={t('onboarding.text_body')}>
+                <AssameseInput id="about" multiline rows={6} value={text} onChange={setText} placeholder={t('onboarding.text_placeholder')} describedBy="about-hint" />
+              </Field>
+              <button type="button" className={`text-sm ${linkClass}`} onClick={() => setText(t('onboarding.text_placeholder').replace(/^[^:：]+[:：]\s*/, ''))}>
+                {t('onboarding.examples')}
+              </button>
+            </div>
+          )}
+        </div>
         <div className="mt-6 space-y-3">
           <ErrorBox error={err} />
-          {busy && <WorkingPanel title={t('onboarding.processing')} steps={steps} />}
-          <Button busy={busy} size="lg" className="w-full" disabled={mode === 'upload' ? !file : text.trim().length < 5} onClick={submit}>
+          {busy && <BusyNote>{t('onboarding.processing')}</BusyNote>}
+          <Button busy={busy} className="w-full" disabled={mode === 'upload' ? !file : text.trim().length < 5} onClick={submit}>
             {mode === 'upload' ? t('file.upload') : t('onboarding.continue')}
           </Button>
         </div>
       </Card>
-    </Page>
-  )
-}
-
-function SkillChip({ s, removed, onToggle, lang, manual }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const conf = manual ? 'manual' : s.evidence_line ? 'high' : 'medium'
-  return (
-    <li className={cx('rounded-card border bg-surface transition', removed ? 'border-dashed border-line opacity-60' : 'border-line')}>
-      <div className="flex items-center gap-2 p-2.5 pl-3">
-        <span className={cx('h-2 w-2 shrink-0 rounded-full', conf === 'high' ? 'bg-tea-500' : conf === 'medium' ? 'bg-muga-500' : 'bg-ink-500')}
-          title={t(`confirm.conf_${conf}`)} aria-hidden="true" />
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-          <span className={cx('font-semibold', removed && 'line-through')}>{s.name_en}</span>
-          {lang === 'as' && s.name_as && <span lang="as" className="truncate text-sm text-muted">· {s.name_as}</span>}
-          <ChevronDown className={cx('ml-auto h-4 w-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden="true" />
-        </button>
-        <button type="button" onClick={onToggle} aria-label={`${removed ? t('confirm.undo') : t('confirm.remove')}: ${s.name_en}`}
-          className="inline-flex h-9 min-w-[36px] items-center justify-center rounded-lg px-2 text-sm font-medium text-muted hover:bg-ink-50 hover:text-ink-900">
-          {removed ? t('confirm.undo') : <X className="h-4 w-4" aria-hidden="true" />}
-        </button>
-      </div>
-      {open && (
-        <div className="border-t border-line px-3 py-2 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('confirm.evidence')} · {t(`confirm.conf_${conf}`)}</p>
-          <p className="mt-0.5">{s.evidence_line ? `“${s.evidence_line}”` : manual ? t('confirm.added_by_you') : t('confirm.no_evidence')}</p>
-        </div>
-      )}
-    </li>
+    </div>
   )
 }
 
@@ -147,15 +105,10 @@ export function ConfirmSkills() {
     const id = setTimeout(() => api(`/skills/search?q=${encodeURIComponent(q.trim())}`).then(setHits).catch(() => setHits([])), 250)
     return () => clearTimeout(id)
   }, [q])
-  const groups = useMemo(() => {
-    const g = {}
-    for (const s of data?.skills || []) (g[s.category || 'other'] ||= []).push(s)
-    return Object.entries(g).sort((a, b) => b[1].length - a[1].length)
-  }, [data])
-  if (loading) return <PageSkeleton />
-  if (error?.code === 'no_resume') return <Navigate to="/onboarding" replace />
+  if (loading) return <Loading />
   if (error) return <ErrorBox error={error} onRetry={reload} />
-  const lang = i18n.language
+  // English skill name first (as students write it), Assamese spelling as a hint in the Assamese UI.
+  const name = (s) => (i18n.language === 'as' && s.name_as ? `${s.name_en} · ${s.name_as}` : s.name_en)
   const toggle = (id) => setRemoved((r) => { const n = new Set(r); n.has(id) ? n.delete(id) : n.add(id); return n })
   const save = async () => {
     setBusy(true); setErr(null)
@@ -171,82 +124,60 @@ export function ConfirmSkills() {
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
   const warnings = last?.warnings || []
-  const qa = data.quality || {}
-  const kept = data.skills.length - removed.size + added.length
   return (
-    <Page className="mx-auto max-w-4xl">
-      <FlowSteps current={2} />
+    <div className="mx-auto max-w-3xl">
       <PageTitle title={t('confirm.title')} subtitle={t('confirm.subtitle')} />
-      <div className="mb-4 space-y-2">
-        {warnings.map((w) => <Notice key={w.code} icon={ShieldAlert}>{lang === 'as' ? w.message_as : w.message_en}</Notice>)}
-        {data.source !== 'text' && (
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Badge tone={qa.text_layer_ok ? 'tea' : 'gamosa'} icon={FileCheck2}>{t(qa.text_layer_ok ? 'confirm.q_text_ok' : 'confirm.q_text_bad')}</Badge>
-            {qa.hidden_text_removed && <Badge tone="muga" icon={ShieldAlert}>{t('confirm.warning_hidden')}</Badge>}
-            {qa.sections?.length > 0 && <Badge tone="ink" icon={FileText}>{t('confirm.q_sections', { n: qa.sections.length })}</Badge>}
-          </div>
-        )}
-        {last?.converted_text && (
-          <Card><p className="text-sm text-muted">{t('confirm.converted')}</p><p lang="as" className="mt-1 text-lg">{last.converted_text}</p></Card>
-        )}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
-        <Card title={t('confirm.found', { count: kept })}>
-          {!data.skills.length && !added.length && <EmptyState icon={Search} title={t('confirm.none')} />}
-          <div className="space-y-5">
-            {groups.map(([cat, list]) => (
-              <section key={cat}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t(`categories.${cat}`, { defaultValue: cat })}</h3>
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {list.map((s) => <SkillChip key={s.skill_id} s={s} lang={lang} removed={removed.has(s.skill_id)} onToggle={() => toggle(s.skill_id)} />)}
-                </ul>
-              </section>
-            ))}
-            {added.length > 0 && (
-              <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t('confirm.added')}</h3>
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {added.map((s) => <SkillChip key={s.skill_id} s={s} lang={lang} manual onToggle={() => setAdded((a) => a.filter((x) => x.skill_id !== s.skill_id))} />)}
-                </ul>
-              </section>
-            )}
-          </div>
-        </Card>
-        <div className="space-y-4">
-          <Card title={t('confirm.add_label')}>
-            <Field id="add-skill" label={t('confirm.add_search')}>
-              <AssameseInput id="add-skill" value={q} onChange={setQ} placeholder={t('confirm.add_placeholder')} translitDefault={false} />
-            </Field>
-            {hits.length > 0 && (
-              <ul className="mt-3 space-y-1.5" aria-live="polite">
-                {hits.map((h) => (
-                  <li key={h.skill_id}>
-                    <button type="button" className="flex min-h-[40px] w-full items-center gap-2 rounded-ctl border border-line px-3 text-left hover:bg-ink-50"
-                      onClick={() => { if (!added.some((a) => a.skill_id === h.skill_id) && !data.skills.some((s) => s.skill_id === h.skill_id)) setAdded((a) => [...a, h]); setQ('') }}>
-                      <Plus className="h-4 w-4 text-tea-500" aria-hidden="true" />
-                      <span className="font-medium">{h.name_en}</span>{lang === 'as' && h.name_as && <span lang="as" className="text-sm text-muted">{h.name_as}</span>}
-                      <span className="sr-only">{t('confirm.add')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card>
-            <p className="mb-2 text-sm font-semibold">{t('confirm.legend')}</p>
-            <ul className="space-y-1 text-sm text-muted">
-              {[['bg-tea-500', 'high'], ['bg-muga-500', 'medium'], ['bg-ink-500', 'manual']].map(([c, k]) => (
-                <li key={k} className="flex items-center gap-2"><span className={cx('h-2 w-2 rounded-full', c)} />{t(`confirm.conf_${k}`)}</li>
+      {warnings.map((w) => <Notice key={w.code} tone="warning" className="mb-3">{i18n.language === 'as' ? w.message_as : w.message_en}</Notice>)}
+      {last?.converted_text && (
+        <Card className="mb-4"><p className="text-sm text-muted">{t('confirm.converted')}</p><p lang="as" className="mt-1 font-as text-xl">{last.converted_text}</p></Card>
+      )}
+      <Card>
+        {!data.skills.length && !added.length && <Empty>{t('confirm.none')}</Empty>}
+        <ul className="divide-y divide-line">
+          {data.skills.map((s) => (
+            <li key={s.skill_id} className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-start sm:justify-between">
+              <div className={removed.has(s.skill_id) ? 'text-muted line-through' : ''}>
+                <p className="font-semibold">{name(s)}</p>
+                <p className="text-sm text-muted">
+                  <span className="font-semibold">{t('confirm.evidence')}: </span>
+                  {s.evidence_line ? `“${s.evidence_line}”` : t('confirm.no_evidence')}
+                </p>
+              </div>
+              <Button variant="ghost" className="shrink-0 self-start" onClick={() => toggle(s.skill_id)}>
+                {removed.has(s.skill_id) ? t('confirm.undo') : t('confirm.remove')}
+              </Button>
+            </li>
+          ))}
+          {added.map((s) => (
+            <li key={s.skill_id} className="flex items-center justify-between gap-2 py-3">
+              <span className="font-semibold">{name(s)} <Badge tone="green">+</Badge></span>
+              <Button variant="ghost" className="shrink-0" onClick={() => setAdded((a) => a.filter((x) => x.skill_id !== s.skill_id))}>{t('confirm.remove')}</Button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 space-y-2">
+          <Field id="add-skill" label={t('confirm.add_label')}>
+            <AssameseInput id="add-skill" value={q} onChange={setQ} placeholder={t('confirm.add_placeholder')} translitDefault={false} />
+          </Field>
+          {hits.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-live="polite">
+              {hits.map((h) => (
+                <li key={h.skill_id}>
+                  <button type="button" className={chipClass}
+                    onClick={() => { if (!added.some((a) => a.skill_id === h.skill_id) && !data.skills.some((s) => s.skill_id === h.skill_id)) setAdded((a) => [...a, h]); setQ('') }}>
+                    {t('confirm.add')}: {name(h)}
+                  </button>
+                </li>
               ))}
             </ul>
-          </Card>
+          )}
         </div>
-      </div>
-      <div className="sticky bottom-[72px] z-10 mt-6 space-y-3 rounded-card border border-line bg-surface/95 p-3 shadow-lift backdrop-blur lg:bottom-4">
-        <ErrorBox error={err} />
-        <Button busy={busy} size="lg" className="w-full" onClick={save}>{t('confirm.confirm')}</Button>
-      </div>
-    </Page>
+        <div className="mt-6 space-y-3">
+          <ErrorBox error={err} />
+          <Button busy={busy} className="w-full" onClick={save}>{t('confirm.confirm')}</Button>
+        </div>
+      </Card>
+    </div>
   )
 }
 
@@ -255,7 +186,6 @@ export function PickRole() {
   const nav = useNavigate()
   const { user, refreshMe } = useAuth()
   const [q, setQ] = useState('')
-  const [fam, setFam] = useState('all')
   const [debounced, setDebounced] = useState('')
   useEffect(() => { const id = setTimeout(() => setDebounced(q), 250); return () => clearTimeout(id) }, [q])
   const { data, error, loading, reload } = useLoad(() => api(`/roles${debounced.trim() ? `?q=${encodeURIComponent(debounced.trim())}` : ''}`), [debounced])
@@ -263,65 +193,54 @@ export function PickRole() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const roles = useMemo(() => data || [], [data])
-  const families = useMemo(() => ['all', ...new Set(roles.map((r) => r.role_family))], [roles])
-  const shown = roles.filter((r) => fam === 'all' || r.role_family === fam)
-  const lang = i18n.language
   const go = async () => {
     setBusy(true); setErr(null)
     try {
       await api('/me', { method: 'PATCH', body: { target_role_ids: [selected] } })
       refreshMe().catch(() => {})
-      const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang } })
+      const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang: i18n.language } })
       nav(`/score/${s.id}`)
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
+  // Keyboard: one Tab stop for the whole group (the selected role, or the first), arrows move between roles.
+  const tabStop = roles.some((r) => r.id === selected) ? selected : roles[0]?.id
   return (
-    <Page className="mx-auto max-w-5xl">
-      <FlowSteps current={3} />
-      <PageTitle title={t('role.title')} subtitle={t('role.subtitle')}
-        actions={<Button as={Link} to="/explore" variant="secondary" icon={Compass}>{t('role.not_sure')}</Button>} />
-      <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-        <Field id="role-q" label={t('role.search')}>
-          <AssameseInput id="role-q" value={q} onChange={setQ} translitDefault={false} />
-        </Field>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t('role.filter')}>
-        {families.map((f) => (
-          <button key={f} type="button" aria-pressed={fam === f} onClick={() => setFam(f)}
-            className={cx('min-h-[36px] rounded-full border px-3 text-sm font-medium', fam === f ? 'border-ink-800 bg-ink-800 text-white' : 'border-line bg-surface text-ink-800 hover:bg-ink-50')}>
-            {f === 'all' ? t('role.all') : t(`role.families.${f}`)}
-          </button>
-        ))}
-      </div>
+    <div className="mx-auto max-w-4xl">
+      <PageTitle title={t('role.title')} subtitle={t('role.subtitle')} />
+      <Field id="role-q" label={t('role.search')}>
+        <AssameseInput id="role-q" value={q} onChange={setQ} translitDefault={false} />
+      </Field>
       <div className="mt-4">
-        {loading ? <PageSkeleton rows={1} /> : error ? <ErrorBox error={error} onRetry={reload} /> : !shown.length ? <EmptyState title={t('role.none')} /> : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('role.title')}>
-            {shown.map((r, i) => (
-              <motion.li key={r.id} variants={listItem} initial="hidden" animate="show" custom={i}>
-                <button type="button" role="radio" aria-checked={selected === r.id} onClick={() => setSelected(r.id)}
-                  className={cx('flex h-full w-full flex-col rounded-card border bg-surface p-4 text-left shadow-card transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-muga-500',
-                    selected === r.id ? 'border-ink-800 ring-2 ring-ink-800' : 'border-line hover:border-ink-500/40')}>
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="text-lg font-semibold">{lang === 'as' ? r.title_as : r.title_en}</span>
-                    {selected === r.id && <CheckCircle2 className="h-5 w-5 shrink-0 text-tea-500" aria-hidden="true" />}
+        {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : !roles.length ? <Empty>{t('role.none')}</Empty> : (
+          <ul className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('role.title')} onKeyDown={(e) => arrowKeys(e, (el) => setSelected(el.dataset.role))}>
+            {roles.map((r) => (
+              <li key={r.id} role="none">
+                <button type="button" role="radio" data-role={r.id} aria-checked={selected === r.id} tabIndex={r.id === tabStop ? 0 : -1} onClick={() => setSelected(r.id)}
+                  className={`flex h-full w-full flex-col items-start rounded-xl border-2 p-4 text-left shadow-card transition-colors ${selected === r.id ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'}`}>
+                  <span className="flex w-full items-start justify-between gap-2">
+                    <span className="block text-xl font-semibold text-fg">{i18n.language === 'as' ? r.title_as : r.title_en}</span>
+                    {selected === r.id && (
+                      <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7" /></svg>
+                    )}
                   </span>
-                  <span className="mt-0.5 block text-sm text-muted">{lang === 'as' ? r.title_en : r.title_as}</span>
-                  <span className="mt-2"><Badge tone="ink">{t(`role.families.${r.role_family}`)}</Badge></span>
+                  <span className="mt-1 block text-sm text-muted">{i18n.language === 'as' ? r.title_en : r.title_as}</span>
+                  <span className="mt-2 inline-block"><Badge tone="slate">{t(`role.families.${r.role_family}`)}</Badge></span>
                   {selected === r.id && (r.notes_en || r.notes_as) && (
-                    <span className="mt-2 block text-sm">{lang === 'as' ? r.notes_as : r.notes_en}</span>
+                    <span className="mt-2 block text-sm text-fg">{i18n.language === 'as' ? r.notes_as : r.notes_en}</span>
                   )}
                 </button>
-              </motion.li>
+              </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="sticky bottom-[72px] z-10 mt-6 space-y-3 rounded-card border border-line bg-surface/95 p-3 shadow-lift backdrop-blur lg:bottom-4">
+      <div className="sticky bottom-0 mt-6 space-y-3 border-t border-line bg-canvas/95 py-3">
         <ErrorBox error={err} />
-        {busy && <WorkingPanel title={t('role.scoring')} steps={[t('role.st_match'), t('role.st_rubric'), t('role.st_total'), t('role.st_explain')]} />}
-        <Button busy={busy} disabled={!selected} size="lg" className="w-full" onClick={go}>{t('role.score_me')}</Button>
+        {busy && <BusyNote>{t('role.scoring')}</BusyNote>}
+        <Button busy={busy} disabled={!selected} className="w-full" onClick={go}>{t('role.score_me')}</Button>
       </div>
-    </Page>
+    </div>
   )
 }
 
+export { inputClass }

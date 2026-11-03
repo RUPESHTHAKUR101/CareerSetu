@@ -2,146 +2,171 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Tokens as RGB triplets so Tailwind opacity modifiers work. Every text/background pair used is WCAG AA.
+/* Design tokens: every colour in the app comes from here. tailwind.config.js maps them to class names (bg-surface,
+   text-muted, ...), so components never name a colour and follow the theme by themselves.
    The theme is data-theme on <html>: index.html sets it before the first paint and src/theme.js changes it.
-   To restyle a theme, edit its block here; components only name tokens. */
+   To change a colour, edit it in both blocks. index.html repeats --bg so the first paint matches the theme. */
 :root {
   color-scheme: light;
-  --ink-900: 11 37 69;    /* #0B2545 */
-  --ink-800: 19 49 92;    /* #13315C */
-  --ink-700: 27 64 121;   /* #1B4079 */
-  --ink-500: 58 110 165;  /* #3A6EA5 */
-  --ink-100: 227 236 246; /* #E3ECF6 */
-  --ink-50: 241 245 251;
-  --muga-700: 122 86 8;   /* text-safe gold on light surfaces */
-  --muga-600: 169 120 15; /* #A9780F */
-  --muga-500: 200 150 30; /* #C8961E */
-  --muga-300: 233 205 126;/* #E9CD7E */
-  --muga-100: 251 241 214;/* #FBF1D6 */
-  --tea-700: 37 86 63;    /* #25563F */
-  --tea-500: 47 107 79;   /* #2F6B4F */
-  --tea-100: 220 239 228; /* #DCEFE4 */
-  --gamosa-700: 156 28 20;/* #9C1C14 */
-  --gamosa-500: 180 35 24;/* #B42318 */
-  --gamosa-100: 251 228 225; /* #FBE4E1 */
-  --page: 247 244 236;    /* #F7F4EC */
-  --surface: 255 255 255;
-  --line: 230 225 211;    /* #E6E1D3 */
-  --muted: 91 100 114;    /* #5B6472 */
-  --body: 20 33 61;       /* #14213D */
-  /* Text versions of the colours above (see tailwind.config.js). */
-  --text-ink-900: var(--ink-900); --text-ink-800: var(--ink-800); --text-ink-700: var(--ink-700); --text-ink-500: var(--ink-500);
-  --text-muga-700: var(--muga-700); --text-muga-600: var(--muga-600);
-  --text-tea-700: var(--tea-700); --text-tea-500: var(--tea-500);
-  --text-gamosa-700: var(--gamosa-700); --text-gamosa-500: var(--gamosa-500);
-  /* Never change with the theme: text on the always-dark hero and sidebar, and on gold buttons. */
-  --on-dark-100: 227 236 246; --on-dark-50: 241 245 251; --on-gold: 11 37 69;
+  --bg: #F6F6F5;
+  --surface: #FFFFFF;
+  --surface-alt: #F0F1F3;
+  --border: #E4E4E2;
+  --border-strong: #CFD1D4;
+  --text: #1E1F21;
+  --text-muted: #5F6266;
+  --text-subtle: #8A8D92;
+  --primary: #2B3A55;
+  --primary-hover: #1F2B40;
+  --on-primary: #FFFFFF;
+  --tint: #EEF1F6;
+  --on-tint: #24324A;
+  --focus-ring: rgba(43, 58, 85, 0.35);
+  --error: #A8322A;
+  --error-bg: #FBEDEC;
+  /* Darkens the hero as the next section covers it. */
+  --shade: #1E1F21;
+  /* Neutral shadows, built from the text colour. */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.12);
+  --shadow-nav: 0 12px 32px rgb(0 0 0 / 0.12);
+  --shadow-stack: 0 -20px 60px rgb(30 31 33 / 0.14);
 }
 
-/* Soft dark greys, not pure black. The hero and sidebar stay Brahmaputra blue, and buttons get a brighter blue. */
 [data-theme='dark'] {
   color-scheme: dark;
-  --ink-800: 46 92 158;   /* #2E5C9E */
-  --ink-700: 58 110 165;  /* #3A6EA5 */
-  --ink-500: 96 146 201;  /* #6092C9 */
-  --ink-100: 30 44 66;    /* #1E2C42 */
-  --ink-50: 32 36 45;     /* #20242D */
-  --muga-100: 51 39 15;   /* #33270F */
-  --tea-100: 19 48 30;    /* #13301E */
-  --gamosa-100: 58 28 30; /* #3A1C1E */
-  --page: 15 17 21;       /* #0F1115 */
-  --surface: 23 26 33;    /* #171A21 */
-  --line: 45 50 60;       /* #2D323C */
-  --muted: 167 175 188;   /* #A7AFBC */
-  --body: 233 235 239;    /* #E9EBEF */
-  --text-ink-900: 233 235 239; --text-ink-800: 214 222 235; --text-ink-700: 180 205 235; --text-ink-500: 140 180 225;
-  --text-muga-700: 233 205 126; --text-muga-600: 233 190 90;
-  --text-tea-700: 134 224 170; --text-tea-500: 110 210 155;
-  --text-gamosa-700: 252 165 165; --text-gamosa-500: 248 113 113;
+  --bg: #141518;
+  --surface: #1C1D20;
+  --surface-alt: #232428;
+  --border: #2D2F33;
+  --border-strong: #3A3D42;
+  --text: #E5E5E6;
+  --text-muted: #9C9EA3;
+  --text-subtle: #6F7277;
+  --primary: #9AAED0;
+  --primary-hover: #B0C0DC;
+  --on-primary: #121A2A;
+  --tint: #1F2533;
+  --on-tint: #C3CFE3;
+  --focus-ring: rgba(154, 174, 208, 0.4);
+  --error: #E07A72;
+  --error-bg: #2E1D1C;
+  --shade: #000000;
+  --shadow-card: none;
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-nav: 0 8px 28px rgb(0 0 0 / 0.55);
+  --shadow-stack: 0 -20px 60px rgb(0 0 0 / 0.5);
 }
 
 @layer base {
-  /* scroll-padding keeps a focused field clear of the sticky header. */
-  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 5rem; background-color: rgb(var(--page)); }
-  body {
-    @apply bg-page font-sans text-body antialiased;
-    line-height: 1.6;
-    font-feature-settings: 'cv11', 'ss01';
-  }
-  /* Assamese: Noto Sans Bengali first (covers ৰ U+09F0 and ৱ U+09F1) with a generous line height so matras and
-     stacked conjuncts (ক্ষ জ্ঞ ন্ত্ৰ) never clip. */
-  html[data-lang='as'] body, [lang='as'] {
-    font-family: 'Noto Sans Bengali', 'Inter Variable', system-ui, sans-serif;
-    line-height: 1.8;
-  }
-  h1, h2, h3, h4 { line-height: 1.3; letter-spacing: -0.01em; }
-  html[data-lang='as'] h1, html[data-lang='as'] h2, html[data-lang='as'] h3, html[data-lang='as'] h4 {
-    line-height: 1.55; letter-spacing: 0;
-  }
-  html[data-lang='as'] .font-display { font-family: 'Noto Serif Bengali', 'Fraunces Variable', Georgia, serif; }
-  :focus-visible { outline: 2px solid rgb(var(--muga-500)); outline-offset: 2px; }
-  ::selection { background: rgb(var(--muga-300) / 0.6); }
-}
-
-@layer utilities {
-  .tnum { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
-  .font-display { font-optical-sizing: auto; }
-  /* A restrained gamosa-border stripe: red-white bands with a gold thread, used only as a divider or hero edge. */
-  .gamosa-stripe {
-    background-image: repeating-linear-gradient(90deg,
-      rgb(var(--gamosa-500)) 0 14px, transparent 14px 18px,
-      rgb(var(--muga-500)) 18px 20px, transparent 20px 24px);
-    height: 4px;
-  }
-  /* "Jaapi"-inspired line pattern: concentric arcs, very faint, for the landing hero only. */
-  .jaapi-pattern {
-    background-image: radial-gradient(circle at 50% 120%, transparent 38%, rgb(255 255 255 / 0.05) 38.5%, transparent 39.5%,
-      transparent 52%, rgb(255 255 255 / 0.05) 52.5%, transparent 53.5%, transparent 66%, rgb(255 255 255 / 0.05) 66.5%,
-      transparent 67.5%);
-  }
-  .scrollbar-thin { scrollbar-width: thin; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-}
-
-/* The landing hero's motion graphic. Nearly all of it animates transform and opacity, which stay smooth on low-end
-   phones, and the reduced-motion rule above jumps each animation to its final state. --d is a delay set in the JSX. */
-@layer components {
-  .hero-highlight {
-    background: linear-gradient(90deg, rgb(var(--muga-500)), rgb(var(--muga-300)), rgb(var(--on-dark-50)), rgb(var(--muga-300)), rgb(var(--muga-500))) 0 0 / 200% 100%;
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    -webkit-box-decoration-break: clone; box-decoration-break: clone;
-    animation: hero-shimmer 8s linear infinite;
-  }
-  .hero-glow { position: absolute; border-radius: 9999px; background: radial-gradient(circle, rgb(var(--muga-500) / 0.2), transparent 68%); animation: hero-drift 16s ease-in-out infinite alternate; }
-  .hero-glow-alt { background: radial-gradient(circle, rgb(58 110 165 / 0.32), transparent 68%); animation-duration: 21s; animation-direction: alternate-reverse; }
-  .hero-rise { animation: hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) both; }
-
-  .scene-draw { stroke-dasharray: 100; animation: scene-draw 1.5s ease-out var(--d, 0ms) both; }
-  .scene-run { stroke-dasharray: 7 93; opacity: 0.9; animation: scene-run 4.5s linear 1.6s infinite both; }
-  .scene-run-late { animation-delay: 3.85s; }
-  .scene-wave { animation: scene-wave 5s linear infinite; }
-  .scene-wave-slow { animation-duration: 8s; }
-  .scene-ping { transform-box: fill-box; transform-origin: center; animation: scene-ping 2.8s ease-out var(--d, 0s) infinite; }
-  .scene-pop { animation: scene-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--d, 0ms) both; }
-  .scene-float { animation: scene-float 5s ease-in-out var(--d, 0ms) infinite; }
-  .scene-ring { stroke-dasharray: 82 100; animation: scene-ring 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both; }
-
+  /* scroll-padding keeps focused fields and anchor jumps clear of the floating nav. Lenis reads it too. */
+  html { -webkit-text-size-adjust: 100%; background-color: var(--bg); scroll-padding-top: 90px; }
+  body { @apply bg-canvas font-sans text-fg antialiased; line-height: 1.5; }
+  /* Assamese: Noto Sans Bengali first (covers ৰ U+09F0 and ৱ U+09F1) and a more generous line height for matras. */
+  html[data-lang='as'] body, [lang='as'] { font-family: 'Noto Sans Bengali', 'Inter Variable', system-ui, sans-serif; line-height: 1.8; }
+  h1, h2, h3 { line-height: 1.3; }
+  html[data-lang='as'] h1, html[data-lang='as'] h2, html[data-lang='as'] h3 { line-height: 1.5; }
+  /* One focus ring for every control. The transparent outline still shows in Windows high-contrast mode, where shadows do not.
+     !important because a shadow utility on the control would otherwise replace the ring. */
+  :focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring) !important; }
+  ::selection { background-color: var(--tint); }
   @media (prefers-reduced-motion: reduce) {
-    .scene-run, .scene-ping { display: none; }
+    *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
   }
 }
 
-@keyframes hero-shimmer { to { background-position: -200% 0; } }
-@keyframes hero-drift { from { transform: translate(-6%, -4%) scale(1); } to { transform: translate(8%, 6%) scale(1.15); } }
+/* Page changes fade in. */
+@layer components {
+  .page-enter { animation: page-enter 0.35s ease-out backwards; }
+}
+
+/* Landing page only. Nearly all of this animates transform and opacity, which stay smooth on low-end phones, and the
+   reduced-motion rule above jumps each animation to its final state. --d is a per-element delay set in the JSX.
+   The hero has its own type sizes, outside the app's scale, all landing on whole pixels. */
+@layer components {
+  .hero { text-rendering: optimizeLegibility; font-feature-settings: 'cv11', 'ss01', 'ss03'; }
+  .hero-title { font-size: 44px; line-height: 48px; letter-spacing: -0.035em; font-weight: 500; text-wrap: balance; }
+  .hero-title > span { text-wrap: balance; }
+  @media (min-width: 640px) { .hero-title { font-size: 56px; line-height: 60px; } }
+  @media (min-width: 768px) { .hero-title { font-size: 72px; line-height: 76px; } }
+  @media (min-width: 1024px) { .hero-title { font-size: 88px; line-height: 92px; } }
+  /* Assamese has no italic serif and needs far more line height, so it keeps its own face at a smaller size. */
+  html[data-lang='as'] .hero-title { font-size: 32px; line-height: 48px; letter-spacing: 0; }
+  @media (min-width: 640px) { html[data-lang='as'] .hero-title { font-size: 40px; line-height: 60px; } }
+  @media (min-width: 768px) { html[data-lang='as'] .hero-title { font-size: 48px; line-height: 72px; } }
+  @media (min-width: 1024px) { html[data-lang='as'] .hero-title { font-size: 56px; line-height: 84px; } }
+  /* On shorter screens the headline steps down, so the whole hero still fits and can stay pinned. */
+  @media (min-width: 1024px) and (max-height: 919px) {
+    .hero-title { font-size: 72px; line-height: 76px; }
+    html[data-lang='as'] .hero-title { font-size: 48px; line-height: 72px; }
+  }
+  @media (min-width: 1024px) and (max-height: 839px) {
+    .hero-title { font-size: 56px; line-height: 60px; }
+    html[data-lang='as'] .hero-title { font-size: 40px; line-height: 60px; }
+  }
+  .hero-subtitle { font-size: 16px; line-height: 26px; text-wrap: pretty; }
+  @media (min-width: 640px) { .hero-subtitle { font-size: 18px; line-height: 28px; letter-spacing: -0.005em; } }
+  html[data-lang='as'] .hero-subtitle { line-height: 32px; letter-spacing: 0; }
+  .hero-badge { font-size: 13px; line-height: 20px; font-weight: 500; }
+  /* The badge is 32px tall; this keeps its tap target at the 44px minimum. */
+  .hero-badge::before { content: ''; position: absolute; inset: -6px 0; }
+  .hero-note { font-size: 13px; line-height: 20px; letter-spacing: 0.01em; font-weight: 500; text-wrap: pretty; }
+  .hero-word { display: inline-block; animation: hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) backwards; }
+  /* Doubled so these win over Button's transition-colors utility. */
+  .hero-btn.hero-btn { font-size: 15px; line-height: 20px; letter-spacing: -0.005em; font-weight: 600; transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease; }
+  .hero-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop); }
+  .hero-btn.hero-btn:active { transform: scale(0.98); transition-duration: 0.1s; }
+  .hero-btn-icon, .hero-btn-play { transition: transform 0.2s ease; }
+  .hero-btn:hover .hero-btn-icon { transform: translateX(4px); }
+  .hero-btn:hover .hero-btn-play { transform: scale(1.2); }
+  .hero-cue { animation: hero-rise 0.7s ease 1.6s backwards; }
+  /* What the scroll moves gets its own layer, so the graphics card slides it instead of the browser repainting it:
+     measured at 20 fps without this and 63 fps with it. Only while scrolling: at rest, text stays on the page itself and
+     renders at its sharpest. Dropped again once the hero is fully covered. */
+  .hero-quiet .scroll-layer { will-change: transform, opacity; }
+  .hero-covered .scroll-layer { will-change: auto; }
+  /* At rest the next section sits just below the screen, so its shadow would show as a band along the bottom edge. */
+  :not(.hero-quiet) > .shadow-stack.shadow-stack { box-shadow: none; }
+  /* Once the page leaves the top, the hero's loops rest. */
+  .hero-quiet :is(.journey-light, .journey-glow) { animation-play-state: paused; }
+  /* The scroll hint only appears when there is room for it between the text and the journey. */
+  @media (max-height: 959px) { .hero-indicator.hero-indicator { display: none; } }
+  html[data-lang='as'] .hero-indicator.hero-indicator { display: none; }
+  /* The hero stays pinned while the next section slides over it, only where a whole hero fits on the screen. Below
+     this, or with reduced motion, it scrolls normally, so nothing is ever cut off. */
+  @media (min-width: 1024px) and (min-height: 768px) and (prefers-reduced-motion: no-preference) {
+    .hero-pin.hero-pin { position: sticky; top: 0; height: 100vh; } /* doubled to win over the relative utility */
+  }
+  .hero-highlight { color: var(--primary); font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; font-size: 1.05em; letter-spacing: -0.01em; }
+  html[data-lang='as'] .hero-highlight { font-family: inherit; font-style: normal; font-weight: inherit; font-size: 1em; letter-spacing: 0; }
+  .hero-grid {
+    background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 30%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+    -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%); mask-image: linear-gradient(to bottom, black, transparent 85%);
+  }
+  /* backwards, not both: when these finish they let go completely, so text at rest has no leftover transform to soften it. */
+  .hero-rise { animation: hero-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) backwards; }
+
+  /* A light runs along the path while each step's border fades in as it passes. */
+  .journey-light { animation: journey-light 8s linear 1.8s infinite both; }
+  .journey-glow { opacity: 0; animation: journey-glow 8s ease-in-out var(--d, 0s) infinite both; }
+  @media (prefers-reduced-motion: reduce) { .journey-light, .journey-glow { display: none; } }
+  .journey-bar { animation: journey-bar 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 1.3s both; }
+  .scene-pop { animation: scene-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--d, 0ms) backwards; }
+  .scene-ring { stroke-dasharray: 82 100; animation: scene-ring 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s both; }
+
+  .lift { transition: transform 0.2s ease, border-color 0.2s ease; }
+  .lift:hover { transform: translateY(-4px); border-color: var(--primary); }
+
+}
+
+/* One stroke width for every icon. Outside the layers: the class only appears at runtime, so Tailwind would strip it. */
+.lucide { stroke-width: 1.75; }
+
+@keyframes page-enter { from { opacity: 0; transform: translateY(8px); } }
 @keyframes hero-rise { from { opacity: 0; transform: translateY(18px); } }
-@keyframes scene-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@keyframes scene-run { from { stroke-dashoffset: 7; } to { stroke-dashoffset: -100; } }
-@keyframes scene-wave { to { transform: translateX(60px); } }
-@keyframes scene-ping { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes journey-light { from { transform: translateX(0); } to { transform: translateX(1400px); } }
+@keyframes journey-glow { 0%, 22%, 100% { opacity: 0; } 8% { opacity: 1; } }
+@keyframes journey-bar { from { transform: scaleX(0); } }
 @keyframes scene-pop { from { opacity: 0; transform: translateY(12px) scale(0.85); } }
-@keyframes scene-float { 50% { transform: translateY(-8px); } }
 @keyframes scene-ring { from { stroke-dasharray: 0 100; } }
