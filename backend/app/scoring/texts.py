@@ -79,17 +79,17 @@ def summary_lines(lang: str, total: float, role, components: dict, fixes: list[d
     i = 1 if lang == "as" else 0
     if lang == "as":
         lines = [
-            f"{role.title_as} পদৰ বাবে আপোনাৰ মাৰ্কেট-ফিট স্ক'ৰ 100 ৰ ভিতৰত {total:g}।",
-            f"আটাইতকৈ শক্তিশালী দিশ: {COMPONENT_NAMES[best][i]} ({components[best]['score']:g}/100)।",
-            f"আটাইতকৈ দুৰ্বল দিশ: {COMPONENT_NAMES[worst][i]} ({components[worst]['score']:g}/100)।",
+            f"{role.title_as} পদৰ বাবে আপোনাৰ মাৰ্কেট-ফিট স্ক'ৰ 100 ৰ ভিতৰত {round(total, 1):g}।",
+            f"আটাইতকৈ শক্তিশালী দিশ: {COMPONENT_NAMES[best][i]} ({round(components[best]['score'], 1):g}/100)।",
+            f"আটাইতকৈ দুৰ্বল দিশ: {COMPONENT_NAMES[worst][i]} ({round(components[worst]['score'], 1):g}/100)।",
         ]
         for n, f in enumerate(fixes, 1):
             lines.append(f"{n}. {f['title_as']} (+{f['gain']:g})")
     else:
         lines = [
-            f"Your market-fit score for {role.title_en} is {total:g} out of 100.",
-            f"Strongest area: {COMPONENT_NAMES[best][i]} ({components[best]['score']:g}/100).",
-            f"Weakest area: {COMPONENT_NAMES[worst][i]} ({components[worst]['score']:g}/100).",
+            f"Your market-fit score for {role.title_en} is {round(total, 1):g} out of 100.",
+            f"Strongest area: {COMPONENT_NAMES[best][i]} ({round(components[best]['score'], 1):g}/100).",
+            f"Weakest area: {COMPONENT_NAMES[worst][i]} ({round(components[worst]['score'], 1):g}/100).",
         ]
         for n, f in enumerate(fixes, 1):
             lines.append(f"{n}. {f['title_en']} (+{f['gain']:g})")

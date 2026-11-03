@@ -139,3 +139,41 @@ Choices made without stopping to ask, per the build brief. Newest at the bottom 
 * **D-42 Design system.** Brahmaputra ink, Muga gold, tea green and gamosa red as CSS variables; Inter, Fraunces and
   Noto Sans/Serif Bengali self-hosted; recharts and framer-motion with `prefers-reduced-motion` respected. Gold text
   uses a darker muga-700 so it passes WCAG AA on light surfaces.
+* **D-43 English stays English in an Assamese session.** Latin text in an Assamese session used to be treated as
+  romanized Assamese and transliterated, so "I am a B.Tech student and I know Python" became Assamese-script
+  nonsense, its skills were missed and its score dropped. Now Latin text is English when English function words make
+  up at least 20% of it (two or more) and it has fewer than two romanized-Assamese markers; romanized Assamese
+  ("moi data analyst hobo bisaru") and ambiguous Latin text in an Assamese session are still read as Assamese.
+* **D-44 Resume library.** A student keeps up to 10 resumes (uploads or written profiles), each with a name; exactly
+  one is active (partial unique index) and jobs, counsellor, roadmap and interview read that one. Any resume can be
+  scored for any role (`POST /scores` with `resume_id`) and the library compares resumes scored for the same role.
+  Uploading an identical file again re-activates the stored copy instead of parsing it and calling the LLM again.
+  Deleting a resume deletes its skills and scores; roadmaps built from them keep their plan (`score_id` set to null).
+* **D-45 Faster parsing and scoring, same results.** The skill scan tests only aliases present anywhere in the text
+  (one pass) instead of every alias on every line; skill-name lookups no longer load embeddings; the engine compiles
+  each alias matcher once and copies only the fields a simulated fix changes; the PDF parser decides hidden/visible
+  once per character, skips table detection on pages without ruling lines or boxes, and splits columns in one pass.
+  A before/after snapshot of 140 parser, scan and score outputs is identical.
+* **D-46 FreeHire as a live job source, off by default.** freehire.me aggregates postings from public company career
+  boards behind a public JSON API (canonical skills, city/country codes, seniority, employment type, a "posting
+  reality" freshness signal). Its terms: without an API plan the API is for personal, non-commercial use; showing its
+  postings in a product offered to others, paid or not, needs a plan (API plan USD 29/month on 3 Nov 2026). So
+  `FREEHIRE_ENABLED` defaults to false and `FREEHIRE_API_KEY` carries the plan's token. Postings are imported into
+  `jobs` (source `freehire`, `jobs.meta` for the source facts) so the recommender, fit ring, factors, job detail,
+  scoring against a job, drafts and applications work unchanged. Searches: fresh postings only (`reality=fresh`, 45
+  days), interns/juniors/unspecified seniority, role matched in the TITLE (`q_fields=title`: across the body "software
+  developer" also found CRM and sales jobs), North-East cities first (sent WITHOUT `countries`, which silently drops
+  `cities`), then India. The search role is only a hint: a posting gets it when its title fits. FreeHire's own skill
+  tags are must-haves; text scanning adds only tools and languages when tags exist, never exam subjects or soft skills.
+  Text is neutralised for injected instructions on import. Embeddings are computed in a background task (the e5 model
+  takes 0.1-0.5 s a posting on a laptop CPU); role-matched postings rank with a neutral similarity until then. Job
+  detail re-checks a posting at most every 12 h and marks it closed. Every listing keeps the company's apply link and
+  a link back to FreeHire, and shows a warning when FreeHire flags it as re-posted, mass-posted or falsely fresh.
+* **D-47 Fuzzy skill matching may fix spelling, never swap a word.** pg_trgm similarity alone mapped "data science" to
+  General Science, "financial reporting" to Journalism, "integration testing" to Ethical Hacking and "vendor management"
+  to Event Management (similarities 0.48-0.69, overlapping real typo fixes at 0.56-0.64), and the same function maps
+  the skills the LLM extracts from resumes. A trigram candidate is now accepted only when every word of the term is a
+  close spelling (ratio >= 0.8) of a word of the alias, or the two match with spaces removed.
+* **D-48 Injection patterns allow qualifier words.** "Ignore all previous instructions" was not caught (one optional
+  word was allowed between the verb and "instructions"). Up to four qualifiers are now allowed, and "forget" and
+  "override" join "ignore" and "disregard"; ordinary sentences ("followed all instructions from the client") still pass.

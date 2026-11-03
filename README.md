@@ -15,12 +15,14 @@ Roman to Assamese typing.
 | For students | For placement cells |
 |---|---|
 | Write about yourself (Assamese, English or English letters) or upload PDF/DOCX; skills with the resume line that proves each | Cohort KPIs, readiness by role, top skill gaps, score distribution, consented students only |
+| Resume library: up to 10 named resumes, one active; score any of them for any role and compare | |
 | Role-fit score (same number in both languages), seven weighted parts, top fixes with point gains, skill levels and priorities, market calibration | Students who share: readiness, latest score, top gaps |
 | Roadmap with goal ticks, pace selector, free resources | Post openings; export aggregated CSV (no names) |
 | Readiness dashboard and progress over time | Market data: refresh from the sample corpus, official RSS feeds or a job API, with run history |
 | Careers browse, detail and compare; recommendations for you | AI status dot: model, last answer source, quota, cache mode |
 | Counsellor (streaming, Assamese chips), mock interview | |
 | Jobs with fit ring and factor breakdown; applications board; outreach writer (6 types) | |
+| Live jobs from company career pages via [FreeHire](https://freehire.me) (North-East first, then India): find fresh jobs, paste a job link, ghost-job warnings; off by default (`FREEHIRE_ENABLED`, needs a FreeHire API plan to show to students, see D-46) | Market refresh from FreeHire postings (same switch) |
 
 How every number is calculated: [docs/SCORING.md](docs/SCORING.md).
 
