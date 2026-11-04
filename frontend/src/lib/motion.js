@@ -1,3 +1,7 @@
+// Every duration and easing comes from here, so the app moves in one rhythm.
+export const DURATION = { fast: 120, base: 200, slow: 320, long: 600, score: 1400 }
+export const EASE = { out: [0.22, 1, 0.36, 1], inOut: [0.65, 0, 0.35, 1] }
+
 // Shared motion variants. Entrances only animate opacity, transform and a one-time blur that is removed at rest
 // (transitionEnd: filter none), so text is crisp once it lands. Scroll-linked movement always goes on an outer wrapper
 // and entrance variants on the element inside it, so the two never animate the same property on the same element.

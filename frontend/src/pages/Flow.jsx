@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
 import FileDrop from '../components/FileDrop'
+import { ScoreCalculating } from '../components/ScoreRing'
 import { arrowKeys, Badge, BusyNote, Button, Card, chipClass, Empty, ErrorBox, Field, inputClass, linkClass, Loading, Notice, PageTitle } from '../components/ui'
 
 const LAST_RESULT = 'cs_last_result'
@@ -194,7 +195,19 @@ export function PickRole() {
   const [selected, setSelected] = useState(user?.profile?.target_role_ids?.[0] || null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
-  const roles = useMemo(() => data || [], [data])
+  const { data: live, reload: reloadLive } = useLoad(() => api('/roles/live').catch(() => null), [])
+  const { data: fits } = useLoad(() => api(`/recommendations/roles?cached=true&limit=10&lang=${i18n.language}`).catch(() => null), [i18n.language])
+  // A refresh runs on the server when the data is old: check back once while it finishes.
+  useEffect(() => {
+    if (!live?.refreshing) return undefined
+    const id = setTimeout(reloadLive, 8000)
+    return () => clearTimeout(id)
+  }, [live, reloadLive])
+  const roles = useMemo(() => {
+    const fit = Object.fromEntries((fits?.roles || []).map((r) => [r.id, r.fit]))
+    const rank = (r) => (fit[r.id] || 0) * 0.7 + Math.min(live?.roles?.[r.id]?.openings || 0, 500) * 0.06
+    return [...(data || [])].sort((a, b) => rank(b) - rank(a))
+  }, [data, live, fits])
   const go = async () => {
     setBusy(true); setErr(null)
     try {
@@ -215,6 +228,9 @@ export function PickRole() {
       <Field id="role-q" label={t('role.search')}>
         <AssameseInput id="role-q" value={q} onChange={setQ} translitDefault={false} />
       </Field>
+      {live?.refreshed_at && (
+        <p className="mt-2 text-sm text-muted">{t('role.live_note', { time: new Date(live.refreshed_at).toLocaleTimeString(i18n.language === 'as' ? 'as-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' }) })}{live.stale && ` · ${t('role.live_stale')}`}</p>
+      )}
       <div className="mt-4">
         {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : !roles.length ? <Empty>{t('role.none')}</Empty> : (
           <ul className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('role.title')} onKeyDown={(e) => arrowKeys(e, (el) => setSelected(el.dataset.role))}>
@@ -230,6 +246,13 @@ export function PickRole() {
                   </span>
                   <span className="mt-1 block text-sm text-muted">{i18n.language === 'as' ? r.title_en : r.title_as}</span>
                   <span className="mt-2 inline-block"><Badge tone="slate">{t(`role.families.${r.role_family}`)}</Badge></span>
+                  {live?.roles?.[r.id] && (
+                    <span className="mt-2 block text-sm text-muted">
+                      <span className="font-semibold tabular-nums text-fg">{t('role.live_openings', { n: live.roles[r.id].openings })}</span>
+                      {live.roles[r.id].top_locations.length > 0 && <> · {live.roles[r.id].top_locations.join(', ')}</>}
+                      {live.roles[r.id].top_skills.length > 0 && <span className="block">{live.roles[r.id].top_skills.slice(0, 4).join(', ')}</span>}
+                    </span>
+                  )}
                   {selected === r.id && (r.notes_en || r.notes_as) && (
                     <span className="mt-2 block text-sm text-fg">{i18n.language === 'as' ? r.notes_as : r.notes_en}</span>
                   )}
@@ -241,7 +264,7 @@ export function PickRole() {
       </div>
       <div className="sticky bottom-0 mt-6 space-y-3 border-t border-line bg-canvas/95 py-3">
         <ErrorBox error={err} />
-        {busy && <BusyNote>{t('role.scoring')}</BusyNote>}
+        {busy && <ScoreCalculating />}
         <Button busy={busy} disabled={!selected} className="w-full" onClick={go}>{t('role.score_me')}</Button>
       </div>
     </div>

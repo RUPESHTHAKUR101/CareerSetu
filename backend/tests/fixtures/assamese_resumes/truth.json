@@ -1,0 +1,188 @@
+[
+ {
+  "file": "en_01.txt",
+  "lang": "en",
+  "email": "ankita.bora@example.com",
+  "phone": "9876543210",
+  "degree": "B.Tech",
+  "branch": "Computer Science",
+  "institution": "Dibrugarh University",
+  "year": 2026,
+  "cgpa": 8.4,
+  "skills": [
+   "Python",
+   "SQL",
+   "Git",
+   "Flask"
+  ]
+ },
+ {
+  "file": "en_02.txt",
+  "lang": "en",
+  "email": "rahul.g@example.com",
+  "phone": "9812345678",
+  "degree": "BCA",
+  "branch": null,
+  "institution": "Gauhati University",
+  "year": 2025,
+  "cgpa": 72,
+  "skills": [
+   "Java",
+   "HTML",
+   "CSS",
+   "JavaScript"
+  ]
+ },
+ {
+  "file": "en_03.txt",
+  "lang": "en",
+  "email": "priya@example.com",
+  "phone": "9812345670",
+  "degree": "B.Com",
+  "branch": "Commerce",
+  "institution": "Cotton University",
+  "year": 2024,
+  "cgpa": 7.1,
+  "skills": [
+   "Microsoft Excel",
+   "Tally",
+   "Accounting"
+  ]
+ },
+ {
+  "file": "en_04.txt",
+  "lang": "en",
+  "email": "dhruba.das@example.com",
+  "phone": "7002123456",
+  "degree": "B.Sc",
+  "branch": "Physics",
+  "institution": "Tezpur University",
+  "year": 2026,
+  "cgpa": 9.0,
+  "skills": [
+   "Python",
+   "Data Analysis",
+   "Statistics"
+  ]
+ },
+ {
+  "file": "as_01.txt",
+  "lang": "as",
+  "email": "ankita@example.com",
+  "phone": "9876543210",
+  "degree": "B.Tech",
+  "branch": "Computer Science",
+  "institution": "Dibrugarh University",
+  "year": 2026,
+  "cgpa": 8.4,
+  "skills": [
+   "Python",
+   "SQL"
+  ]
+ },
+ {
+  "file": "as_02.txt",
+  "lang": "as",
+  "email": "rahul@example.com",
+  "phone": "9812345678",
+  "degree": "B.Sc",
+  "branch": null,
+  "institution": "Gauhati University",
+  "year": 2025,
+  "cgpa": null,
+  "skills": [
+   "Python",
+   "Microsoft Excel"
+  ]
+ },
+ {
+  "file": "as_03.txt",
+  "lang": "as",
+  "email": "priya@example.com",
+  "phone": null,
+  "degree": "B.Com",
+  "branch": "Commerce",
+  "institution": "Cotton University",
+  "year": 2024,
+  "cgpa": null,
+  "skills": [
+   "Microsoft Excel"
+  ]
+ },
+ {
+  "file": "as_04.txt",
+  "lang": "as",
+  "email": "dhruba@example.com",
+  "phone": "7002123456",
+  "degree": "B.Tech",
+  "branch": "Information Technology",
+  "institution": "Tezpur University",
+  "year": 2026,
+  "cgpa": null,
+  "skills": [
+   "Java",
+   "Git"
+  ]
+ },
+ {
+  "file": "mixed_01.txt",
+  "lang": "mixed",
+  "email": "ankita.b@example.com",
+  "phone": "9876501234",
+  "degree": "B.Tech",
+  "branch": "Computer Science",
+  "institution": "Dibrugarh University",
+  "year": 2026,
+  "cgpa": 8.0,
+  "skills": [
+   "Python",
+   "SQL",
+   "Power BI"
+  ]
+ },
+ {
+  "file": "mixed_02.txt",
+  "lang": "mixed",
+  "email": "rahul.m@example.com",
+  "phone": "9812340000",
+  "degree": "BCA",
+  "branch": null,
+  "institution": "Gauhati University",
+  "year": 2025,
+  "cgpa": null,
+  "skills": [
+   "Java",
+   "Python"
+  ]
+ },
+ {
+  "file": "mixed_03.txt",
+  "lang": "mixed",
+  "email": "priya.m@example.com",
+  "phone": "9812300000",
+  "degree": "B.Com",
+  "branch": "Commerce",
+  "institution": "Cotton University",
+  "year": 2024,
+  "cgpa": null,
+  "skills": [
+   "Microsoft Excel",
+   "Tally"
+  ]
+ },
+ {
+  "file": "mixed_04.txt",
+  "lang": "mixed",
+  "email": "dhruba.m@example.com",
+  "phone": null,
+  "degree": "B.Sc",
+  "branch": "Physics",
+  "institution": "Tezpur University",
+  "year": 2026,
+  "cgpa": null,
+  "skills": [
+   "Python",
+   "Statistics"
+  ]
+ }
+]

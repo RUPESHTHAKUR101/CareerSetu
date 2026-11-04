@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from ..parsers.text_clean import to_ascii_digits
 from ..scoring import rubric_fallback as rf
 from ..translit.rules import transliterate_word
 
@@ -69,7 +70,7 @@ def _year(text: str) -> int | None:
 
 
 _NUMBERED = re.compile(r"^(\d+):\s?(.*)$")
-_CGPA = re.compile(r"\b(?:c\.?g\.?p\.?a|cpi|s?gpa|grade\s*point)\b[^0-9]{0,12}(\d{1,2}(?:\.\d{1,2})?)\s*(?:/\s*(10|4|5))?", re.I)
+_CGPA = re.compile(r"(?:\b(?:c\.?g\.?p\.?a|cpi|s?gpa|grade\s*point)\b|সি\s*জি\s*পি\s*এ)[^0-9]{0,12}(\d{1,2}(?:\.\d{1,2})?)\s*(?:/\s*(10|4|5))?", re.I)
 _PCT = re.compile(r"(\d{2}(?:\.\d{1,2})?)\s*%")
 _SEM = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*sem(?:ester)?\b|\bsem(?:ester)?\s*[:\-]?\s*(\d{1,2})\b", re.I)
 _BACKLOG = re.compile(r"\b(\d{1,2})\s*(?:active\s*)?backlogs?\b|\bbacklogs?\s*[:\-]?\s*(\d{1,2})\b", re.I)
@@ -119,12 +120,14 @@ def _title_desc(text: str) -> tuple[str, str | None]:
 
 def resume_extract(inputs: dict, lang: str) -> dict:
     """Section-based extraction without AI: every item is a line of the resume (never invented)."""
-    rows = _numbered(inputs.get("lines", []))
+    rows = [(n, to_ascii_digits(t)) for n, t in _numbered(inputs.get("lines", []))]
     text = "\n".join(t for _, t in rows)
     sec = _sectioned(rows)
     edu_rows = sec.get("education") or rows
     edu_text = "\n".join(t for _, t in edu_rows)
     deg, br, inst = _first(DEGREES, edu_text), _first(BRANCHES, edu_text), _first(INSTITUTIONS, edu_text)
+    if deg == "B.Com" and not br:       # the degree itself says the branch
+        br = "Commerce"
     edu_line = next((n for n, t in edu_rows if _first(DEGREES, t) or _first(INSTITUTIONS, t)), None)
     cgpa = scale = None
     cg_line = None

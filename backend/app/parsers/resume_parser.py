@@ -27,7 +27,7 @@ from pathlib import Path
 
 from ..llm.language import detect_lang
 from .sections import contact_facts, detect_sections
-from .text_clean import clean_text
+from .text_clean import clean_text, looks_like_legacy_font
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +97,8 @@ class ResumeParser:
             text, meta = self._docx(file_bytes)
         else:
             text, meta = self._txt(file_bytes), {}
+        if looks_like_legacy_font(text[:MAX_TEXT_CHARS]):
+            raise ParseError("legacy_font", "text is in an old non-Unicode font")
         text = clean_text(text[:MAX_TEXT_CHARS * 2])[:MAX_TEXT_CHARS]
         if len(text.strip()) < 20 and not meta.get("unreadable_reasons"):
             meta.setdefault("unreadable_reasons", []).append("almost no extractable text (scanned image?)")

@@ -204,7 +204,8 @@ def test_the_ai_adds_to_the_engine_field_by_field():
     assert out["full_name"]["value"] == "Rahul Gogoi", "the engine fills what the AI left empty"
     assert out["location"]["value"] == "Dibrugarh", "the AI adds what the engine cannot see"
     edu = out["education"][0]
-    assert edu["degree"] == "Bachelor of Technology" and edu["institution"] == "Dibrugarh University" and edu["branch"] == "Computer Science" and edu["year"] == 2026
+    assert edu["degree"] == "B.Tech", "the canonical form wins"
+    assert edu["institution"] == "Dibrugarh University" and edu["branch"] == "Computer Science" and edu["year"] == 2026
     assert edu["cgpa"] == 8.2, "a figure copied from the resume beats the AI's"
     assert [p["title"] for p in out["projects"]] == ["Library REST API"], "the same project must not appear twice"
     assert out["certifications"][0]["name"] == "NPTEL DBMS", "the AI found none: the engine's stay"

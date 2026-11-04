@@ -18,6 +18,59 @@ export function Latest({ kind }) {
   return <Navigate to={data.resumes.length ? '/role' : '/onboarding'} replace />
 }
 
+// Resume Quality is about the document; the score above is about the role. Every number here is counted from stated rules.
+function QualityCard() {
+  const { t } = useTranslation()
+  const { data } = useLoad(() => api('/resumes/current/quality').catch(() => null), [])
+  if (!data) return null
+  return (
+    <Card>
+      <h2 className="text-xl font-semibold">{t('quality.title')}: <span className="tabular-nums">{num(data.total)}</span>/100</h2>
+      <p className="mb-3 text-sm text-muted">{t('quality.intro')}</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {data.metrics.map((m) => (
+          <div key={m.key}>
+            <Bar label={t(`quality.m_${m.key}`)} value={m.score} weight={m.weight} />
+            <p className="mt-1 text-sm text-muted">{t(`quality.d_${m.key}`)}</p>
+            {m.missing?.length > 0 && <p className="mt-1 text-sm text-fg">{t('quality.fix')}: {m.missing.map((x) => t(`quality.x_${x}`)).join(', ')}</p>}
+            {m.evidence?.[0] && <p className="mt-1 text-sm italic text-muted">“{m.evidence[0]}”</p>}
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+// The figures come from the generated validation report, never written in by hand.
+function ReliabilityCard({ score }) {
+  const { t } = useTranslation()
+  const { data: v } = useLoad(() => api('/scoring/validation').catch(() => null), [])
+  return (
+    <details className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
+      <summary className="cursor-pointer text-xl font-semibold">{t('reliable.title')}</summary>
+      <div className="mt-3 space-y-2 text-sm">
+        <p>{t('reliable.method')}</p>
+        {score.range && <p>{t('reliable.range', { lo: num(score.range[0]), hi: num(score.range[1]) })}</p>}
+        <p className="text-muted">{t('score.config', { v: score.config_version })}</p>
+        {v ? (
+          <>
+            <p className="font-semibold">{t('reliable.tested', { n: v.resumes, date: v.date })}</p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>{t('reliable.spearman', { n: v.spearman })}</li>
+              <li>{t('reliable.accuracy', { n: Math.round(v.band_accuracy * 100) })}</li>
+              <li>{t('reliable.mae', { n: v.mae })}</li>
+              <li>{t('reliable.repeat', { n: v.run_to_run_std })}</li>
+              <li>{t('reliable.lang', { n: v.language_max_difference })}</li>
+              <li>{t('reliable.sens', { a: v.sensitivity_passed, b: v.sensitivity_total })}</li>
+            </ul>
+          </>
+        ) : <p className="text-muted">{t('reliable.none')}</p>}
+        <p className="text-muted">{t('reliable.limits')}</p>
+      </div>
+    </details>
+  )
+}
+
 export function Score() {
   const { id } = useParams()
   const { t, i18n } = useTranslation()
@@ -43,6 +96,8 @@ export function Score() {
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <Card className="flex flex-col items-center gap-3 text-center">
           <ScoreRing value={s.total} />
+          {s.range && <p className="text-sm font-semibold text-fg">{t('score.range', { lo: num(s.range[0]), hi: num(s.range[1]) })}</p>}
+          {s.data_quality && <p className="text-sm text-muted">{t('quality.data', { level: t(`quality.level_${s.data_quality}`) })}</p>}
           <p className="text-sm text-muted">{t('score.same_in_all')}</p>
           {s.hidden_text_found && <Notice tone="warning" className="text-sm">{t('score.hidden_note')}</Notice>}
           <div className="mt-auto w-full space-y-3 pt-2">
@@ -60,6 +115,8 @@ export function Score() {
           </div>
         </Card>
       </div>
+      <QualityCard />
+      <ReliabilityCard score={s} />
       <Card>
         <h2 className="mb-3 text-xl font-semibold">{t('score.fixes')}</h2>
         {s.top_fixes.length ? (

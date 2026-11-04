@@ -25,6 +25,7 @@ MESSAGES: dict[str, tuple[int, str, str]] = {
     "bad_file": (422, "The file could not be read.", "ফাইলটো পঢ়িব পৰা নগ'ল।"),
     "empty_file": (422, "We could not find any text in this file. If it is a scanned image, write about yourself instead.",
                    "এই ফাইলত কোনো লেখা পোৱা নগ'ল। ই স্কেন কৰা ছবি হ'লে, তাৰ সলনি নিজৰ বিষয়ে লিখক।"),
+    "legacy_font": (422, "This file uses an old Assamese font that cannot be read as text. Please save it with a Unicode font, or fill in the form by hand.", "এই ফাইলত পুৰণি অসমীয়া ফণ্ট ব্যৱহাৰ কৰা হৈছে, যাক লেখা হিচাপে পঢ়িব নোৱাৰি। অনুগ্ৰহ কৰি ইউনিক'ড ফণ্টত সাঁচি থওক, বা হাতেৰে ফৰ্ম পূৰণ কৰক।"),
     "too_many_pages": (422, "The file has too many pages for a resume.", "ৰিজিউমৰ বাবে ফাইলটোৰ পৃষ্ঠা বেছি।"),
     "source_disabled": (409, "This job source is switched off.", "এই চাকৰিৰ উৎসটো বন্ধ কৰি ৰখা আছে।"),
     "resume_limit": (409, "You can keep up to 10 resumes. Delete one to add another.",

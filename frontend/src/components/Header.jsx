@@ -212,7 +212,7 @@ export default function Header() {
   // On a computer these sit in the account menu, which the phone menu does not have.
   const phoneAccount = isStudent ? [['/profile', 'nav.profile'], ['/history', 'nav.data']] : []
   const ctaTo = !user ? '/language' : '/start'
-  const ctaLabel = t(!user ? 'landing.cta' : 'nav.continue')
+  const ctaLabel = t(!user ? 'nav.signup' : 'nav.continue')
   // An officer's only page is already in the bar, so a button to it would just repeat it.
   const showCta = !user || isStudent
 
@@ -272,7 +272,7 @@ export default function Header() {
           <div className="hidden lg:block">
             {user
               ? <AccountMenu user={user} onLogout={doLogout} pathname={pathname} />
-              : <Link to="/login" aria-label={t('nav.login')} className={iconBtn}><User className="size-5" aria-hidden="true" /></Link>}
+              : <Link to="/login" className={`${linkCls} px-2 text-on-pill-muted hover:text-on-pill`}>{t('nav.login')}</Link>}
           </div>
           {showCta && <Link to={ctaTo} className={`${cta} h-10 px-5 text-sm lg:px-6 lg:text-[15px] ${scrolled ? '' : 'sm:h-11'}`}>{ctaLabel}</Link>}
           <button type="button" className={`${iconBtn} lg:hidden`} aria-expanded={open} aria-controls="mobile-nav" aria-label={t('nav.menu')} onClick={() => setOpen((o) => !o)}>

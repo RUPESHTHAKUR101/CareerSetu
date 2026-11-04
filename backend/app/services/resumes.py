@@ -61,8 +61,9 @@ def _store(db: Session, user: User, parsed: ParsedResume, *, file_key: str | Non
     return resume
 
 
-# What the engine copies straight from the resume's text. When it finds one of these, it wins over the AI.
-_ENGINE_WINS = ("cgpa", "cgpa_scale", "backlogs")
+# When the engine finds one of these, it wins over the AI: figures are copied straight from the text, and degree, branch and
+# institution come out in one canonical form whichever language the resume is in ("B.Tech", never also "বি.টেক").
+_ENGINE_WINS = ("cgpa", "cgpa_scale", "backlogs", "degree", "branch", "institution")
 _EXTRACT_LISTS = ("projects", "internships", "experience", "certifications", "hackathons", "achievements")
 
 
@@ -139,7 +140,7 @@ def upload(db: Session, user: User, data: bytes, filename: str, label: str | Non
     try:
         parsed = safe_parse(data, filename)
     except ParseError as exc:
-        raise AppError(exc.code if exc.code in ("unsupported_type", "bad_file", "empty_file", "too_many_pages") else "bad_file") from exc
+        raise AppError(exc.code if exc.code in ("unsupported_type", "bad_file", "empty_file", "too_many_pages", "legacy_font") else "bad_file") from exc
     clean_lines = neutralise_lines(parsed.lines)
     if sum(len(ln.strip()) for ln in clean_lines) < 20:   # nothing readable (blank, or a scanned image)
         raise AppError("empty_file")

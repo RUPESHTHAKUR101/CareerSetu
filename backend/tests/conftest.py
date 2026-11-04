@@ -35,5 +35,6 @@ os.environ.setdefault("XLIT_URL", "")
 os.environ.setdefault("REGISTER_RATE_LIMIT_PER_MINUTE", "0")
 os.environ.setdefault("LOGIN_FAILURES_ALLOWED", "0")
 os.environ.setdefault("FORGOT_RATE_LIMIT_PER_MINUTE", "0")
+os.environ.setdefault("ROLE_MARKET_REFRESH_MINUTES", "0")
 if os.environ.get("TEST_DATABASE_URL"):
     os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]

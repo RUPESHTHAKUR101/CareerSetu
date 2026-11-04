@@ -73,6 +73,7 @@ class Settings(BaseSettings):
     # created by the server and limited like registration. Set false to switch demos off.
     demo_accounts_enabled: bool = True
     email_code_minutes: int = 15
+    role_market_refresh_minutes: int = 45   # live demand on the role screen; 0 turns it off
     jobs_refresh_hours: int = 6       # how long fetched FreeHire postings count as fresh for a student's searches
     ai_rate_limit_per_minute: int = 20
     login_failures_allowed: int = 10   # wrong passwords per email in 5 minutes; 0 turns the limit off

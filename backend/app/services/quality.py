@@ -93,6 +93,10 @@ def assess_text(text: str) -> dict:
     return assess_parsed(parse_plain_text(text))
 
 
+def data_quality_of(resume) -> str:
+    return assess_resume(resume)["data_quality"]
+
+
 def assess_resume(resume) -> dict:
     """From a stored resume: its saved reading facts plus its text."""
     p = resume.parsed or {}

@@ -46,6 +46,40 @@ const FEATURE_ICONS = [
   <path key="3" d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />,
 ]
 
+// Small previews built from the app's own styles, with sample values, one for each step.
+function StepVisual({ n }) {
+  const { t } = useTranslation()
+  const shell = 'mt-3 rounded-lg border border-line bg-subtle p-3 text-xs text-muted'
+  return (
+    <div className={shell} aria-hidden="true">
+      {n === 1 && <div className="flex items-center gap-2"><span className="rounded bg-accent px-1.5 py-0.5 font-semibold text-on-accent">PDF</span><span className="h-1.5 flex-1 rounded-full bg-tint"><span className="block h-1.5 w-2/3 rounded-full bg-accent" /></span></div>}
+      {n === 2 && <div className="flex flex-wrap gap-1">{['Python', 'SQL', 'Excel'].map((x) => <span key={x} className="rounded-full border border-line bg-surface px-2 py-0.5 text-fg">{x}</span>)}</div>}
+      {n === 3 && <div className="flex items-center gap-2"><svg viewBox="0 0 36 36" className="size-8 -rotate-90"><circle cx="18" cy="18" r="14" className="stroke-tint" strokeWidth="5" fill="none" /><circle cx="18" cy="18" r="14" className="stroke-accent" strokeWidth="5" fill="none" strokeDasharray="62 88" /></svg><span className="font-semibold tabular-nums text-fg">71/100</span></div>}
+      {n === 4 && <div className="flex gap-1">{[1, 2, 3, 4].map((w) => <span key={w} className={`h-2 flex-1 rounded-full ${w === 1 ? 'bg-accent' : 'bg-tint'}`} />)}</div>}
+      <p className="mt-1.5 opacity-80">{t('landing.sample')}</p>
+    </div>
+  )
+}
+
+// One career path at a time, under the headline. Stops on hover, and stays still for reduced motion.
+const CAREERS = ['data', 'bank', 'apsc', 'tea', 'web', 'teacher']
+function RotatingCareers() {
+  const { t } = useTranslation()
+  const reduce = useReducedMotion()
+  const [i, setI] = useState(0)
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (reduce || paused) return undefined
+    const id = setInterval(() => setI((x) => (x + 1) % CAREERS.length), 2600)
+    return () => clearInterval(id)
+  }, [reduce, paused])
+  return (
+    <p className="mt-3 h-7 overflow-hidden text-base font-semibold text-accent" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <span key={CAREERS[i]} className="rotate-line">{t(`landing.career_${CAREERS[i]}`)}</span>
+    </p>
+  )
+}
+
 export function Landing() {
   const { t, i18n } = useTranslation()
   const { user, demo } = useAuth()
@@ -88,6 +122,7 @@ export function Landing() {
               </motion.span>
             </h1>
             <motion.div style={scroll.subtitle} className="scroll-layer">
+              <RotatingCareers />
               <p className="hero-subtitle hero-rise mt-5 max-w-[520px] text-muted" style={{ '--d': '500ms' }}>{t('landing.subtitle')}</p>
             </motion.div>
             <motion.div style={scroll.actions} className="scroll-layer">
@@ -137,12 +172,15 @@ export function Landing() {
             <Reveal variants={staggered} amount={0.2} className="relative mt-8">
               <motion.div variants={{ hidden: { scaleX: 0 }, show: { scaleX: 1, transition: { duration: 1.2, ease: 'easeOut', delay: 0.2 } } }}
                 className="absolute left-6 right-6 top-6 hidden h-0.5 origin-left bg-accent lg:block" aria-hidden="true" />
+              <motion.div variants={{ hidden: { scaleY: 0 }, show: { scaleY: 1, transition: { duration: 1.2, ease: 'easeOut', delay: 0.2 } } }}
+                className="absolute bottom-6 left-6 top-6 w-0.5 origin-top bg-accent sm:hidden" aria-hidden="true" />
               <ol className="relative grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 {[1, 2, 3, 4].map((n) => (
-                  <motion.li key={n} variants={riseIn}>
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-xl font-bold text-on-accent" aria-hidden="true">{n}</span>
+                  <motion.li key={n} variants={riseIn} tabIndex={0} className="step-card group relative rounded-xl pl-16 outline-none transition-transform duration-200 hover:-translate-y-1 focus-visible:-translate-y-1 sm:pl-0">
+                    <span className="absolute left-0 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-xl font-bold text-on-accent sm:static" aria-hidden="true">{n}</span>
                     <h3 className="mt-3 text-xl font-semibold text-fg">{t(`landing.s${n}_title`)}</h3>
                     <p className="mt-1 text-muted">{t(`landing.s${n}_body`)}</p>
+                    <StepVisual n={n} />
                   </motion.li>
                 ))}
               </ol>

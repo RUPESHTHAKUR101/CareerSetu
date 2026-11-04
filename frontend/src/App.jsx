@@ -1,23 +1,32 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import BackButton from './components/BackButton'
 import Disha from './components/Disha'
 import Footer from './components/Footer'
 import Header from './components/Header'
-import { RequireAuth } from './components/ui'
+import Stepper from './components/Stepper'
+import { Loading, RequireAuth } from './components/ui'
 import { useAuth } from './auth'
 import { jumpToTop, scrollToId, startSmoothScroll } from './smoothScroll'
-import Chat from './pages/Chat'
 import { ConfirmSkills, Onboarding, PickRole, Start } from './pages/Flow'
-import { JobDetail, Jobs } from './pages/Jobs'
-import { History, Officer } from './pages/Other'
 import { ForgotPassword, LanguagePick, Landing, Login, ResetPassword, Signup, VerifyEmail } from './pages/Public'
-import { Dashboard } from './pages/Dashboard'
-import { Explore } from './pages/Explore'
 import { Profile } from './pages/Profile'
-import { SkillGap, SkillGapIndex } from './pages/SkillGap'
-import { Latest, Roadmap, Score } from './pages/Results'
+
+// Loaded when first opened, so the first visit stays fast.
+const page = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
+const Chat = lazy(() => import('./pages/Chat'))
+const JobDetail = page(() => import('./pages/Jobs'), 'JobDetail')
+const Jobs = page(() => import('./pages/Jobs'), 'Jobs')
+const History = page(() => import('./pages/Other'), 'History')
+const Officer = page(() => import('./pages/Other'), 'Officer')
+const Dashboard = page(() => import('./pages/Dashboard'), 'Dashboard')
+const Explore = page(() => import('./pages/Explore'), 'Explore')
+const SkillGap = page(() => import('./pages/SkillGap'), 'SkillGap')
+const SkillGapIndex = page(() => import('./pages/SkillGap'), 'SkillGapIndex')
+const Latest = page(() => import('./pages/Results'), 'Latest')
+const Roadmap = page(() => import('./pages/Results'), 'Roadmap')
+const Score = page(() => import('./pages/Results'), 'Score')
 
 // The browser tab says which page this is. Matched on the first part of the path, so /jobs/123 counts as /jobs.
 const TITLES = { language: 'pick.title', signup: 'auth.signup_title', login: 'auth.login_title', onboarding: 'onboarding.title', confirm: 'confirm.title',
@@ -48,7 +57,9 @@ export default function App() {
       <main id="main" tabIndex={-1} className={pathname === '/' ? '-mt-[68px] focus:outline-none sm:-mt-20' : 'mx-auto max-w-6xl px-4 pb-20 pt-4 focus:outline-none sm:pt-6'}>
         <BackButton />
         {/* The key restarts the fade each time the page changes. */}
+        {user?.role === 'student' && <Stepper />}
         <div key={pathname} className="page-enter">
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/language" element={<LanguagePick />} />
@@ -77,6 +88,7 @@ export default function App() {
           <Route path="/officer" element={<RequireAuth role={['placement_officer', 'admin']}><Officer /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
         </div>
       </main>
       {/* Once, in the root layout, so every page ends with it. Outside <main> and any overflow-hidden wrapper. */}

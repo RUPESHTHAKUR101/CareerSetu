@@ -182,3 +182,50 @@ def test_quality_is_rule_based_repeatable_and_language_neutral():
     m = {x["key"]: x for x in a["metrics"]}
     assert m["impact"]["score"] == 100.0 and m["impact"]["evidence"]
     assert sum(x["weight"] for x in a["metrics"]) == pytest.approx(1.0)
+
+
+def test_assamese_digits_are_read_as_numbers():
+    from app.llm.fallbacks import resume_extract
+    from app.parsers.resume_parser import parse_plain_text
+    assert parse_plain_text("রাহুল rahul@example.com ফোন ৯৮১২৩৪৫৬৭৮ আৰু আন কথাবোৰ ইয়াত আছে").contact["phones"]
+    out = resume_extract({"lines": ["1: শিক্ষা", "2: বি.টেক, কম্পিউটাৰ বিজ্ঞান, ২০২৬, CGPA ৮.৪"]}, "en")
+    assert out["education"][0]["year"] == 2026 and out["education"][0]["cgpa"] == 8.4
+
+
+def test_text_in_an_old_font_is_refused_not_passed_on():
+    from app.parsers.resume_parser import ParseError, ResumeParser
+    garbled = ("AÉÊiÉ ¤ÉÉäÉÉ {ÉÉ`ÉäÉ `ÉÉä®É ¶ÉÉÉÉ ÉÉä ®ÉÉè®É ÉÉÉ ÉÉÉäÉÉ {ÉÉ®ÉÉÉÉ " * 3).encode("utf-8")
+    with pytest.raises(ParseError) as e:
+        ResumeParser().parse(garbled, "cv.txt")
+    assert e.value.code == "legacy_font"
+    assert ResumeParser().parse("মোৰ নাম ৰাহুল। মই কম্পিউটাৰ বিজ্ঞান পঢ়িছো আৰু Python জানো।".encode(), "cv.txt").raw_text
+
+
+class _FakeFreeHire:
+    def search(self, **f):
+        return ([{"title": "Junior Data Analyst", "company": "Acme", "url": "https://x.example/1", "cities": ["guwahati"], "skills": ["sql", "ms-excel"], "enrichment": {"seniority": "junior"}},
+                 {"title": "Director of Data", "company": "Acme", "url": "https://x.example/2", "cities": ["guwahati"], "skills": ["sql"], "enrichment": {}}], {"total": 42})
+
+
+@needs_db
+def test_live_roles_are_counted_from_postings(client):  # noqa: F811
+    from app.core.db import SessionLocal
+    from app.services import role_market
+    with SessionLocal() as db:
+        assert role_market.refresh(db, _FakeFreeHire()) >= 8
+    s = _student(client)
+    out = client.get("/api/v1/roles/live", headers=s["h"]).json()
+    one = next(iter(out["roles"].values()))
+    assert one["openings"] == 42 and one["top_skills"][0] == "sql" and one["top_locations"] == ["guwahati"]
+    assert [x["title"] for x in one["samples"]] == ["Junior Data Analyst"], "senior postings are not shown as samples"
+    assert one["updated_at"]
+
+
+@needs_db
+def test_score_has_a_range_and_data_quality(client):  # noqa: F811
+    s = _student(client)
+    client.post("/api/v1/resumes", headers=s["h"], files={"file": ("cv.pdf", _text_pdf(RESUME_TEXT), "application/pdf")})
+    roles = client.get("/api/v1/roles", headers=s["h"]).json()
+    rid = next(r["id"] for r in roles if r["title_en"] == "Data Analyst")
+    v = client.post("/api/v1/scores", headers=s["h"], json={"role_id": rid, "lang": "en"}).json()
+    assert v["range"][0] <= v["total"] <= v["range"][1] and v["data_quality"] in ("high", "medium", "low")

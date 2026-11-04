@@ -1,0 +1,7 @@
+Synthetic sample
+Dhruba Das
+dhruba.das@example.com, 7002123456
+Education
+B.Sc Physics, Tezpur University, 2026, CGPA 9.0
+Skills
+Python, Data Analysis, Statistics

@@ -1,0 +1,9 @@
+Synthetic sample
+Ankita Bora
+ankita.bora@example.com | +91 9876543210
+Education
+B.Tech in Computer Science, Dibrugarh University, 2026, CGPA 8.4
+Skills
+Python, SQL, Git
+Projects
+Built a library API in Flask

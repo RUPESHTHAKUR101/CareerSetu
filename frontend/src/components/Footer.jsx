@@ -102,6 +102,8 @@ export default function Footer({
   return (
     <footer ref={footerRef} id="footer"
       className="relative z-30 -mt-10 w-full overflow-hidden rounded-t-[32px] border-t border-inverse-border bg-inverse-bg font-sans antialiased sm:rounded-t-[40px] md:rounded-t-[48px]">
+      <motion.span aria-hidden="true" className="absolute inset-x-0 top-0 block h-px origin-left bg-inverse-text/40"
+        initial={{ scaleX: quality === 'reduced' ? 1 : 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} />
       <motion.div variants={v.staggerContainer} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.1 }}
         className="px-6 pt-12 sm:px-10 sm:pt-16 lg:px-14 lg:pt-16 xl:px-20">
         <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-10 lg:flex-row lg:gap-16 xl:gap-20">

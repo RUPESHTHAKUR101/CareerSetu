@@ -20,6 +20,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 async def lifespan(_app: FastAPI):
     from .services.embeddings import warm_up
     warm_up()
+    from .services.role_market import start_scheduler
+    start_scheduler()
     yield
 
 

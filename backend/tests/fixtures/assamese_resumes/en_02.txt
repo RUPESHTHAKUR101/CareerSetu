@@ -1,0 +1,9 @@
+Synthetic sample
+Rahul Gogoi
+rahul.g@example.com
+9812345678
+Education
+BCA, Gauhati University, 2025
+Percentage: 72%
+Technical Skills
+Java, HTML, CSS, JavaScript

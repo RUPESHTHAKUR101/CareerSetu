@@ -1,0 +1,6 @@
+Synthetic sample
+অংকিতা বৰা | ankita.b@example.com | 9876501234
+Education
+B.Tech Computer Science, ডিব্ৰুগড় বিশ্ববিদ্যালয়, 2026, CGPA 8.0
+দক্ষতা
+Python, SQL, Power BI

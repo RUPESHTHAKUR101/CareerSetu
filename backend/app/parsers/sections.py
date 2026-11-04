@@ -6,6 +6,8 @@ Boundary checks avoid `\\b` next to Assamese letters (it does not fire beside th
 """
 from __future__ import annotations
 
+from .text_clean import to_ascii_digits
+
 import re
 
 SECTION_PATTERNS: dict[str, list[str]] = {
@@ -68,6 +70,7 @@ def _first(pattern: re.Pattern, text: str) -> str | None:
 
 
 def contact_facts(text: str) -> dict:
+    text = to_ascii_digits(text)
     return {
         "emails": sorted(set(EMAIL_RE.findall(text)))[:3],
         "phones": sorted(set(PHONE_RE.findall(text)))[:3],

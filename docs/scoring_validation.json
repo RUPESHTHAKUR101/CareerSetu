@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-04",
+  "resumes": 36,
+  "band_accuracy": 0.333,
+  "spearman": 0.962,
+  "mae": 24.9,
+  "run_to_run_std": 0.0,
+  "language_max_difference": 0.0,
+  "sensitivity_passed": 15,
+  "sensitivity_total": 15,
+  "quality_spearman": 1.0,
+  "rubric": "rule-based, no AI"
+}

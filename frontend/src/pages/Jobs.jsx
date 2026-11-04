@@ -10,6 +10,7 @@ import { Badge, BusyNote, Button, ButtonLink, Card, checkboxClass, Empty, ErrorB
 const where = (j) => [j.company, j.location].filter(Boolean).join(' · ')
 
 const SORTS = ['best', 'fit', 'recent']
+const group = (fit) => (fit >= 70 ? 'best' : fit >= 45 ? 'good' : 'stretch')
 
 // Live postings come from FreeHire only. On the first visit the profile's searches run (the server keeps each one for 20
 // minutes); "Fetch live jobs" runs them again now.
@@ -52,7 +53,7 @@ export function Jobs() {
   const lang = i18n.language
   const [assam, setAssam] = useState(false)
   const [kind, setKind] = useState('')
-  const [sort, setSort] = useState('best')
+  const [sort, setSort] = useState('fit')
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
@@ -67,7 +68,7 @@ export function Jobs() {
     api(`/jobs/recommended?${qs}`).then((r) => { if (alive) setWhy({ qs, by: Object.fromEntries(r.jobs.map((x) => [x.id, x.reason])) }) }).catch(() => {})
     return () => { alive = false }
   }, [data, qs])
-  const reset = () => { setQInput(''); setQ(''); setKind(''); setAssam(false); setSort('best'); setPage(1) }
+  const reset = () => { setQInput(''); setQ(''); setKind(''); setAssam(false); setSort('fit'); setPage(1) }
   return (
     <div className="space-y-5">
       <PageTitle title={t('jobs.title')} subtitle={t('jobs.subtitle')} />
@@ -101,8 +102,12 @@ export function Jobs() {
       ) : (<>
         <p className="text-sm text-muted">{t('jobs.count_of', { count: data.jobs.length, total: data.total })}</p>
         <ul className="grid gap-4 md:grid-cols-2">
-          {data.jobs.map((j) => (
-            <li key={j.id}>
+          {data.jobs.map((j, i) => (
+            <li key={j.id} className="contents">
+              {sort !== 'recent' && (i === 0 || group(data.jobs[i - 1].fit) !== group(j.fit)) && (
+                <h2 className="pt-2 text-lg font-semibold text-fg md:col-span-2">{t(`jobs.group_${group(j.fit)}`)}</h2>
+              )}
+              <div>
               <Card className="flex h-full flex-col">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -128,6 +133,7 @@ export function Jobs() {
                   <ButtonLink to={`/jobs/${j.id}`} variant="secondary">{t('jobs.view')}</ButtonLink>
                 </div>
               </Card>
+              </div>
             </li>
           ))}
         </ul>

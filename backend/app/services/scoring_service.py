@@ -6,6 +6,8 @@ explanation_as / explanation_en; the one not yet asked for is written on first G
 """
 from __future__ import annotations
 
+import copy
+
 import uuid
 
 from sqlalchemy import select
@@ -23,6 +25,9 @@ from ..scoring.levels import skill_levels
 from ..scoring.engine import ResumeFacts, ResumeSkill as RS, RoleProfile, RoleSkill as RoleSk, Rubric, ScoringEngine
 from . import market
 from .resumes import current_resume
+
+
+from . import quality  # noqa: E402
 
 
 def latest_config(db: Session, family: str) -> ScoringConfig:
@@ -117,6 +122,19 @@ def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_i
     return "\n".join(summary[lang]), "fallback"
 
 
+def score_range(facts: ResumeFacts, profile: RoleProfile, total: float, lang: str) -> list[float]:
+    """How far the total moves if every judged part (evidence, depth, clarity) were one point lower or higher. The judged
+    parts are the uncertain ones; everything else is counted in code."""
+    def shifted(step: int) -> float:
+        f = copy.copy(facts)
+        r = facts.rubric
+        f.rubric = Rubric(evidence={k: max(0, min(5, v + step)) for k, v in r.evidence.items()}, recency_depth=max(0, min(5, r.recency_depth + step)),
+                          clarity=max(0, min(5, r.clarity + step)), source=r.source)
+        return ScoringEngine().score(f, profile, lang).total
+    low, high = shifted(-1), shifted(1)
+    return [round(min(low, total), 1), round(max(high, total), 1)]
+
+
 def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id: uuid.UUID | None = None,
                  resume_id: uuid.UUID | None = None) -> ResumeScore:
     role = db.get(Role, role_id)
@@ -134,7 +152,7 @@ def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id:
                            "confidence": data["confidence"], "config_version": profile.config_version,
                            "rubric_source": facts.rubric.source, "hidden_text_found": bool(facts.hidden_text),
                            "rubric_evidence": {k: int(v) for k, v in facts.rubric.evidence.items()},
-                           "market_snapshot_id": profile.snapshot_id}
+                           "market_snapshot_id": profile.snapshot_id, "range": score_range(facts, profile, result.total, lang)}
     score = ResumeScore(resume_id=resume.id, role_id=role.id, job_id=job_id, config_id=uuid.UUID(profile.config_id),
                         snapshot_id=uuid.UUID(profile.snapshot_id) if profile.snapshot_id else None,
                         total=result.total, components=components, top_fixes=data["top_fixes"])
@@ -212,6 +230,8 @@ def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None =
     resume = db.get(Resume, score.resume_id)
     return {
         "categories": _category_coverage(db, meta),
+        "range": meta.get("range"), "data_quality": quality.data_quality_of(resume) if resume else None,
+        "config_version": meta.get("config_version"),
         "skill_levels": skill_levels(meta),
         "id": str(score.id), "resume_id": str(score.resume_id), "role_id": str(score.role_id),
         "resume": {"label": resume.label, "file_name": resume.file_name, "source": (resume.parsed or {}).get("source"),

@@ -24,6 +24,7 @@ from ..schemas.api import (
     JobDiscoverIn, JobImportIn, ProgressIn, ResumePatch, RoadmapIn, ScoreIn, SkillsPatch, TranslitAcceptIn, TranslitIn,
 )
 from ..services import agent, quality
+from ..services import role_market as role_market_svc
 from ..services import (
     careers, dashboard as dash_svc, guidance, interview as interview_svc, jobs as job_svc, market as market_svc,
     resumes as resume_svc, scoring_service, skills as skill_svc,
@@ -108,6 +109,12 @@ def search_skills(q: str = Query(min_length=1, max_length=60), db: Session = Dep
 
 
 # ── Roles ───────────────────────────────────────────────────────────────────
+@router.get("/roles/live")
+def roles_live(user: User = Depends(current_user)):
+    """Live openings, places and skills per role, from real postings. Marked stale when it could not be refreshed."""
+    return role_market_svc.view()
+
+
 @router.get("/roles")
 def list_roles(q: str | None = Query(default=None, max_length=80), db: Session = Depends(get_db)):
     stmt = select(Role)
@@ -264,6 +271,13 @@ async def counsellor_upload(file: UploadFile = File(...), content: str = Form(de
         raise AppError("unsupported_type")
     return StreamingResponse(_sse(agent.run(db, user, content, lang if lang in ("as", "en") else None, session_id=session_id, file=(data, name))),
                              media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/scoring/validation")
+def scoring_validation():
+    """The measured results behind the reliability panel, read from the generated report. Null when it has not been run."""
+    path = settings.var_dir.parents[1] / "docs" / "scoring_validation.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 @router.get("/resumes/current/quality")

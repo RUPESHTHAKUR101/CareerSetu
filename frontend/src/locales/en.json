@@ -50,7 +50,7 @@
     "title": "Find the job you are ready for,",
     "title_highlight": "and what to learn next",
     "subtitle": "Upload your resume or write about yourself in Assamese or English. Get a market-fit score, your skill gaps, a week-by-week roadmap and a counsellor who answers in your language.",
-    "cta": "Get started",
+    "cta": "Start the journey",
     "demo": "Start demo",
     "demo_hint": "No sign-up needed. This creates a temporary account, and AI will read whatever you enter in the demo.",
     "demo_name": "Demo Student",
@@ -75,7 +75,14 @@
     "demo_note": "Every job listed comes live from FreeHire. AI answers are labelled when they are an offline summary.",
     "scroll": "Scroll",
     "j_skills": "Your skills",
-    "j_job": "A job that fits you"
+    "j_job": "A job that fits you",
+    "sample": "Sample",
+    "career_data": "Data analyst",
+    "career_bank": "Bank PO",
+    "career_apsc": "APSC",
+    "career_tea": "Tea-estate manager",
+    "career_web": "Web developer",
+    "career_teacher": "School teacher"
   },
   "pick": {
     "title": "Choose your language",
@@ -187,7 +194,10 @@
       "tea": "Tea industry",
       "design": "Design"
     },
-    "none": "No roles match your search. Try another word."
+    "none": "No roles match your search. Try another word.",
+    "live_openings": "{{n}} live openings",
+    "live_note": "Live openings from FreeHire, updated {{time}}",
+    "live_stale": "may be out of date"
   },
   "score": {
     "title": "Your market-fit score",
@@ -209,7 +219,12 @@
     "same_in_all": "The number is the same in every language; only the explanation changes.",
     "hidden_note": "Hidden text was found in your file and ignored. It did not change your score.",
     "config": "Scoring method v{{v}}",
-    "making_roadmap": "Building your roadmap…"
+    "making_roadmap": "Building your roadmap…",
+    "stage_1": "Reading your resume",
+    "stage_2": "Matching your skills",
+    "stage_3": "Scoring",
+    "stage_4": "Finalising",
+    "range": "Likely {{lo}} to {{hi}}"
   },
   "roadmap": {
     "title": "Your roadmap",
@@ -301,7 +316,10 @@
     "f_experience": "Experience",
     "f_education": "Education",
     "f_preference": "Role",
-    "f_location": "Location"
+    "f_location": "Location",
+    "group_best": "Best fit",
+    "group_good": "Good fit",
+    "group_stretch": "Stretch"
   },
   "job": {
     "description": "About the job",
@@ -739,6 +757,46 @@
     "m_ats": "ATS readability",
     "m_impact": "Impact",
     "m_clarity": "Clarity",
-    "m_consistency": "Consistency"
+    "m_consistency": "Consistency",
+    "intro": "How good the resume is as a document. Counted from fixed rules, so the same file always gets the same result.",
+    "fix": "To fix",
+    "d_completeness": "Are your email, phone, education, skills and projects or experience all there?",
+    "d_ats": "Can hiring software read it: clean text, standard sections, no hidden text, no tables?",
+    "d_impact": "The share of your project and work lines that show a number or a result.",
+    "d_clarity": "Do lines start with action words, stay a sensible length, and is the resume 150 to 900 words?",
+    "d_consistency": "No repeated lines, and one date style throughout.",
+    "x_email": "add your email",
+    "x_phone": "add your phone number",
+    "x_education": "add an Education section",
+    "x_skills": "add a Skills section",
+    "x_projects_or_experience": "add projects or experience",
+    "x_readable_text": "use a file with real text",
+    "x_no_hidden_text": "remove hidden text",
+    "x_standard_sections": "use standard section headings",
+    "x_single_layout": "avoid tables in the layout"
+  },
+  "flow": {
+    "label": "Your progress",
+    "profile": "Profile",
+    "roles": "Careers",
+    "score": "Score",
+    "roadmap": "Roadmap",
+    "jobs": "Jobs",
+    "counsellor": "Counsellor",
+    "dashboard": "Dashboard"
+  },
+  "reliable": {
+    "title": "How reliable is this score?",
+    "method": "Skills, evidence and sections are counted in code with fixed weights. The AI only gives small marks for evidence, depth and clarity, and cannot set the total.",
+    "range": "Likely {{lo}} to {{hi}}: where the total would land if those AI marks were one point lower or higher.",
+    "tested": "Tested on {{n}} labelled sample resumes ({{date}})",
+    "spearman": "Rank agreement with the labels: {{n}} (1 is perfect)",
+    "accuracy": "Landed in the labelled band: {{n}}%. The scale runs harsh, so read the order and your gaps, not the number alone.",
+    "mae": "Average distance from the labelled score: {{n}} points",
+    "repeat": "Change between repeated runs: {{n}}",
+    "lang": "Largest difference between English and Assamese: {{n}}",
+    "sens": "Sensitivity checks passed: {{a}} of {{b}} (adding or removing a skill, keyword stuffing, hidden text, typos)",
+    "none": "The validation report has not been generated yet.",
+    "limits": "These are synthetic samples labelled by the team, using rule-based marks. They show the score behaves sensibly, not that it predicts hiring."
   }
 }
