@@ -17,6 +17,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from ..core.config import settings
+from ..llm.language import allow_latin
 from ..models import SkillAlias, SkillTaxonomy
 from ..scoring.match import haystack, tag_test
 from .embeddings import embed_one
@@ -56,6 +57,7 @@ def _aliases(db: Session):
             for a, sid in rows:
                 exact.setdefault(a.strip().lower(), sid)
             _alias_exact = exact
+            allow_latin(a for a, _ in rows)
     return _alias_cache
 
 

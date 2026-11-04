@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import BackButton from './components/BackButton'
+import Disha from './components/Disha'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import { RequireAuth } from './components/ui'
@@ -80,6 +81,7 @@ export default function App() {
       </main>
       {/* Once, in the root layout, so every page ends with it. Outside <main> and any overflow-hidden wrapper. */}
       <Footer ctaHref={user ? '/start' : '/signup'} />
+      <Disha />
     </div>
   )
 }

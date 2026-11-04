@@ -83,6 +83,32 @@ export async function api(path, { method = 'GET', body, form, retry = true, sign
   return data
 }
 
+// One counsellor turn: steps, cards and the answer arrive as server-sent events.
+export async function streamAgent(path, { json, form }, onEvent, signal) {
+  const send = () => fetch(`${BASE}${path}`, {
+    method: 'POST', signal,
+    headers: { Authorization: `Bearer ${tokens.access}`, ...(json ? { 'Content-Type': 'application/json' } : {}) },
+    body: json ? JSON.stringify(json) : form,
+  })
+  let res = await send()
+  if (res.status === 401 && (await refreshTokens())) res = await send()
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let idx
+    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+      const line = buffer.slice(0, idx).split('\n').find((l) => l.startsWith('data: '))
+      buffer = buffer.slice(idx + 2)
+      if (line) onEvent(JSON.parse(line.slice(6)))
+    }
+  }
+}
+
 // POST a chat message and read the server-sent events. onEvent receives {type: 'delta'|'replace'|'done', ...}.
 export async function streamChat(sessionId, content, lang, onEvent) {
   const send = () => fetch(`${BASE}/chat/sessions/${sessionId}/messages`, {

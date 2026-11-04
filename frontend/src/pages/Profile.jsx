@@ -66,7 +66,7 @@ const show = (v, t) => {
 
 // The review screen: nothing is saved until the student ticks what is right and confirms. Uncertain items and values
 // that differ from the profile start unticked, so nothing is overwritten by accident.
-function AutofillReview({ data, profile, onApply, onCancel, busy }) {
+export function AutofillReview({ data, profile, onApply, onCancel, busy }) {
   const { t } = useTranslation()
   const init = useMemo(() => {
     const pick = {}

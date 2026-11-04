@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..core.errors import AppError
 from ..llm import gateway
-from ..llm.language import input_kind
+from ..llm.language import input_kind, output_lang
 from ..models import (
     ChatMessage, ChatSession, ResumeScore, Roadmap, Role, RoleSkill, SkillTaxonomy, StudentProfile, User,
 )
@@ -329,10 +329,10 @@ def ask(db: Session, user: User, session_id: uuid.UUID, question: str, lang: str
     session = db.get(ChatSession, session_id)
     if not session or session.user_id != user.id:
         raise AppError("not_found")
-    lang = lang or session.lang
     question = (question or "").strip()[:2000]
     if not question:
         raise AppError("validation_error", detail="content")
+    lang = output_lang(question, lang or session.lang)     # Assamese input is never answered in English
     kind = input_kind(question, lang)
     converted = transliterate_sentence(db, question) if kind == "romanized_as" else None
     ctx = _context(db, user, lang, session)

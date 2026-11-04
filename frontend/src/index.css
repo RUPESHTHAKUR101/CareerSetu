@@ -86,6 +86,16 @@
   html[data-lang='as'] h1, html[data-lang='as'] h2, html[data-lang='as'] h3 { line-height: 1.5; }
   /* One focus style for every control: the soft ring, plus a solid outline so it is clearly visible (the ring alone is
      below the 3:1 that focus needs). !important because a shadow utility on the control would otherwise replace the ring. */
+  .disha-icon { display: inline-flex; height: 2.5rem; width: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 0.5rem; color: var(--text-muted); transition: background-color 0.2s, color 0.2s; }
+  .disha-icon:hover { background: var(--surface-alt); color: var(--text); }
+  .disha-bot { filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.22)); }
+  .disha-float { display: block; animation: disha-bob 4s ease-in-out infinite; }
+  .disha-eyes { animation: disha-blink 5.5s infinite; transform-origin: 32px 28px; }
+  .disha-caret { animation: disha-caret 1s steps(2) infinite; }
+  @keyframes disha-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes disha-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.08); } }
+  @keyframes disha-caret { 0% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .disha-float, .disha-eyes, .disha-caret { animation: none; } }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring) !important; }
   ::selection { background-color: var(--tint); }
   @media (prefers-reduced-motion: reduce) {

@@ -141,6 +141,13 @@ class ChatSessionIn(BaseModel):
     lang: Lang | None = None
 
 
+class CounsellorIn(_NFC):
+    content: str = Field(min_length=1, max_length=2000)
+    lang: Lang | None = None
+    session_id: str | None = None
+    page: str | None = Field(default=None, max_length=120)
+
+
 class ChatMessageIn(_NFC):
     content: str = Field(min_length=1, max_length=2000)
     lang: Lang | None = None

@@ -12,6 +12,7 @@ export default {
       transparent: 'transparent',
       current: 'currentColor',
       // The palette's own names.
+      'disha-gold': '#C9973B',
       bg: token('bg'),
       surface: token('surface'),
       'surface-alt': token('surface-alt'),

@@ -196,10 +196,45 @@ def assamese_in_english(text: str) -> bool:
     return len(_BLOCK_RE.findall(t)) >= 25 and assamese_ratio(t) > 0.15
 
 
+MIN_ASSAMESE_SHARE = 0.85
+_URLISH = re.compile(r"https?://\S+|www\.\S+|\S+@\S+")
+_USED_LINE = re.compile(r"^\s*(ব্যৱহৃত তথ্য|Used)\s*:.*$", re.M)
+_LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9+#._/-]*")
+_allowed_latin: set[str] = set()
+
+
+def allow_latin(names) -> None:
+    """Skill and tool names may stay in Latin letters inside Assamese text."""
+    for name in names:
+        _allowed_latin.update(w.lower() for w in _LATIN_TOKEN.findall(name or ""))
+
+
+def assamese_share(text: str) -> float:
+    """Assamese-script letters among all letters, leaving out what may stay in Latin: links, skill and tool names,
+    and proper names (written with a capital). 1.0 when there are no letters to judge."""
+    # The closing "data used" line names data fields, not language.
+    t = _URLISH.sub(" ", _USED_LINE.sub(" ", text or ""))
+    assamese = sum(1 for c in t if "\u0980" <= c <= "\u09ff" and unicodedata.category(c).startswith("L"))
+    latin = sum(len(w) for w in _LATIN_TOKEN.findall(t)
+                if not w[0].isupper() and "." not in w and "_" not in w and w.lower() not in _allowed_latin)
+    total = assamese + latin
+    return assamese / total if total else 1.0
+
+
+def output_lang(text: str, ui_lang: str | None) -> str:
+    """The language contract: Assamese script in the input, or an Assamese screen, means an Assamese answer, whatever the
+    switch says. Romanized Assamese counts as Assamese. Otherwise English."""
+    if ui_lang == "as" or _BLOCK_RE.search(text or "") or looks_romanized_assamese(text or ""):
+        return "as"
+    return "en"
+
+
 def language_problem(text: str, lang: str) -> str | None:
     """None when the text follows the chosen language; else 'bengali' | 'english' | 'assamese'."""
     if lang == "as":
         if english_heavy(text):
+            return "english"
+        if len(text or "") >= 40 and assamese_share(text) < MIN_ASSAMESE_SHARE:
             return "english"
         if bengali_drift(text):
             return "bengali"

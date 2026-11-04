@@ -18,10 +18,12 @@ from ..core.errors import AppError
 from ..core.ratelimit import check_ai
 from ..llm.language import detect_lang
 from ..models import Application, ChatSession, Job, OutreachDraft, Resume, ResumeScore, Roadmap, Role, User
+from ..schemas.api import CounsellorIn
 from ..schemas.api import (
     AdminJobIn, ApplicationIn, ChatMessageIn, ChatSessionIn, DraftIn, InterviewFeedbackIn, InterviewQIn, ProfileTextIn,
     JobDiscoverIn, JobImportIn, ProgressIn, ResumePatch, RoadmapIn, ScoreIn, SkillsPatch, TranslitAcceptIn, TranslitIn,
 )
+from ..services import agent, quality
 from ..services import (
     careers, dashboard as dash_svc, guidance, interview as interview_svc, jobs as job_svc, market as market_svc,
     resumes as resume_svc, scoring_service, skills as skill_svc,
@@ -232,6 +234,47 @@ def put_roadmap_progress(roadmap_id: str, body: ProgressIn, user: User = Depends
 
 
 # ── Counsellor chat ─────────────────────────────────────────────────────────
+def _sse(events):
+    for ev in events:
+        yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+
+@router.post("/counsellor/stream")
+def counsellor_stream(body: CounsellorIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    """The counsellor agent: real steps, cards and the answer, as server-sent events."""
+    check_ai(str(user.id))
+    if body.session_id:      # checked before streaming starts, so a bad id gets a normal error answer
+        agent.check_session(db, user, body.session_id)
+    return StreamingResponse(_sse(agent.run(db, user, body.content, body.lang, session_id=body.session_id, page=body.page)),
+                             media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/counsellor/upload")
+async def counsellor_upload(file: UploadFile = File(...), content: str = Form(default="", max_length=2000), lang: str | None = Form(default=None),
+                            session_id: str | None = Form(default=None), user: User = Depends(ai_user), db: Session = Depends(get_db)):
+    """A resume dropped into the chat: same limits as the profile uploader, then the full analysis plan."""
+    check_ai(str(user.id))
+    if session_id:
+        agent.check_session(db, user, session_id)
+    data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
+        raise AppError("file_too_large")
+    name = (file.filename or "resume").replace("\\", "/").split("/")[-1]
+    if not name.lower().endswith((".pdf", ".docx")):
+        raise AppError("unsupported_type")
+    return StreamingResponse(_sse(agent.run(db, user, content, lang if lang in ("as", "en") else None, session_id=session_id, file=(data, name))),
+                             media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/resumes/current/quality")
+def current_quality(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Resume Quality: computed from stated rules, the same on every run and in both languages."""
+    r = resume_svc.current_resume(db, user.id)
+    if not r:
+        raise AppError("no_resume")
+    return quality.assess_resume(r)
+
+
 @router.post("/chat/sessions", status_code=201)
 def new_chat(body: ChatSessionIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
     s = guidance.new_session(db, user, resolve_lang(body.lang, user))

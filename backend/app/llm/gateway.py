@@ -57,7 +57,7 @@ TASKS: dict[str, TaskSpec] = {
     "score_explain": TaskSpec("smart", None, True, 1200),
     # Six-phase roadmap (roadmap_v2.md); the v1 week-by-week prompt stays for old rows only.
     "roadmap": TaskSpec("smart", schemas.RoadmapV2, True, 8000, version="v2"),
-    "counsellor": TaskSpec("smart", None, True, 2000, ("question",), version="v2"),
+    "counsellor": TaskSpec("smart", None, True, 2500, ("question",), version="v3"),
     # Skill-gap explanation, strategy and project ideas (groups and numbers come from code: services/gap.py)
     "skill_gap": TaskSpec("smart", schemas.SkillGapOut, True, 3500),
     # Personalised career recommendations: why, have, missing, learn next, projects, timeline (services/careers.py)
@@ -329,6 +329,9 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
         problem = language_problem(assamese_text_of(task, output), lang)
         if problem:
             drift = True
+            if problem == "english":      # never show English for Assamese: the localized template instead
+                logger.warning("still not Assamese after a retry for task %s: using the template", task)
+                return _fallback(task, inputs, lang, "fallback", "language")
             if problem == "bengali":
                 output = _repair_output(task, output)
             logger.warning("language problem (%s) persisted for task %s", problem, task)
@@ -381,11 +384,17 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
         return
     t0 = time.perf_counter()
     chunks: list[str] = []
+    checked_start = False
     try:
         for piece in provider.stream(build_system(task, lang), build_user(task, inputs), tier=spec.tier,
                                      max_tokens=spec.max_tokens):
             chunks.append(piece)
             yield {"type": "delta", "text": piece}
+            # A wrong-language answer is stopped early and restarted, instead of being read to the end first.
+            if lang == "as" and not checked_start and sum(map(len, chunks)) >= 120:
+                checked_start = True
+                if language_problem("".join(chunks), lang) == "english":
+                    break
     except ProviderError as exc:
         logger.warning("LLM stream %s failed: %s", task, exc)
         _log_call(user_id=user_id, task=task, provider=provider.name, model=model_for(spec.tier), lang=lang,
@@ -405,6 +414,12 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
         if retry:
             text = retry
         problem = language_problem(text, lang)
+        if problem == "english":
+            text = fallbacks.FALLBACKS[task](inputs, lang)
+            _note(task, "fallback")
+            yield {"type": "replace", "text": text}
+            yield {"type": "done", "text": text, "drift_flag": False, "source": "fallback", "error": "language"}
+            return
         if problem:
             drift = True
             if problem == "bengali":
