@@ -28,6 +28,9 @@ def any_user(authorization: str | None = Header(default=None), db: Session = Dep
     user = db.get(User, uuid.UUID(claims["sub"]))
     if not user or user.deleted_at is not None:
         raise AppError("unauthorized")
+    # Logging out or resetting the password ends tokens issued before that moment.
+    if user.tokens_valid_from and claims.get("iat", 0) < int(user.tokens_valid_from.timestamp()):
+        raise AppError("unauthorized")
     return user
 
 

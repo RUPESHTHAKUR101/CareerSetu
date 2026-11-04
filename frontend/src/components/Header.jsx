@@ -209,6 +209,8 @@ export default function Header() {
   const toolsLabel = t(user ? 'nav.my_plan' : 'nav.what_you_get')
   const before = !user ? [['/#features', 'nav.features'], ['/#how', 'nav.how']] : []
   const after = !user ? [] : isStudent ? [['/dashboard', 'nav.dashboard'], ['/chat', 'nav.chat', true], ['/jobs', 'nav.jobs']] : [['/officer', 'nav.dashboard']]
+  // On a computer these sit in the account menu, which the phone menu does not have.
+  const phoneAccount = isStudent ? [['/profile', 'nav.profile'], ['/history', 'nav.data']] : []
   const ctaTo = !user ? '/language' : '/start'
   const ctaLabel = t(!user ? 'landing.cta' : 'nav.continue')
   // An officer's only page is already in the bar, so a button to it would just repeat it.
@@ -308,7 +310,7 @@ export default function Header() {
                   </AnimatePresence>
                 </motion.div>
               )] : []),
-              ...after.map(([to, key, ai]) => (
+              ...[...after, ...phoneAccount].map(([to, key, ai]) => (
                 <motion.div key={to} variants={rowVariants}>
                   <NavLink to={to} onClick={() => setOpen(false)} className={({ isActive }) => `flex min-h-[48px] items-center rounded-2xl px-3 font-semibold transition-colors hover:bg-on-pill/5 ${isActive ? 'text-on-pill' : 'text-on-pill-muted hover:text-on-pill'}`}>
                     {t(key)}{ai && <AiTag />}

@@ -7,20 +7,25 @@ fallback -> rule-based transliteration. Candidates with Assamese ৰ always rank
 from __future__ import annotations
 
 import logging
+import re
 import unicodedata
 
 import httpx
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..core.config import settings
 from ..llm import gateway
 from ..llm.language import ASSAMESE_RA, BENGALI_RA
-from ..models import SkillAlias, SkillTaxonomy, TranslitOverride
+from ..models import SkillAlias, SkillTaxonomy, TranslitAccept, TranslitOverride, User
 from . import rules
 
 logger = logging.getLogger(__name__)
 _xlit_down_until = 0.0
+MIN_STUDENTS_TO_LEARN = 5      # a pair students taught us appears for everyone only once this many have accepted it
+_ASSAMESE_ONLY = re.compile(r"^[\u0980-\u09ff\u200c\u200d ]+$")
+_ROMAN_ONLY = re.compile(r"^[a-z' -]+$")
 
 
 def rank(candidates: list[str]) -> list[str]:
@@ -39,8 +44,11 @@ def rank(candidates: list[str]) -> list[str]:
 def _overrides(db: Session, roman: str) -> list[str]:
     key = roman.lower()
     rows = db.execute(
-        select(TranslitOverride.assamese).where(func.lower(TranslitOverride.roman) == key)
-        .order_by(TranslitOverride.hit_count.desc())
+        select(TranslitOverride.assamese).where(
+            func.lower(TranslitOverride.roman) == key,
+            or_(TranslitOverride.source != "user_accepted", TranslitOverride.hit_count >= MIN_STUDENTS_TO_LEARN))
+        # the reviewed dictionary always comes first
+        .order_by(case((TranslitOverride.source == "user_accepted", 1), else_=0), TranslitOverride.hit_count.desc())
     ).scalars().all()
     skill_rows = db.execute(
         select(SkillTaxonomy.name_as).join(SkillAlias, SkillAlias.skill_id == SkillTaxonomy.id)
@@ -103,15 +111,21 @@ def transliterate_sentence(db: Session, text: str) -> str:
     return re.sub(r"[A-Za-z]+", lambda m: one(m.group(0)), text or "")
 
 
-def record_accept(db: Session, roman: str, assamese: str) -> None:
-    """A student tapped a chip: count it, so accepted pairs grow the override dictionary (spec 12.5 step 5)."""
+def record_accept(db: Session, user: User, roman: str, assamese: str) -> None:
+    """A student tapped a chip: count it, so accepted pairs grow the override dictionary (spec 12.5 step 5). Each student
+    counts once and throwaway demo accounts not at all, so one person cannot put their own text in front of everyone."""
     roman = roman.strip().lower()[:64]
     assamese = unicodedata.normalize("NFC", assamese.strip())[:64]
-    if not roman or not assamese:
+    if not _ROMAN_ONLY.match(roman) or not _ASSAMESE_ONLY.match(assamese) or str(user.email).startswith("demo-"):
         return
-    res = db.execute(update(TranslitOverride).where(func.lower(TranslitOverride.roman) == roman,
-                                                    TranslitOverride.assamese == assamese)
-                     .values(hit_count=TranslitOverride.hit_count + 1))
-    if res.rowcount == 0:
-        db.add(TranslitOverride(roman=roman, assamese=assamese, source="user_accepted", hit_count=1))
+    row = db.execute(select(TranslitOverride).where(func.lower(TranslitOverride.roman) == roman,
+                                                    TranslitOverride.assamese == assamese)).scalars().first()
+    if row is None:
+        row = TranslitOverride(roman=roman, assamese=assamese, source="user_accepted", hit_count=0)
+        db.add(row)
+        db.flush()
+    added = db.execute(insert(TranslitAccept).values(user_id=user.id, override_id=row.id).on_conflict_do_nothing()
+                       .returning(TranslitAccept.user_id)).first()
+    if added:
+        row.hit_count += 1
     db.commit()

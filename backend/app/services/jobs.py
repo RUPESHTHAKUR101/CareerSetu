@@ -112,12 +112,16 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
     fit (shown as the match %) = match_factors: 0.60 skills + 0.10 experience + 0.10 education + 0.10 role + 0.10 place.
     rank (sort=best) = 0.45 fit + 0.25 semantic similarity + 0.10 recency + 0.05 Assam employer + 0.15 same role.
     """
+    from .freehire import too_senior
     from .semantic import transferable
     have, names = _student_skill_ids(db, user)
     prof = db.get(StudentProfile, user.id)
     target = None
     if role_id:
-        target = db.get(Role, uuid.UUID(role_id))
+        try:
+            target = db.get(Role, uuid.UUID(role_id))
+        except ValueError as exc:
+            raise AppError("validation_error", detail="role_id") from exc
     elif prof and prof.target_role_ids:
         target = db.get(Role, prof.target_role_ids[0])
     d = (prof.details if prof else None) or {}
@@ -153,6 +157,8 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
     jobs = {j.id: j for j in db.execute(select(Job).where(Job.id.in_(ids))).scalars()} if ids else {}
     comps = {c.id: c for c in db.execute(select(Company)).scalars()}
     sources = {s.id: s.name for s in db.execute(select(JobSource)).scalars()}
+    # This app is for students and recent graduates. A placement officer's own openings always stay.
+    ids = [i for i in ids if not (sources.get(jobs[i].source_id) == "freehire" and too_senior(jobs[i].title, jobs[i].meta))]
     jskills = _job_skills(db, ids) if ids else {}
     missing_all = {sk["skill_id"] for v in jskills.values() for sk in v if sk["skill_id"] not in have}
     transfer = transferable(db, list(have), list(missing_all)) if have and missing_all else {}
@@ -289,10 +295,14 @@ def post_job(db: Session, officer: User, body: dict) -> dict:
     if db.execute(select(Job).where(Job.dedupe_hash == dedupe)).scalar_one_or_none():
         raise AppError("bad_request", detail="duplicate job")
     from .embeddings import embed
+    try:
+        role_id = uuid.UUID(body["role_id"]) if body.get("role_id") else None
+    except ValueError as exc:
+        raise AppError("validation_error", detail="role_id") from exc
     job = Job(source_id=src.id, company_id=company.id, title=body["title"], location=body.get("location"),
               description=body["description"], lang=body.get("lang", "en"), original_url=body["original_url"],
               dedupe_hash=dedupe, posted_at=datetime.now(UTC), institution_id=officer.institution_id,
-              role_id=uuid.UUID(body["role_id"]) if body.get("role_id") else None,
+              role_id=role_id,
               embedding=embed([f"{body['title']}. {body['description']}"])[0])
     db.add(job)
     db.flush()

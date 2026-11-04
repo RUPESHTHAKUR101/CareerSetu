@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     freehire_base_url: str = "https://freehire.me/api/v1"
     freehire_countries: str = "in"
     freehire_cities: str = "Guwahati,Dibrugarh,Jorhat,Silchar,Tezpur,Shillong"   # North-East first, for Assam students
-    freehire_per_role: int = 20
+    freehire_per_role: int = 50
     freehire_user_agent: str = "career-setu/1.0 (+https://github.com/RUPESHTHAKUR101/CareerSetu)"
 
     cors_origins: str = "http://localhost:5173"
@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     ai_rate_limit_per_minute: int = 20
     login_failures_allowed: int = 10   # wrong passwords per email in 5 minutes; 0 turns the limit off
     register_rate_limit_per_minute: int = 60   # new accounts per address, high enough for a class on one network; 0 turns the limit off
+    forgot_rate_limit_per_minute: int = 10   # password-reset emails per address; 0 turns the limit off
+    demo_account_days: int = 7        # "Start demo" accounts are removed after this long
+    docs_enabled: bool = True         # /docs and /openapi.json; set false on a public server
     max_upload_mb: int = 5
 
     var_dir: Path = BACKEND_DIR / "var"

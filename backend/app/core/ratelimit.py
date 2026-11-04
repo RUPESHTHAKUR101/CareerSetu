@@ -70,17 +70,26 @@ def _count(key: str, window_s: int) -> int:
         return 0 if time.time() - start >= window_s else count
 
 
-def check_login(email: str) -> None:
-    """Refuses further tries after too many wrong passwords for this email. Only failures count (note_login_failure),
-    so someone logging in normally is never slowed down."""
+def check_login(email: str, address: str) -> None:
+    """Refuses further tries after too many wrong passwords for this email FROM THIS ADDRESS, or too many from one address
+    overall. Counting by email alone let anyone lock a student out on purpose. Only failures count, so someone logging
+    in normally is never slowed down."""
     limit = settings.login_failures_allowed
-    if limit and _count(f"login:{email.lower()}", 300) >= limit:
+    if limit and (_count(f"login:{email.lower()}|{address}", 300) >= limit or _count(f"login-from:{address}", 300) >= limit * 5):
         raise AppError("login_limited")
 
 
-def note_login_failure(email: str) -> None:
-    if settings.login_failures_allowed:
-        hit(f"login:{email.lower()}", settings.login_failures_allowed, 300)
+def note_login_failure(email: str, address: str) -> None:
+    limit = settings.login_failures_allowed
+    if limit:
+        hit(f"login:{email.lower()}|{address}", limit, 300)
+        hit(f"login-from:{address}", limit * 5, 300)
+
+
+def check_forgot(address: str) -> None:
+    limit = settings.forgot_rate_limit_per_minute
+    if limit and not hit(f"forgot:{address}", limit):
+        raise AppError("rate_limited")
 
 
 def check_register(address: str) -> None:

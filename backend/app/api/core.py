@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
@@ -48,7 +49,8 @@ async def upload_resume(file: UploadFile = File(...), label: str | None = Form(d
     name = (file.filename or "resume").replace("\\", "/").split("/")[-1]
     if not name.lower().endswith((".pdf", ".docx")):
         raise AppError("unsupported_type")
-    return resume_svc.upload(db, user, data, name, label)
+    # In a worker thread: reading the file and calling the AI take seconds, and everyone else's requests must not wait.
+    return await run_in_threadpool(resume_svc.upload, db, user, data, name, label)
 
 
 @router.post("/profile/from-text", status_code=201)
@@ -285,7 +287,7 @@ def send_message(session_id: str, body: ChatMessageIn, stream: bool = True, user
 # ── Jobs and drafts ─────────────────────────────────────────────────────────
 @router.get("/jobs/recommended")
 def recommended(lang: str | None = None, role_id: str | None = None, location: str | None = None,
-                assam_only: bool = False, limit: int = Query(default=10, ge=1, le=25),
+                assam_only: bool = False, limit: int = Query(default=10, ge=1, le=100),
                 min_fit: float = Query(default=0, ge=0, le=100), max_fit: float = Query(default=100, ge=0, le=100),
                 kind: str | None = Query(default=None, pattern="^(internship|full_time|part_time|contract)$"),
                 source: str | None = Query(default=None, pattern="^(employer|freehire)$"),
@@ -295,7 +297,8 @@ def recommended(lang: str | None = None, role_id: str | None = None, location: s
                 reasons: bool = True, user: User = Depends(ai_user), db: Session = Depends(get_db)):
     """Real postings (FreeHire + the placement cell's own openings) ranked for this student, with search, filters,
     sorting and pagination. Never demo data: with no postings the answer says why (empty_reason)."""
-    check_ai(str(user.id))
+    if reasons:    # only the AI's one-line reasons call the AI: filtering and searching the list must not use up the limit
+        check_ai(str(user.id))
     return job_svc.recommended(db, user, resolve_lang(lang, user), role_id=role_id, location=location,
                                assam_only=assam_only, limit=limit, min_fit=min_fit, max_fit=max_fit, kind=kind,
                                source=source, with_reasons=reasons, q=q, sort=sort, offset=offset)
@@ -427,7 +430,7 @@ def transliterate(body: TranslitIn, user: User = Depends(current_user), db: Sess
 
 @router.post("/transliterate/accept")
 def transliterate_accept(body: TranslitAcceptIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    translit_svc.record_accept(db, body.roman, body.assamese)
+    translit_svc.record_accept(db, user, body.roman, body.assamese)
     return {"ok": True}
 
 

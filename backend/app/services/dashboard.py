@@ -432,7 +432,7 @@ def insights(lang, r, gap, latest, roadmap, prog, market, comp_profile, role) ->
     if latest and latest.top_fixes:
         f = latest.top_fixes[0]
         out.append(_ins("resume_fix", lang, f"/score/{latest.id}", "resume", title=f["title_as" if i else "title_en"],
-                        gain=f["gain"]))
+                        gain=round(f["gain"], 1)))
     if not roadmap:
         out.append(_ins("roadmap", lang, f"/gap/{role.id}", "roadmap"))
     elif prog and prog["current_phase"] and prog["pending"]:

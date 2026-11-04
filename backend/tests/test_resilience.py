@@ -51,7 +51,7 @@ def test_model_lists_are_parsed_in_order(monkeypatch):
     monkeypatch.setattr(settings, "llm_model_fast", "")
     assert providers.models_for("smart") == ["gemini-a", "gemini-b", "gemini-c"]
     assert providers.model_for("smart") == "gemini-a"
-    assert providers.models_for("fast") == [providers.DEFAULT_MODELS["gemini"]["fast"]]
+    assert providers.models_for("fast") == providers.DEFAULT_MODELS["gemini"]["fast"].split(",")
 
 
 def _fake_gemini(monkeypatch, behaviour):

@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 from ..core.deps import audit
 from ..core.errors import AppError
-from ..llm import gateway
+from ..llm import fallbacks, gateway
 from ..llm.language import detect_lang, input_kind
 from ..llm.untrusted import neutralise_lines, numbered, scan
 from ..models import Resume, ResumeScore, ResumeSkill, Role, SkillTaxonomy, StudentProfile, User
-from ..parsers.resume_parser import ParseError, ParsedResume, ResumeParser, parse_plain_text
+from ..parsers.resume_parser import ParseError, ParsedResume, parse_plain_text, safe_parse
 from ..translit.service import transliterate_sentence
 from . import skills as skill_svc
 
@@ -61,6 +61,56 @@ def _store(db: Session, user: User, parsed: ParsedResume, *, file_key: str | Non
     return resume
 
 
+# What the engine copies straight from the resume's text. When it finds one of these, it wins over the AI.
+_ENGINE_WINS = ("cgpa", "cgpa_scale", "backlogs")
+_EXTRACT_LISTS = ("projects", "internships", "experience", "certifications", "hackathons", "achievements")
+
+
+def _ai_answered(result) -> bool:
+    return result.source not in ("fallback", "mock") and isinstance(result.output, dict)
+
+
+def combine_reads(engine: dict, ai: dict | None) -> dict:
+    """One reading of a resume from both readers. The engine always runs and never needs a network, so a resume is read
+    whatever happens to the AI. The AI adds what rules cannot see (project titles, roles, interests, skills in sentences).
+    Field by field: a gap in one is filled by the other, and exact figures come from the engine's literal reading, so an
+    AI slip cannot change a student's CGPA."""
+    if not ai:
+        return engine
+    out = {**engine, **ai, "_offline": False}
+    for key in ("full_name", "location"):
+        out[key] = ai.get(key) or engine.get(key)
+    ai_edu, engine_edu = list(ai.get("education") or []), list(engine.get("education") or [])
+    if ai_edu and engine_edu:
+        first = {**ai_edu[0]}
+        for key, value in engine_edu[0].items():
+            if value is not None and (first.get(key) is None or key in _ENGINE_WINS):
+                first[key] = value
+        out["education"] = [first, *ai_edu[1:]]
+    else:
+        out["education"] = ai_edu or engine_edu
+    for key in _EXTRACT_LISTS:     # one reader's list, not both: the same project in two wordings would appear twice
+        out[key] = ai.get(key) or engine.get(key) or []
+    return out
+
+
+def _read_lines(db: Session, user: User, lines: list[str]) -> tuple[dict, object, list]:
+    """Both readers over a resume's lines: the combined details, the AI's result, and every skill either one found."""
+    rows = numbered(lines)
+    extract = gateway.generate("resume_extract", {"lines": rows}, "en", user_id=str(user.id))
+    ai = extract.output if _ai_answered(extract) else None
+    details = combine_reads(fallbacks.resume_extract({"lines": rows}, "en"), ai)
+    found = skill_svc.merge_extracted(db, lines, (ai or {}).get("skills", []), skill_svc.scan_lines(db, lines))
+    return details, extract, found
+
+
+def _extra(details: dict, extract) -> dict:
+    return {"education": details.get("education", []), "ai_source": extract.source, "ai_error": extract.error,
+            "read_by": ["engine", "ai"] if _ai_answered(extract) else ["engine"],
+            # the structured profile (projects, internships, CGPA ...) for "Let AI build your profile"
+            "profile_extract": {k: v for k, v in details.items() if k != "skills"}}
+
+
 def _flag_untrusted(db: Session, user: User, resume: Resume, parsed: ParsedResume) -> list[str]:
     hits = scan(parsed.raw_text) + [h for t in parsed.hidden_text for h in scan(t)]
     if parsed.hidden_text or hits:
@@ -81,30 +131,37 @@ def upload(db: Session, user: User, data: bytes, filename: str, label: str | Non
         _set_current(db, user.id, same)
         if label:
             same.label = clean_label(label)
+        if same.parsed.get("ai_source") == "fallback":
+            _read_again_with_ai(db, user, same)
         db.commit()
         return resume_view(db, same) | {"warnings": [], "duplicate": True}
     _check_limit(db, user)
     try:
-        parsed = ResumeParser().parse(data, filename)
+        parsed = safe_parse(data, filename)
     except ParseError as exc:
         raise AppError(exc.code if exc.code in ("unsupported_type", "bad_file", "empty_file", "too_many_pages") else "bad_file") from exc
     clean_lines = neutralise_lines(parsed.lines)
     if sum(len(ln.strip()) for ln in clean_lines) < 20:   # nothing readable (blank, or a scanned image)
         raise AppError("empty_file")
-    extract = gateway.generate("resume_extract", {"lines": numbered(clean_lines)}, "en", user_id=str(user.id))
-    llm_skills = extract.output.get("skills", []) if isinstance(extract.output, dict) else []
-    scanned = skill_svc.scan_lines(db, clean_lines)
-    found = skill_svc.merge_extracted(db, clean_lines, llm_skills, scanned)
-    ex = extract.output if isinstance(extract.output, dict) else {}
-    resume = _store(db, user, parsed, file_key=file_key, source="upload", found=found,
-                    extra={"education": ex.get("education", []), "ai_source": extract.source,
-                           "ai_error": extract.error,
-                           # the structured profile (projects, internships, CGPA ...) for "Let AI build your profile"
-                           "profile_extract": {k: v for k, v in ex.items() if k != "skills"}},
+    details, extract, found = _read_lines(db, user, clean_lines)
+    resume = _store(db, user, parsed, file_key=file_key, source="upload", found=found, extra=_extra(details, extract),
                     label=label or _default_label(filename), file_name=filename[-120:])
     hits = _flag_untrusted(db, user, resume, parsed)
     db.commit()
     return resume_view(db, resume) | {"warnings": _warnings(parsed, hits)}
+
+
+def _read_again_with_ai(db: Session, user: User, resume: Resume) -> None:
+    """The AI was unavailable when this file was first uploaded. It may be back: add what it finds now, keeping every
+    skill the student already confirmed or removed from the rest of the list."""
+    details, extract, found = _read_lines(db, user, neutralise_lines(resume.raw_text.split("\n")))
+    if extract.source == "fallback":
+        return
+    have = set(db.execute(select(ResumeSkill.skill_id).where(ResumeSkill.resume_id == resume.id)).scalars())
+    for f in found:
+        if f.skill_id not in have:
+            db.add(ResumeSkill(resume_id=resume.id, skill_id=f.skill_id, evidence_line=f.evidence_line, level=f.level, confirmed=False))
+    resume.parsed = {**resume.parsed, **_extra(details, extract)}
 
 
 def _warnings(parsed: ParsedResume, hits: list[str]) -> list[dict]:
@@ -130,9 +187,12 @@ def from_text(db: Session, user: User, text: str, session_lang: str, label: str 
     converted = transliterate_sentence(db, text) if kind == "romanized_as" else None
     roles = [{"id": str(r.id), "title_en": r.title_en, "title_as": r.title_as} for r in db.execute(select(Role)).scalars()]
     llm_text = text if not converted else f"{text}\n(Assamese script: {converted})"
-    prof = gateway.generate("profile_from_text", {"text": llm_text, "input_kind": kind, "roles": roles}, "en",
-                            user_id=str(user.id))
-    out = prof.output if isinstance(prof.output, dict) else {}
+    inputs = {"text": llm_text, "input_kind": kind, "roles": roles}
+    prof = gateway.generate("profile_from_text", inputs, "en", user_id=str(user.id))
+    # The engine reads the text too, and fills whatever the AI left empty.
+    out = fallbacks.profile_from_text(inputs, "en")
+    if _ai_answered(prof):
+        out.update({k: v for k, v in prof.output.items() if v not in (None, "", [])})
 
     stored_text = converted or text
     parsed = parse_plain_text(stored_text if not converted else f"{stored_text}\n{text}")
@@ -166,6 +226,7 @@ def from_text(db: Session, user: User, text: str, session_lang: str, label: str 
     db.merge(profile)
     resume = _store(db, user, parsed, file_key=None, source="text", found=found,
                     extra={"input_kind": kind, "original_text": text if converted else None, "ai_source": prof.source,
+                           "read_by": ["engine", "ai"] if _ai_answered(prof) else ["engine"],
                            "education": [{"degree": out.get("degree"), "branch": out.get("branch"),
                                           "institution": out.get("institution"), "year": out.get("grad_year")}]},
                     label=label)
@@ -262,6 +323,8 @@ def resume_view(db: Session, resume: Resume) -> dict:
     return {
         "id": str(resume.id), "detected_lang": resume.detected_lang, "source": resume.parsed.get("source"),
         "label": resume.label, "file_name": resume.file_name, "is_current": resume.is_current,
+        "ai_fallback": resume.parsed.get("ai_source") == "fallback",
+        "read_by": resume.parsed.get("read_by") or ["engine"],
         "created_at": resume.created_at.isoformat() if resume.created_at else None,
         "parsed": {k: v for k, v in resume.parsed.items() if k in ("sections", "page_count", "contact", "file_type",
                                                                     "education", "input_kind")},

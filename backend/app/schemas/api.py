@@ -229,6 +229,14 @@ class ProjectItem(_NFC):
     technologies: list[str] = []
     link: str | None = Field(default=None, max_length=300)
 
+    @field_validator("link")
+    @classmethod
+    def _safe_project_link(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if not v:
+            return None
+        return _web_link(v if "://" in v or ":" in v.split("/")[0] else f"https://{v}")   # students often type github.com/me
+
     @field_validator("technologies", mode="after")
     @classmethod
     def _tech(cls, v):

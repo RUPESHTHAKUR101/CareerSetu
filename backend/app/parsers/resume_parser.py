@@ -13,10 +13,17 @@ and returned separately in `hidden_text`, so an instruction smuggled in that way
 from __future__ import annotations
 
 import io
+import json
 import logging
+import os
 import re
+import signal
+import subprocess
+import sys
+import tempfile
 import zipfile
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 from ..llm.language import detect_lang
 from .sections import contact_facts, detect_sections
@@ -29,6 +36,14 @@ _CID_RE = re.compile(r"\(cid:\d+\)")
 _TOFU = "□�"
 MIN_HIDDEN_FONT_PT = 2.0
 MIN_UNMAPPED_GLYPHS = 10
+# A small file can unpack to gigabytes (a "zip bomb"), so limits apply to what is inside, not only the upload's size.
+MAX_DOCX_PART = 25 * 1024 * 1024
+MAX_DOCX_TOTAL = 60 * 1024 * 1024
+MAX_DOCX_ENTRIES = 2000
+MAX_TEXT_CHARS = 120_000       # far beyond any real resume
+PARSE_TIMEOUT_S = 40
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
 
 class ParseError(ValueError):
@@ -78,10 +93,11 @@ class ResumeParser:
         elif ext == "docx":
             if not zipfile.is_zipfile(io.BytesIO(file_bytes)):
                 raise ParseError("bad_file", "not a DOCX")
+            self._check_docx_size(file_bytes)
             text, meta = self._docx(file_bytes)
         else:
             text, meta = self._txt(file_bytes), {}
-        text = clean_text(text)
+        text = clean_text(text[:MAX_TEXT_CHARS * 2])[:MAX_TEXT_CHARS]
         if len(text.strip()) < 20 and not meta.get("unreadable_reasons"):
             meta.setdefault("unreadable_reasons", []).append("almost no extractable text (scanned image?)")
         lines = text.split("\n")
@@ -116,13 +132,56 @@ class ResumeParser:
             return all(float(v) <= 0.03 for v in vals)
         return False
 
-    def _hidden_char(self, ch: dict, width: float, height: float) -> bool:
-        if self._is_white(ch.get("non_stroking_color")):
+    @staticmethod
+    def _is_dark(color) -> bool:
+        """Is this fill colour dark enough for white text on it to be readable?"""
+        if color is None:
+            return True     # the PDF default fill is black
+        try:
+            vals = [float(v) for v in (color if isinstance(color, (list, tuple)) else [color])]
+        except (TypeError, ValueError):
+            return False
+        if len(vals) == 1:
+            return vals[0] < 0.5
+        if len(vals) == 3:
+            return 0.299 * vals[0] + 0.587 * vals[1] + 0.114 * vals[2] < 0.5
+        if len(vals) == 4:  # CMYK
+            return (1 - vals[3]) * (1 - (0.299 * vals[0] + 0.587 * vals[1] + 0.114 * vals[2])) < 0.5
+        return False
+
+    def _fills(self, page) -> list[tuple[float, float, float, float, bool]]:
+        """Filled shapes in drawing order: (x0, top, x1, bottom, is dark)."""
+        return [(float(o["x0"]), float(o["top"]), float(o["x1"]), float(o["bottom"]), self._is_dark(o.get("non_stroking_color")))
+                for o in [*page.rects, *page.curves] if o.get("fill")]
+
+    @staticmethod
+    def _on_dark(ch: dict, fills: list) -> bool:
+        cx, cy = (ch.get("x0", 0) + ch.get("x1", 0)) / 2, (ch.get("top", 0) + ch.get("bottom", 0)) / 2
+        for x0, top, x1, bottom, dark in reversed(fills):      # the last shape drawn is the one on top
+            if x0 <= cx <= x1 and top <= cy <= bottom:
+                return dark
+        return False
+
+    def _hidden_char(self, ch: dict, width: float, height: float, fills: list | None = None) -> bool:
+        # White text is hidden on a white page, but readable on a dark sidebar, which many resume templates use.
+        if self._is_white(ch.get("non_stroking_color")) and not self._on_dark(ch, fills or []):
             return True
         if float(ch.get("size") or 0) < MIN_HIDDEN_FONT_PT:
             return True
         x0, x1, top, bottom = ch.get("x0", 0), ch.get("x1", 0), ch.get("top", 0), ch.get("bottom", 0)
         return x1 < 0 or x0 > width or bottom < 0 or top > height
+
+    @staticmethod
+    def _sidebar_edge(fills: list, width: float, height: float) -> float | None:
+        """x of a coloured sidebar's edge: the clearest sign of two columns, even when the sidebar holds few words."""
+        for x0, top, x1, bottom, _dark in fills:
+            if bottom - top < height * 0.6:
+                continue
+            if x0 <= width * 0.03 and width * 0.15 <= x1 <= width * 0.45:
+                return x1
+            if x1 >= width * 0.97 and width * 0.55 <= x0 <= width * 0.85:
+                return x0
+        return None
 
     @staticmethod
     def _column_split(page) -> float | None:
@@ -174,7 +233,8 @@ class ResumeParser:
                     w, h = float(page.width), float(page.height)
                     # Decide hidden / visible once per character (it was re-tested three times per page).
                     chars = page.chars
-                    hidden_ids = {id(c) for c in chars if self._hidden_char(c, w, h)}
+                    fills = self._fills(page)
+                    hidden_ids = {id(c) for c in chars if self._hidden_char(c, w, h, fills)}
                     hidden_chars = [c for c in chars if id(c) in hidden_ids]
                     visible_chars = [c for c in chars if id(c) not in hidden_ids]
                     visible = page.filter(lambda o: o.get("object_type") != "char" or id(o) not in hidden_ids) \
@@ -185,7 +245,7 @@ class ResumeParser:
                             meta["hidden_text"].append(hidden_page.extract_text() or "".join(c["text"] for c in hidden_chars))
                         except Exception:  # noqa: BLE001
                             meta["hidden_text"].append("".join(c["text"] for c in hidden_chars))
-                    split = self._column_split(visible)
+                    split = self._sidebar_edge(fills, w, h) or self._column_split(visible)
                     if split:
                         left = visible.crop((0, 0, split, h)).extract_text() or ""
                         right = visible.crop((split, 0, w, h)).extract_text() or ""
@@ -231,8 +291,21 @@ class ResumeParser:
             return True
         return False
 
+    @staticmethod
+    def _check_docx_size(data: bytes) -> None:
+        """Refuse a file that would unpack to far more than any resume, before anything is unpacked."""
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                infos = z.infolist()
+        except zipfile.BadZipFile as exc:
+            raise ParseError("bad_file", "not a DOCX") from exc
+        if (len(infos) > MAX_DOCX_ENTRIES or sum(i.file_size for i in infos) > MAX_DOCX_TOTAL
+                or any(i.file_size > MAX_DOCX_PART for i in infos)):
+            raise ParseError("bad_file", "DOCX unpacks to too much data")
+
     def _docx(self, data: bytes) -> tuple[str, dict]:
         from docx import Document
+        from docx.text.run import Run
 
         meta: dict = {"hidden_text": [], "has_tables": False, "has_images": False}
         try:
@@ -240,24 +313,84 @@ class ResumeParser:
         except Exception as exc:  # noqa: BLE001
             raise ParseError("bad_file", f"DOCX could not be read: {type(exc).__name__}") from exc
 
+        def runs_of(el):
+            # Text also sits inside links, tracked insertions and content controls, which paragraph.runs leaves out.
+            for child in el:
+                if child.tag == _W + "r":
+                    yield child
+                elif child.tag in (_W + "hyperlink", _W + "ins", _W + "smartTag", _W + "sdt", _W + "sdtContent", _W + "fldSimple"):
+                    yield from runs_of(child)
+
+        def boxes_of(el):
+            # Word stores a text box twice (modern and fallback): read one copy only.
+            for child in el:
+                if child.tag == _MC_FALLBACK:
+                    continue
+                if child.tag == _W + "txbxContent":
+                    yield child
+                else:
+                    yield from boxes_of(child)
+
         def para_text(p) -> str:
             visible, hidden = [], []
-            for run in p.runs:
+            for r in runs_of(p):
+                run = Run(r, None)
                 (hidden if self._run_hidden(run) else visible).append(run.text)
             if hidden and "".join(hidden).strip():
                 meta["hidden_text"].append("".join(hidden))
-            return "".join(visible) if p.runs else p.text
+            return "".join(visible)
 
-        lines: list[str] = [para_text(p) for p in doc.paragraphs]
-        for table in doc.tables:
+        def table_lines(tbl) -> list[str]:
             meta["has_tables"] = True
-            for row in table.rows:
+            out: list[str] = []
+            for tr in tbl.iterchildren(_W + "tr"):
                 cells = []
-                for cell in row.cells:
-                    cells.append(" ".join(para_text(p) for p in cell.paragraphs).strip())
-                row_text = "  ".join(c for c in dict.fromkeys(cells) if c)
-                if row_text:
-                    lines.append(row_text)
+                for tc in tr.iterchildren(_W + "tc"):
+                    cell: list[str] = []
+                    read(tc, cell)
+                    cells.append([ln.strip() for ln in cell if ln.strip()])
+                if any(len(c) >= 3 for c in cells):
+                    # A table used for page layout: its cells hold whole sections, so keep their lines apart.
+                    for c in cells:
+                        out.extend(c)
+                else:
+                    row_text = "  ".join(c for c in dict.fromkeys(" ".join(x) for x in cells) if c)
+                    if row_text:
+                        out.append(row_text)
+            return out
+
+        def read(parent, out: list[str]) -> None:
+            for el in parent:
+                if el.tag == _W + "p":
+                    out.append(para_text(el))
+                    for box in boxes_of(el):
+                        read(box, out)
+                elif el.tag == _W + "tbl":
+                    out.extend(table_lines(el))
+                elif el.tag == _W + "sdt":
+                    content = el.find(_W + "sdtContent")
+                    if content is not None:
+                        read(content, out)
+
+        def margin_lines(attrs: tuple[str, ...]) -> list[str]:
+            # Contact details are often only in the page header.
+            out: list[str] = []
+            for section in doc.sections:
+                for attr in attrs:
+                    part = getattr(section, attr)
+                    if not part.is_linked_to_previous:
+                        read(part._element, out)
+            return [ln for ln in dict.fromkeys(out) if ln.strip()]
+
+        try:
+            lines: list[str] = margin_lines(("first_page_header", "header", "even_page_header"))
+            read(doc.element.body, lines)
+            lines.extend(margin_lines(("first_page_footer", "footer", "even_page_footer")))
+        except ParseError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("DOCX extraction failed: %s", exc)
+            raise ParseError("bad_file", f"DOCX could not be read: {type(exc).__name__}") from exc
         meta["has_images"] = bool(doc.inline_shapes)
         return "\n".join(lines), meta
 
@@ -270,6 +403,50 @@ class ResumeParser:
             except (UnicodeDecodeError, LookupError):
                 continue
         raise ParseError("bad_file", "cannot decode text file")
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Stop the process and anything it started: on Windows a virtual environment's python.exe is only a launcher, so
+    killing it alone would leave the real parser running."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+    else:
+        os.killpg(proc.pid, signal.SIGKILL)
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def safe_parse(data: bytes, filename: str) -> ParsedResume:
+    """Parse an uploaded file in its own short-lived process. A malicious or broken file can then use up only that
+    process: it is stopped after PARSE_TIMEOUT_S and the API keeps serving everyone else."""
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in ResumeParser.SUPPORTED:
+        raise ParseError("unsupported_type", f"unsupported file type: .{ext}")
+    backend_dir = Path(__file__).resolve().parents[2]
+    # Files, not pipes: a pipe held open by a stuck process would make this function wait forever.
+    with tempfile.TemporaryFile() as stdin, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        stdin.write(data)
+        stdin.seek(0)
+        proc = subprocess.Popen([sys.executable, "-m", "app.parsers.worker", f"resume.{ext}"], stdin=stdin, stdout=stdout, stderr=stderr,
+                                cwd=backend_dir, env={**os.environ, "PYTHONIOENCODING": "utf-8"}, start_new_session=os.name != "nt")
+        try:
+            code = proc.wait(timeout=PARSE_TIMEOUT_S)
+        except subprocess.TimeoutExpired as exc:
+            _kill_tree(proc)
+            logger.warning("resume parsing stopped after %s s", PARSE_TIMEOUT_S)
+            raise ParseError("bad_file", "the file took too long to read") from exc
+        stdout.seek(0)
+        stderr.seek(0)
+        output, errors = stdout.read(), stderr.read()
+    if code != 0:
+        logger.warning("resume parser process failed: %s", errors[-300:].decode("utf-8", "replace"))
+        raise ParseError("bad_file", "the file could not be read")
+    out = json.loads(output.decode("utf-8"))
+    if out.get("error"):
+        raise ParseError(out["error"], out.get("detail") or "")
+    return ParsedResume(**out["parsed"])
 
 
 def parse_plain_text(text: str) -> ParsedResume:

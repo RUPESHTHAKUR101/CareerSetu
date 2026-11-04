@@ -169,7 +169,8 @@
     "confirm": "Confirm and choose a role",
     "warning_hidden": "Hidden or white text in your file was ignored.",
     "warning_injection": "Text that looked like instructions was ignored.",
-    "converted": "We read your text as Assamese:"
+    "converted": "We read your text as Assamese:",
+    "ai_fallback": "Our AI reader is busy, so we used a simpler way to read your resume and may have missed some skills. Please check the list, or upload the same file again later."
   },
   "role": {
     "title": "Choose your target role",
@@ -267,7 +268,7 @@
   },
   "jobs": {
     "title": "Jobs for you",
-    "subtitle": "Ranked against your profile. Sample listings for the demo.",
+    "subtitle": "Ranked against your profile.",
     "fit": "{{n}}% fit",
     "demo": "Demo listing",
     "assam": "Assam",
@@ -281,7 +282,7 @@
     "search": "Search jobs",
     "search_ph": "Title, company or keyword",
     "sort": "Sort by",
-    "sort_best": "Best fit",
+    "sort_best": "Recommended",
     "sort_fit": "Match %",
     "sort_recent": "Newest",
     "none_fetched": "No live jobs yet",

@@ -193,6 +193,31 @@ _RULE = re.compile(r"^[-=_*~\s]{3,}$")
 _BULLET = re.compile(r"^[*\-–]\s+")
 _EMPH = re.compile(r"(?<![\w*])[*_]{1,2}(\S(?:[^*_\n]*?\S)?)[*_]{1,2}(?![\w*])")
 
+# A title that is plainly not for a student or recent graduate (FreeHire also returns postings with no stated seniority).
+_SENIOR_TITLE = re.compile(r"\b(senior|sr\.?|lead|principal|head|director|vice president|vp|avp|svp|chief|cto|ceo|cfo|architect)\b", re.I)
+_MANAGER = re.compile(r"\b(manager|gm|general manager)\b", re.I)
+_MANAGER_OK = re.compile(r"\b(assistant|associate|relationship|trainee|junior)\b", re.I)
+_LEAD_OK = re.compile(r"\blead generation\b", re.I)
+MAX_YEARS_FOR_FRESHERS = 3
+
+
+def too_senior(title: str, meta: dict | None) -> bool:
+    """Does this posting ask for clearly more experience than a student or recent graduate has?"""
+    meta = meta or {}
+    try:
+        if float(meta.get("experience_years_min") or 0) > MAX_YEARS_FOR_FRESHERS:
+            return True
+    except (TypeError, ValueError):
+        pass
+    level = (meta.get("seniority") or "").lower()
+    if level in ("intern", "junior"):
+        return False
+    if level:
+        return True
+    title = _LEAD_OK.sub("", title or "")
+    return bool(_SENIOR_TITLE.search(title) or (_MANAGER.search(title) and not _MANAGER_OK.search(title)))
+
+
 _slug_cache: dict[str, object] = {}
 
 
@@ -409,8 +434,18 @@ def north_east_filters() -> dict:
     return {**f, "cities": settings.freehire_cities}
 
 
+# What to search FreeHire for when a role's own name finds little or the wrong thing. Government exam roles have no job
+# postings of their own, so those students see the nearest graduate-entry jobs.
+ROLE_QUERIES = {"Oil India Graduate Trainee": "graduate engineer trainee", "APSC CCE": "graduate trainee", "SSC CGL": "graduate trainee",
+                "Railway NTPC": "graduate trainee", "Bank PO": "bank officer", "Bank Clerk (IBPS)": "bank associate",
+                "School Teacher (TET / B.Ed)": "teacher", "Tea Estate Assistant Manager": "management trainee",
+                "DevOps / Cloud Engineer": "DevOps", "Customer Support Executive (BPO)": "Customer Support",
+                "Digital Marketing Executive": "Digital Marketing", "QA / Test Engineer": "Test Engineer",
+                "Cybersecurity Analyst": "Security Analyst"}
+
+
 def role_query(role: Role) -> str:
-    return (role.config or {}).get("freehire_q") or role.title_en
+    return (role.config or {}).get("freehire_q") or ROLE_QUERIES.get(role.title_en) or role.title_en
 
 
 _recent: dict[str, float] = {}
@@ -439,7 +474,10 @@ def student_queries(db: Session, user: User) -> list[tuple[str, Role | None]]:
     if not out:
         from . import resumes as resume_svc
         resume = resume_svc.current_resume(db, user.id)
-        if resume:
+        # the roles the AI read from the resume, before falling back to a search on bare skills
+        for title in ((resume.parsed or {}).get("profile_extract") or {}).get("target_roles") or [] if resume else []:
+            add(str(title), None)
+        if resume and not out:
             names = [s["name_en"] for s in resume_svc.resume_view(db, resume)["skills"]
                      if s.get("category") in ("language", "tool", "domain")]
             if names:
@@ -477,6 +515,7 @@ def discover_for_student(db: Session, user: User, client: Client | None = None, 
             errors.append({"query": q, "code": exc.code})
             continue
         raws = ne + [j for j in india if j.get("public_slug") not in {x.get("public_slug") for x in ne}]
+        raws = [j for j in raws if not too_senior(j.get("title") or "", _meta(j))]
         counts = upsert_many(db, raws, role, embed_now=embed_now)
         db.commit()
         _recent[key] = time.time()

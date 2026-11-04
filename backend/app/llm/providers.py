@@ -19,7 +19,7 @@ OPENROUTER_FREE_DEFAULT = "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-
 
 DEFAULT_MODELS = {
     "openrouter": {"fast": OPENROUTER_FREE_DEFAULT, "smart": OPENROUTER_FREE_DEFAULT},
-    "gemini": {"fast": "gemini-2.5-flash", "smart": "gemini-3.6-flash"},
+    "gemini": {"fast": "gemini-3.5-flash-lite,gemini-flash-lite-latest", "smart": "gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash-lite"},
     "anthropic": {"fast": "claude-haiku-5-5", "smart": "claude-opus-5-5"},
 }
 
@@ -75,7 +75,8 @@ class GeminiProvider:
     def __init__(self) -> None:
         from google import genai
         self._genai = genai
-        self._client = genai.Client(api_key=settings.llm_api_key)
+        # A stuck model must not hold a student's upload open: past this time the chain moves on to the next model.
+        self._client = genai.Client(api_key=settings.llm_api_key, http_options={"timeout": settings.llm_timeout_seconds * 1000})
 
     def _config(self, system: str, want_json: bool, tier: str, model: str, max_tokens: int):
         """Gemini 2.5+/3.x think by default and thinking tokens count against max_output_tokens, which cut JSON
@@ -107,6 +108,16 @@ class GeminiProvider:
         import re
         import time
         s = str(exc)
+        if any(k in s for k in ("404", "NOT_FOUND")):      # retired for this key: asking again never helps
+            cls._exhausted_until[model] = time.time() + 86400
+            note_error("gemini", model, exc)
+            logger.warning("gemini %s is not available to this key; skipping it for a day", model)
+            return True
+        if any(k in s for k in ("504", "DEADLINE", "timed out")):   # one wait is enough: try the next model
+            cls._exhausted_until[model] = time.time() + 300
+            note_error("gemini", model, exc)
+            logger.warning("gemini %s timed out; skipping it for 5 minutes", model)
+            return True
         if not any(k in s for k in ("429", "RESOURCE_EXHAUSTED")):
             return False
         m = re.search(r"'retryDelay': '(\d+)s'", s)

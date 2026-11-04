@@ -25,6 +25,10 @@ TRIGRAM_MIN = 0.45
 WORD_MATCH_MIN = 0.8     # a fuzzy match may fix spelling, never swap or drop a word (see _plausible)
 EMBED_MIN = 0.90
 
+# Too general to mean the skill when found in a resume: "Computer Science" is a degree, not the exam subject General Science.
+# Typing the word still finds the skill (exact lookup); only the scan of resume and job text skips it.
+_NOT_ALONE = {"science"}
+
 _alias_cache: list[tuple[str, uuid.UUID, object]] | None = None
 _alias_exact: dict[str, uuid.UUID] = {}
 _lock = threading.Lock()
@@ -46,7 +50,7 @@ def _aliases(db: Session):
         if _alias_cache is None:
             rows = db.execute(select(SkillAlias.alias, SkillAlias.skill_id)).all()
             # longest first so "Power BI" wins over "BI"-like shorter aliases
-            _alias_cache = sorted(((a, sid, tag_test(a)) for a, sid in rows if len(a) >= 2),
+            _alias_cache = sorted(((a, sid, tag_test(a)) for a, sid in rows if len(a) >= 2 and a.lower() not in _NOT_ALONE),
                                   key=lambda t: -len(t[0]))
             exact: dict[str, uuid.UUID] = {}
             for a, sid in rows:

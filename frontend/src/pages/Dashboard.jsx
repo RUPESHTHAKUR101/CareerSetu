@@ -45,7 +45,7 @@ export function Dashboard() {
   const tech = d.technical
   const prog = d.career_progress
   const market = d.market
-  const more = (to, key) => <Link to={to} className="text-sm font-semibold text-accent underline underline-offset-2 hover:text-accent-hover">{t(key)}</Link>
+  const more = (to, key) => <Link to={to} className="inline-block py-2 text-sm font-semibold text-accent underline underline-offset-2 hover:text-accent-hover">{t(key)}</Link>
   return (
     <div className="space-y-5">
       <PageTitle title={t('dash.hello', { name: first })} subtitle={d.role ? t('dash.for_role', { role: d.role.title }) : t('dash.no_role')} />

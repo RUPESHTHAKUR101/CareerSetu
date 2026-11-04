@@ -148,8 +148,9 @@ def resume_extract(inputs: dict, lang: str) -> dict:
 
     name = None
     for n, t in sec.get("header", [])[:3]:
-        if _NAME.match(t.strip()) and "@" not in t:
-            name = {"value": t.strip(), "line": n}
+        first = re.split(r"\s*[|•]\s*", t.strip())[0]      # "Rahul Gogoi | rahul@example.com | 98765 43210"
+        if _NAME.match(first) and "@" not in first:
+            name = {"value": first, "line": n}
             break
 
     def items(key):

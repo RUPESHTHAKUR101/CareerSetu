@@ -129,6 +129,7 @@ export function ConfirmSkills() {
     <div className="mx-auto max-w-3xl">
       <PageTitle title={t('confirm.title')} subtitle={t('confirm.subtitle')} />
       {warnings.map((w) => <Notice key={w.code} tone="warning" className="mb-3">{i18n.language === 'as' ? w.message_as : w.message_en}</Notice>)}
+      {data.ai_fallback && <Notice tone="warning" className="mb-3">{t('confirm.ai_fallback')}</Notice>}
       {last?.converted_text && (
         <Card className="mb-4"><p className="text-sm text-muted">{t('confirm.converted')}</p><p lang="as" className="mt-1 font-as text-xl">{last.converted_text}</p></Card>
       )}

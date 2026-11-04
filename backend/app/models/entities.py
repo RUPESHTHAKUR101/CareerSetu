@@ -54,6 +54,7 @@ class User(Base):
     created_at: Mapped[datetime] = _created()
     deleted_at: Mapped[datetime | None] = mapped_column(TZ)
     email_verified_at: Mapped[datetime | None] = mapped_column(TZ)
+    tokens_valid_from: Mapped[datetime | None] = mapped_column(TZ)
 
 
 class EmailCode(Base):
@@ -378,6 +379,13 @@ class TranslitOverride(Base):
     assamese: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(Text, nullable=False, server_default="curated")
     hit_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+
+
+class TranslitAccept(Base):
+    """Who accepted which pair: one student counts once, however many times they tap it."""
+    __tablename__ = "translit_accepts"
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    override_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("translit_overrides.id", ondelete="CASCADE"), primary_key=True)
 
 
 # ── Ops ─────────────────────────────────────────────────────────────────────

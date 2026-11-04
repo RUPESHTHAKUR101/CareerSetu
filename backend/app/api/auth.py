@@ -2,23 +2,25 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
 from ..core.config import settings
 from ..core.deps import any_user, audit, current_user, latest_consent
 from ..core.errors import AppError
-from ..core.ratelimit import check_login, check_register, note_login_failure
+from ..core.ratelimit import check_forgot, check_login, check_register, note_login_failure
 from ..core.security import (
     create_access_token, create_refresh_token, decode_token, hash_password, hash_token, verify_password,
 )
 from ..models import (
-    Application, ChatSession, Consent, Institution, OutreachDraft, RefreshToken, Resume, ResumeScore, Roadmap, StudentProfile, User,
+    Application, AuditLog, ChatSession, Consent, Institution, OutreachDraft, RefreshToken, Resume, ResumeScore, Roadmap, StudentProfile,
+    User,
 )
 from ..schemas.api import (
     AutofillIn, ConsentIn, DemoIn, ForgotIn, LoginIn, MePatch, ProfileIn, RefreshIn, RegisterIn, ResetIn, VerifyEmailIn,
@@ -27,6 +29,11 @@ from ..services import mailer, profile as profile_svc
 
 router = APIRouter()
 POLICY_VERSION = "2026-11-01"
+_DUMMY_HASH = hash_password("no account has this password")
+
+
+def _address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
 
 
 def _id(value: str, field: str) -> uuid.UUID:
@@ -80,7 +87,7 @@ def _send_code(db: Session, user: User, purpose: str, *, enforce_cooldown: bool 
 
 @router.post("/auth/register", status_code=201)
 def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
-    check_register(request.client.host if request.client else "unknown")
+    check_register(_address(request))
     _check_passwords(body.password, body.confirm_password)
     if str(body.email).lower().endswith("@" + DEMO_DOMAIN):
         raise AppError("validation_error", detail="email")
@@ -93,7 +100,11 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
                 preferred_lang=body.preferred_lang, institution_id=inst_id, role="student",
                 email_verified_at=None if settings.require_email_verification else datetime.now(UTC))
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:     # two sign-ups with one email at the same moment: the database decides
+        db.rollback()
+        raise AppError("email_taken") from exc
     db.add(StudentProfile(user_id=user.id))
     db.add(Consent(user_id=user.id, purpose="ai_processing", granted=body.consent_ai_processing, policy_version=POLICY_VERSION))
     db.add(Consent(user_id=user.id, purpose="share_with_placement_cell", granted=body.consent_share_with_placement_cell,
@@ -108,6 +119,16 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
 DEMO_DOMAIN = "demo.careersetu.in"
 
 
+def _remove_old_demo_accounts(db: Session) -> None:
+    """Keeps "Start demo" from filling the database. Only throwaway accounts on the reserved domain (demo-<random>@...),
+    never the named demo logins. A few at a time, so a visitor never waits for a clean-up."""
+    cutoff = datetime.now(UTC) - timedelta(days=settings.demo_account_days)
+    ids = list(db.execute(select(User.id).where(User.email.like(f"demo-%@{DEMO_DOMAIN}"), User.created_at < cutoff).limit(50)).scalars())
+    if ids:
+        db.execute(delete(AuditLog).where(AuditLog.actor_id.in_(ids)))
+        db.execute(delete(User).where(User.id.in_(ids)))
+
+
 @router.post("/auth/demo", status_code=201)
 def demo_account(body: DemoIn, request: Request, db: Session = Depends(get_db)):
     """A private, temporary student for "Start demo": created here so no password ships in the web app and visitors
@@ -115,7 +136,8 @@ def demo_account(body: DemoIn, request: Request, db: Session = Depends(get_db)):
     import secrets
     if not settings.demo_accounts_enabled:
         raise AppError("forbidden")
-    check_register(request.client.host if request.client else "unknown")
+    check_register(_address(request))
+    _remove_old_demo_accounts(db)
     user = User(email=f"demo-{secrets.token_hex(8)}@{DEMO_DOMAIN}", password_hash=hash_password(secrets.token_urlsafe(24)),
                 full_name=" ".join(body.full_name.split()), preferred_lang=body.preferred_lang, role="student",
                 email_verified_at=datetime.now(UTC))
@@ -147,8 +169,9 @@ def resend_verification(user: User = Depends(any_user), db: Session = Depends(ge
 
 
 @router.post("/auth/forgot-password")
-def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
+def forgot_password(body: ForgotIn, request: Request, db: Session = Depends(get_db)):
     """Always the same answer, so the endpoint cannot be used to find out which emails have accounts."""
+    check_forgot(_address(request))
     user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
     out = {"sent": True, "expires_minutes": settings.email_code_minutes}
     if user and user.deleted_at is None:
@@ -168,8 +191,13 @@ def reset_password(body: ResetIn, db: Session = Depends(get_db)):
     user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
     if not user or user.deleted_at is not None:
         raise AppError("code_invalid")
-    mailer.check_code(db, user, "reset", body.code)
+    try:
+        mailer.check_code(db, user, "reset", body.code)
+    except AppError as exc:
+        # "expired" would reveal that this email has an account: an unknown email gets code_invalid
+        raise AppError("code_invalid" if exc.code == "code_expired" else exc.code) from exc
     user.password_hash = hash_password(body.new_password)
+    user.tokens_valid_from = datetime.now(UTC)
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)   # they proved they own the address
     # every session ends: a reset is often done because the password leaked
@@ -181,11 +209,14 @@ def reset_password(body: ResetIn, db: Session = Depends(get_db)):
 
 
 @router.post("/auth/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
-    check_login(body.email)
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    address = _address(request)
+    check_login(body.email, address)
     user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
-    if not user or user.deleted_at is not None or not verify_password(body.password, user.password_hash):
-        note_login_failure(body.email)
+    # The same slow check either way, so the time taken does not reveal whether this email has an account.
+    password_ok = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
+    if not user or user.deleted_at is not None or not password_ok:
+        note_login_failure(body.email, address)
         raise AppError("invalid_credentials")
     return _tokens(db, user)
 
@@ -220,6 +251,8 @@ def logout(body: RefreshIn, db: Session = Depends(get_db)):
         row = db.get(RefreshToken, hash_token(claims["jti"]))
         if row:
             db.execute(update(RefreshToken).where(RefreshToken.family == row.family).values(revoked_at=datetime.now(UTC)))
+            # Access tokens already issued stop too. Another device simply renews its own with its refresh token.
+            db.execute(update(User).where(User.id == row.user_id).values(tokens_valid_from=datetime.now(UTC)))
             db.commit()
     except jwt.InvalidTokenError:
         pass
@@ -264,6 +297,8 @@ def profile_autofill(body: AutofillIn, user: User = Depends(current_user), db: S
 @router.patch("/me")
 def patch_me(body: MePatch, user: User = Depends(any_user), db: Session = Depends(get_db)):
     data = body.model_dump(exclude_unset=True)
+    if settings.require_email_verification and user.email_verified_at is None and set(data) - {"preferred_lang"}:
+        raise AppError("email_unverified")     # before verifying, only the language can change
     if "full_name" in data and data["full_name"]:
         user.full_name = data["full_name"].strip()
     if data.get("preferred_lang"):
