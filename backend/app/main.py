@@ -118,7 +118,7 @@ def health():
             c.execute(text("SELECT 1"))
     except Exception:  # noqa: BLE001
         db_ok = False
-    from .llm import demo_cache, gateway, providers
+    from .llm import budget, demo_cache, gateway, providers
     skipped = providers.GeminiProvider.skipped() if settings.llm_provider == "gemini" else {}
     two_keys = settings.llm_provider == "gemini" and bool(settings.llm_api_key_guidance)
     chains = {t: providers.models_for(t) for t in ("fast", "smart")} if settings.llm_enabled else {}
@@ -128,6 +128,7 @@ def health():
             "llm": {
                 "models": chains, "active_model": active, "separate_parsing_key": two_keys,
                 "openrouter": settings.openrouter_enabled,
+                "budget": budget.status() if settings.llm_provider == "anthropic" else None,
                 "quota": {"skipped_models": skipped, "hints": providers.STATUS["quota_hints"]},
                 "last_error": providers.STATUS["last_error"],
                 "demo_cache": {"mode": settings.demo_cache_mode,

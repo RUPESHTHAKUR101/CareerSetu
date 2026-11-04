@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     llm_model_fast: str = ""
     llm_model_smart: str = ""
     llm_timeout_seconds: int = 60
+    # Spending cap for Claude, in US dollars. Can be lowered here, never raised past budget.HARD_CEILING_USD.
+    llm_budget_usd: float = 9.50
     # OpenRouter (OpenAI-compatible, free models). Primary provider when LLM_PROVIDER=openrouter; otherwise an optional
     # last-resort fallback used only when the key is set. OPENROUTER_MODELS is an ordered, comma-separated chain.
     openrouter_api_key: str = ""
@@ -109,8 +111,8 @@ class Settings(BaseSettings):
 
     @property
     def openrouter_enabled(self) -> bool:
-        """OpenRouter as the secondary (fallback) provider behind Gemini/Claude."""
-        return bool(self.openrouter_api_key) and self.llm_provider not in ("mock", "openrouter")
+        """OpenRouter as the secondary (fallback) provider behind Gemini. Never behind Claude, which runs Sonnet only."""
+        return bool(self.openrouter_api_key) and self.llm_provider not in ("mock", "openrouter", "anthropic")
 
     @property
     def demo_cache_mode(self) -> str:

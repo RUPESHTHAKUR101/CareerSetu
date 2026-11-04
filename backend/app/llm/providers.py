@@ -6,10 +6,12 @@ Swapping the model provider changes this module, not the app (spec 12).
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from ..core.config import settings
+from . import budget
 
 logger = logging.getLogger(__name__)
 
@@ -20,8 +22,11 @@ OPENROUTER_FREE_DEFAULT = "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-
 DEFAULT_MODELS = {
     "openrouter": {"fast": OPENROUTER_FREE_DEFAULT, "smart": OPENROUTER_FREE_DEFAULT},
     "gemini": {"fast": "gemini-3.5-flash-lite,gemini-flash-lite-latest", "smart": "gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash-lite"},
-    "anthropic": {"fast": "claude-haiku-5-5", "smart": "claude-opus-5-5"},
+    "anthropic": {"fast": "claude-sonnet-5-5", "smart": "claude-sonnet-5-5"},
 }
+
+# The only Claude model this app may call. LLM_MODEL_FAST / LLM_MODEL_SMART cannot change it.
+CLAUDE_MODEL = "claude-sonnet-5-5"
 
 
 class ProviderError(RuntimeError):
@@ -38,6 +43,8 @@ class Completion:
 
 def models_for(tier: str) -> list[str]:
     """The ordered model chain for a tier: LLM_MODEL_FAST / LLM_MODEL_SMART accept "a,b,c"."""
+    if settings.llm_provider == "anthropic":
+        return [CLAUDE_MODEL]
     configured = settings.llm_model_fast if tier == "fast" else settings.llm_model_smart
     if not configured and settings.llm_provider == "openrouter":
         configured = settings.openrouter_models
@@ -205,77 +212,105 @@ class GeminiProvider:
 
 
 class AnthropicProvider:
-    """Claude via the official SDK. No temperature (rejected by current models); depth via output_config.effort."""
+    """Claude Sonnet 5.5 and nothing else, behind the spending cap in budget.py. No temperature (rejected by the model) and
+    no server-side fallback (it would answer from another model). The SDK's own retries are off: each try here reserves
+    its own cost, so a retry can never spend money the cap has not counted."""
 
     name = "anthropic"
+    RETRY_SECONDS = 1.5
 
     def __init__(self) -> None:
         import anthropic
         self._anthropic = anthropic
-        self._client = anthropic.Anthropic(api_key=settings.llm_api_key, timeout=float(settings.llm_timeout_seconds))
+        self._client = anthropic.Anthropic(api_key=settings.llm_api_key, timeout=float(settings.llm_timeout_seconds), max_retries=0)
 
     @staticmethod
-    def _extra(model: str, tier: str) -> dict:
-        body: dict = {"output_config": {"effort": "low" if tier == "fast" else "medium"}}
-        headers: dict = {}
-        if model.startswith("claude-opus-5") or model.startswith("claude-fable-5"):
-            # Server-side refusal fallback (routes a declined request to another model inside the same call).
-            body["fallbacks"] = "default"
-            headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
-        return {"extra_body": body, "extra_headers": headers}
+    def _extra(tier: str) -> dict:
+        # between_tools is this model's lowest thinking setting: the tokens paid for go to the answer.
+        return {"extra_body": {"thinking": {"type": "between_tools"},
+                               "output_config": {"effort": "low" if tier == "fast" else "medium"}}}
 
     @staticmethod
     def _busy(exc: Exception) -> bool:
-        code = getattr(exc, "status_code", None)
-        return code in (429, 500, 503, 529) or exc.__class__.__name__ == "APIConnectionError"
+        return getattr(exc, "status_code", None) in (429, 500, 503, 529)
+
+    @staticmethod
+    def _reserve(system: str, user: str, max_tokens: int) -> float:
+        amount = budget.worst_case_usd(system, user, max_tokens)
+        if not budget.reserve(amount):
+            note_error("anthropic", CLAUDE_MODEL, "spending cap reached, AI call not sent")
+            raise ProviderError("anthropic: spending cap reached, AI call not sent")
+        return amount
 
     def complete(self, system: str, user: str, *, tier: str, want_json: bool, max_tokens: int) -> Completion:
         if want_json:
             system = system + "\n\nReturn only one JSON object. No prose, no markdown fences."
         last: Exception | None = None
-        for model in models_for(tier):
+        for attempt in range(2):
+            reserved = self._reserve(system, user, max_tokens)
             try:
-                resp = self._client.messages.create(
-                    model=model, max_tokens=max_tokens, system=system,
-                    messages=[{"role": "user", "content": user}], **self._extra(model, tier),
-                )
-            except (self._anthropic.APIStatusError, self._anthropic.APIConnectionError) as exc:
+                # Streamed even here: the timeout then limits silence, not the length of a long Assamese answer.
+                with self._client.messages.stream(
+                    model=CLAUDE_MODEL, max_tokens=max_tokens, system=system,
+                    messages=[{"role": "user", "content": user}], **self._extra(tier),
+                ) as stream:
+                    resp = stream.get_final_message()
+            except self._anthropic.APIStatusError as exc:
+                budget.settle(reserved, 0.0)     # the API answered with an error: nothing was generated
                 last = exc
-                note_error("anthropic", model, exc)
-                if self._busy(exc):
+                note_error("anthropic", CLAUDE_MODEL, exc)
+                if attempt == 0 and self._busy(exc):
+                    time.sleep(self.RETRY_SECONDS)
                     continue
                 break
+            except Exception as exc:  # noqa: BLE001 - a connection dropped mid-answer arrives as a raw transport error
+                last = exc                       # the real cost is unknown, so the worst case stays counted
+                note_error("anthropic", CLAUDE_MODEL, exc)
+                if attempt == 0 and not isinstance(exc, self._anthropic.APITimeoutError):
+                    time.sleep(self.RETRY_SECONDS)
+                    continue
+                break
+            budget.settle(reserved, budget.actual_usd(resp.usage))
             if resp.stop_reason == "refusal":
                 raise ProviderError("anthropic refusal")
-            note_success("anthropic", model)
+            note_success("anthropic", CLAUDE_MODEL)
             text = "".join(b.text for b in resp.content if b.type == "text")
-            return Completion(text=text, model=model, input_tokens=resp.usage.input_tokens,
+            return Completion(text=text, model=CLAUDE_MODEL, input_tokens=resp.usage.input_tokens,
                               output_tokens=resp.usage.output_tokens)
-        raise ProviderError(f"anthropic: {type(last).__name__ if last else 'no model'}: {str(last)[:200] if last else ''}")
+        raise ProviderError(f"anthropic: {type(last).__name__}: {str(last)[:200]}")
 
     def stream(self, system: str, user: str, *, tier: str, max_tokens: int) -> Iterator[str]:
-        last: Exception | None = None
-        for model in models_for(tier):
+        for attempt in range(2):
+            reserved = self._reserve(system, user, max_tokens)
             started = False
             try:
                 with self._client.messages.stream(
-                    model=model, max_tokens=max_tokens, system=system,
-                    messages=[{"role": "user", "content": user}], **self._extra(model, tier),
+                    model=CLAUDE_MODEL, max_tokens=max_tokens, system=system,
+                    messages=[{"role": "user", "content": user}], **self._extra(tier),
                 ) as stream:
                     for text in stream.text_stream:
                         started = True
                         yield text
                     final = stream.get_final_message()
-                    if final.stop_reason == "refusal":
-                        raise ProviderError("anthropic refusal")
-                note_success("anthropic", model)
-                return
-            except (self._anthropic.APIStatusError, self._anthropic.APIConnectionError) as exc:
-                last = exc
-                note_error("anthropic", model, exc)
-                if started or not self._busy(exc):
-                    break
-        raise ProviderError(f"anthropic stream: {type(last).__name__ if last else 'no model'}: {str(last)[:200] if last else ''}")
+            except self._anthropic.APIStatusError as exc:
+                if not started:
+                    budget.settle(reserved, 0.0)
+                note_error("anthropic", CLAUDE_MODEL, exc)
+                if attempt == 0 and not started and self._busy(exc):
+                    time.sleep(self.RETRY_SECONDS)
+                    continue
+                raise ProviderError(f"anthropic stream: {type(exc).__name__}: {str(exc)[:200]}") from exc
+            except Exception as exc:  # noqa: BLE001 - a connection dropped mid-answer arrives as a raw transport error
+                note_error("anthropic", CLAUDE_MODEL, exc)    # the real cost is unknown, so the worst case stays counted
+                if attempt == 0 and not started and not isinstance(exc, self._anthropic.APITimeoutError):
+                    time.sleep(self.RETRY_SECONDS)
+                    continue     # never splice two answers together: only retried before any text went out
+                raise ProviderError(f"anthropic stream: {type(exc).__name__}: {str(exc)[:200]}") from exc
+            budget.settle(reserved, budget.actual_usd(final.usage))
+            if final.stop_reason == "refusal":
+                raise ProviderError("anthropic refusal")
+            note_success("anthropic", CLAUDE_MODEL)
+            return
 
 
 class OpenRouterProvider:
