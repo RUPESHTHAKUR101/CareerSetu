@@ -73,19 +73,6 @@ class ConsentIn(BaseModel):
 class ProfileTextIn(_NFC):
     text: str = Field(min_length=5, max_length=4000)
     lang: Lang | None = None
-    label: str | None = Field(default=None, max_length=80)
-
-
-class JobDiscoverIn(BaseModel):
-    kind: str | None = Field(default=None, pattern="^(internship|full_time|part_time|contract)$")
-
-
-class JobImportIn(BaseModel):
-    url: str = Field(min_length=4, max_length=500)
-
-
-class ResumePatch(_NFC):
-    label: str | None = Field(default=None, max_length=80)
 
 
 class SkillItem(_NFC):

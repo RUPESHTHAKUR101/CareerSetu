@@ -167,36 +167,13 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
     resumes = db.execute(select(Resume).where(Resume.user_id == user.id)).scalars().all()
     rids = [r.id for r in resumes]
     scores = db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(rids))).scalars().all() if rids else []
-    from ..models import ChatMessage, ResumeSkill, SkillTaxonomy
-    skills: dict = {}
-    if rids:
-        for rs, name in db.execute(select(ResumeSkill, SkillTaxonomy.name_en).join(
-                SkillTaxonomy, SkillTaxonomy.id == ResumeSkill.skill_id).where(ResumeSkill.resume_id.in_(rids))).all():
-            skills.setdefault(rs.resume_id, []).append({"skill": name, "evidence_line": rs.evidence_line,
-                                                        "level": rs.level, "confirmed": rs.confirmed})
-    sessions = db.execute(select(ChatSession).where(ChatSession.user_id == user.id)).scalars().all()
-    messages: dict = {}
-    if sessions:
-        for m in db.execute(select(ChatMessage).where(ChatMessage.session_id.in_([s.id for s in sessions]))
-                            .order_by(ChatMessage.id)).scalars():
-            messages.setdefault(m.session_id, []).append({"sender": m.sender, "content": m.content, "lang": m.lang,
-                                                          "created_at": m.created_at.isoformat() if m.created_at else None})
     out = {
         "user": me_view(db, user),
-        "resumes": [{"id": str(r.id), "label": r.label, "file_name": r.file_name, "is_current": r.is_current,
-                     "created_at": r.created_at.isoformat(), "raw_text": r.raw_text, "skills": skills.get(r.id, [])}
-                    for r in resumes],
-        "scores": [{"id": str(s.id), "resume_id": str(s.resume_id), "role_id": str(s.role_id), "total": float(s.total),
-                    "created_at": s.created_at.isoformat() if s.created_at else None} for s in scores],
+        "resumes": [{"id": str(r.id), "created_at": r.created_at.isoformat(), "raw_text": r.raw_text} for r in resumes],
+        "scores": [{"id": str(s.id), "role_id": str(s.role_id), "total": float(s.total)} for s in scores],
         "roadmaps": [{"id": str(r.id), "lang": r.lang, "plan": r.plan}
                      for r in db.execute(select(Roadmap).where(Roadmap.user_id == user.id)).scalars()],
-        "chat_sessions": [{"id": str(s.id), "lang": s.lang, "messages": messages.get(s.id, [])} for s in sessions],
-        "applications": [{"id": str(x.id), "job_id": str(x.job_id), "stage": x.stage, "notes": x.notes,
-                          "deadline": x.deadline.isoformat() if x.deadline else None}
-                         for x in db.execute(select(Application).where(Application.user_id == user.id)).scalars()],
-        "consents": [{"purpose": x.purpose, "granted": x.granted, "policy_version": x.policy_version,
-                      "created_at": x.created_at.isoformat() if x.created_at else None}
-                     for x in db.execute(select(Consent).where(Consent.user_id == user.id).order_by(Consent.created_at)).scalars()],
+        "chat_sessions": [str(s.id) for s in db.execute(select(ChatSession).where(ChatSession.user_id == user.id)).scalars()],
         "drafts": [{"id": str(d.id), "body": d.body}
                    for d in db.execute(select(OutreachDraft).where(OutreachDraft.user_id == user.id)).scalars()],
     }

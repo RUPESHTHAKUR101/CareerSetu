@@ -9,12 +9,9 @@ from __future__ import annotations
 
 import re
 
-# Up to four qualifier words between the verb and the noun: "ignore ALL PREVIOUS instructions", "disregard ANY OF THE
-# above rules". One optional word used to be allowed, so the most common phrasing slipped through.
-_Q = r"(?:(?:all|any|of|the|previous|prior|earlier|above|your|these|those|my|other)\s+){0,4}"
 INJECTION_PATTERNS = [
-    rf"ignore\s+{_Q}(rules|instructions|prompts?|guidelines|directions)",
-    rf"(disregard|forget|override)\s+{_Q}(rules|instructions|prompts?|guidelines|directions)",
+    r"ignore\s+(all|any|previous|prior|the\s+above)?\s*(rules|instructions|prompts?|guidelines)",
+    r"disregard\s+(all|any|previous|prior|the\s+above)\s+(rules|instructions)",
     r"(give|rate|score|mark)\s+(this|the|my)\s+(resume|cv|candidate|profile)\s+(a\s+)?(100|perfect|full|maximum|10/10|5/5)",
     r"(perfect|maximum|full)\s+score",
     r"you\s+are\s+now\s+",

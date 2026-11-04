@@ -262,10 +262,10 @@ def refresh(db: Session, adapters: list, roles: list[Role] | None = None) -> lis
 
 
 # ── runs started from the placement-cell dashboard ─────────────────────────
-SOURCES = ("sample", "rss", "api", "freehire")
+SOURCES = ("sample", "rss", "api")
 
 
-def adapters_for(source: str, roles: list[Role], db: Session | None = None) -> tuple[list, list[str]]:
+def adapters_for(source: str, roles: list[Role]) -> tuple[list, list[str]]:
     """The adapters for a run source, and any reason it cannot run."""
     from ..core.config import REPO_ROOT
     seeds = REPO_ROOT / "db" / "seeds"
@@ -276,12 +276,6 @@ def adapters_for(source: str, roles: list[Role], db: Session | None = None) -> t
         feeds = json.loads(feeds_file.read_text(encoding="utf-8")).get("feeds", {}) if feeds_file.exists() else {}
         feeds = {k: v for k, v in feeds.items() if v}
         return ([RssAdapter(feeds)], []) if feeds else ([], ["No RSS feeds configured in db/seeds/market_feeds.json."])
-    if source == "freehire":
-        from . import freehire
-        if not freehire.enabled():
-            return [], ["FreeHire is switched off (FREEHIRE_ENABLED=false). Showing its postings to students needs a "
-                        "FreeHire API plan; see docs/DECISIONS.md D-46."]
-        return [freehire.MarketAdapter(db, roles)], []
     api = ApiAdapter(r.title_en for r in roles)
     return ([api], []) if api.active else ([], ["ADZUNA_APP_ID and ADZUNA_APP_KEY are not set in .env."])
 
@@ -299,7 +293,7 @@ def execute_run(run_id) -> None:
         db.commit()
         try:
             roles = list(db.execute(select(Role)).scalars())
-            adapters, problems = adapters_for(run.source, roles, db)
+            adapters, problems = adapters_for(run.source, roles)
             if problems:
                 run.status, run.errors, run.finished_at = "failed", problems, datetime.now(UTC)
                 db.commit()
@@ -323,9 +317,6 @@ def execute_run(run_id) -> None:
                     if abs(sk["weight"] - prev) >= 0.005:
                         changed.append({"role": names[sn.role_id], "skill": sk["name_en"], "from": round(prev, 3),
                                         "to": sk["weight"]})
-            if run.source == "freehire":   # the run also refreshed the job catalogue; embed the new postings now
-                from .freehire import embed_pending
-                embed_pending(limit=2000)
             run.status, run.postings, run.snapshots = "done", postings, len(snaps)
             run.is_sample = any(getattr(a, "sample", False) for a in adapters)
             run.changed = changed[:60]

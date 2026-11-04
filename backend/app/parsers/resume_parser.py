@@ -84,8 +84,7 @@ class ResumeParser:
         text = clean_text(text)
         if len(text.strip()) < 20 and not meta.get("unreadable_reasons"):
             meta.setdefault("unreadable_reasons", []).append("almost no extractable text (scanned image?)")
-        lines = text.split("\n")
-        hidden = [h for h in (clean_text(x) for x in meta.get("hidden_text", [])) if h]
+        lines = [ln for ln in text.split("\n")]
         return ParsedResume(
             raw_text=text,
             lines=lines,
@@ -93,7 +92,7 @@ class ResumeParser:
             detected_lang=detect_lang(text),
             file_type=ext,
             page_count=meta.get("page_count", 1),
-            hidden_text=hidden,
+            hidden_text=[clean_text(h) for h in meta.get("hidden_text", []) if clean_text(h)],
             has_tables=meta.get("has_tables", False),
             has_images=meta.get("has_images", False),
             unreadable_reasons=meta.get("unreadable_reasons", []),
@@ -126,37 +125,27 @@ class ResumeParser:
 
     @staticmethod
     def _column_split(page) -> float | None:
-        """x where a two-column page splits, or None. Idea from ResumeDOG _extract_page_columnaware.
-
-        Tries x = 20%..70% of the width and keeps the x that cuts the fewest words, provided at least 20% of the
-        words sit on each side and the two sides overlap vertically for 30% of the page. One pass per candidate x
-        over plain tuples (it used to build two word lists per candidate)."""
-        words = [(float(w["x0"]), float(w["x1"]), float(w["top"]), float(w["bottom"])) for w in page.extract_words()]
-        n = len(words)
-        if n < 40:
+        """x where a two-column page splits, or None. Idea from ResumeDOG _extract_page_columnaware."""
+        words = page.extract_words()
+        if len(words) < 40:
             return None
-        width, min_overlap = float(page.width), float(page.height) * 0.3
+        width = float(page.width)
         best = None
-        for i in range(20, 71, 2):
-            x = width * (i / 100)
-            crossing = nl = nr = 0
-            ltop = rtop = float("inf")
-            lbot = rbot = float("-inf")
-            for x0, x1, top, bottom in words:
-                if x1 <= x:
-                    nl += 1
-                    ltop, lbot = min(ltop, top), max(lbot, bottom)
-                if x0 >= x:
-                    nr += 1
-                    rtop, rbot = min(rtop, top), max(rbot, bottom)
-                if x0 < x < x1:
-                    crossing += 1
-            if crossing > n * 0.02 or nl < n * 0.2 or nr < n * 0.2:
+        for frac in [i / 100 for i in range(20, 71, 2)]:
+            x = width * frac
+            crossing = sum(1 for w in words if w["x0"] < x < w["x1"])
+            left = [w for w in words if w["x1"] <= x]
+            right = [w for w in words if w["x0"] >= x]
+            if crossing > len(words) * 0.02 or len(left) < len(words) * 0.2 or len(right) < len(words) * 0.2:
                 continue
-            if min(lbot, rbot) - max(ltop, rtop) < min_overlap:
+            ltop, lbot = min(w["top"] for w in left), max(w["bottom"] for w in left)
+            rtop, rbot = min(w["top"] for w in right), max(w["bottom"] for w in right)
+            overlap = min(lbot, rbot) - max(ltop, rtop)
+            if overlap < float(page.height) * 0.3:
                 continue
-            if best is None or crossing < best[0]:
-                best = (crossing, x)
+            score = crossing
+            if best is None or score < best[0]:
+                best = (score, x)
         return best[1] if best else None
 
     def _pdf(self, data: bytes) -> tuple[str, dict]:
@@ -172,15 +161,10 @@ class ResumeParser:
                     raise ParseError("too_many_pages", f"{len(pdf.pages)} pages (limit {MAX_PAGES})")
                 for page in pdf.pages:
                     w, h = float(page.width), float(page.height)
-                    # Decide hidden / visible once per character (it was re-tested three times per page).
-                    chars = page.chars
-                    hidden_ids = {id(c) for c in chars if self._hidden_char(c, w, h)}
-                    hidden_chars = [c for c in chars if id(c) in hidden_ids]
-                    visible_chars = [c for c in chars if id(c) not in hidden_ids]
-                    visible = page.filter(lambda o: o.get("object_type") != "char" or id(o) not in hidden_ids) \
-                        if hidden_ids else page
+                    visible = page.filter(lambda o: o.get("object_type") != "char" or not self._hidden_char(o, w, h))
+                    hidden_chars = [c for c in page.chars if self._hidden_char(c, w, h)]
                     if hidden_chars:
-                        hidden_page = page.filter(lambda o: o.get("object_type") == "char" and id(o) in hidden_ids)
+                        hidden_page = page.filter(lambda o: o.get("object_type") == "char" and self._hidden_char(o, w, h))
                         try:
                             meta["hidden_text"].append(hidden_page.extract_text() or "".join(c["text"] for c in hidden_chars))
                         except Exception:  # noqa: BLE001
@@ -193,14 +177,12 @@ class ResumeParser:
                     else:
                         txt = visible.extract_text() or ""
                     # Visible characters only: hidden text must not move any metric (EN-2).
-                    raw = "".join(c.get("text") or "" for c in visible_chars)
+                    raw = "".join(c.get("text") or "" for c in page.chars if not self._hidden_char(c, w, h))
                     total_cid += len(_CID_RE.findall(raw))
                     total_chars += len(raw.strip())
                     total_tofu += sum(raw.count(t) for t in _TOFU)
                     pages_text.append(_CID_RE.sub("", txt))
-                    # Table finding is the slowest step and needs ruling lines or boxes to find anything: skip it on
-                    # pages without them, and once one table is known.
-                    if not meta["has_tables"] and (page.lines or page.rects or page.curves) and page.find_tables():
+                    if page.find_tables():
                         meta["has_tables"] = True
                     if page.images:
                         meta["has_images"] = True

@@ -42,15 +42,6 @@ class Settings(BaseSettings):
     xlit_url: str = ""
     adzuna_app_id: str = ""             # optional market-data API (scripts.market_refresh --api, "Refresh now")
     adzuna_app_key: str = ""
-    # FreeHire (freehire.me) live job source. Off by default: without an API plan its API is for personal and
-    # non-commercial use only; showing its postings to students needs a plan (D-46). The key is that plan's token.
-    freehire_enabled: bool = False
-    freehire_api_key: str = ""
-    freehire_base_url: str = "https://freehire.me/api/v1"
-    freehire_countries: str = "in"
-    freehire_cities: str = "Guwahati,Dibrugarh,Jorhat,Silchar,Tezpur,Shillong"   # North-East first, for Assam students
-    freehire_per_role: int = 20
-    freehire_user_agent: str = "career-setu/1.0 (+https://github.com/RUPESHTHAKUR101/CareerSetu)"
 
     cors_origins: str = "http://localhost:5173"
     ai_rate_limit_per_minute: int = 20

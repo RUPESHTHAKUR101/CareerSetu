@@ -95,8 +95,6 @@ class Resume(Base):
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     file_key: Mapped[str | None] = mapped_column(Text)
-    label: Mapped[str | None] = mapped_column(Text)
-    file_name: Mapped[str | None] = mapped_column(Text)
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     parsed: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
     detected_lang: Mapped[str | None] = mapped_column(LangCode)
@@ -198,7 +196,7 @@ class Roadmap(Base):
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False)
-    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id", ondelete="SET NULL"))
+    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id"))
     lang: Mapped[str] = mapped_column(LangCode, nullable=False)
     gaps: Mapped[dict] = mapped_column(JSONB, nullable=False)
     plan: Mapped[list] = mapped_column(JSONB, nullable=False)
@@ -261,7 +259,6 @@ class Job(Base):
     expires_at: Mapped[datetime | None] = mapped_column(TZ)
     is_live: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
-    meta: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
 
 
 class JobSkill(Base):

@@ -258,7 +258,7 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 | `nav.more` | More | অধিক |
 | `nav.open_app` | Open the app | এপ খোলক |
 | `nav.settings` | Settings | ছেটিংছ |
-| `nav.resume` | Resumes & skills | ৰিজিউম আৰু দক্ষতা |
+| `nav.resume` | Resume & skills | ৰিজিউম আৰু দক্ষতা |
 | `nav.drafts` | Messages & drafts | বাৰ্তা আৰু খচৰা |
 | `nav.cohort` | Cohort dashboard | ছাত্ৰ-ছাত্ৰীৰ ডেশ্বব'ৰ্ড |
 | `nav.openings` | Openings | নতুন পদ |
@@ -478,8 +478,8 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 | `score.explanation` | What this means | ইয়াৰ অৰ্থ কি |
 | `score.matched` | Skills you have | আপোনাৰ থকা দক্ষতা |
 | `score.missing` | Skills to add | যোগ কৰিবলগীয়া দক্ষতা |
-| `score.must` | Must-have | অত্যাৱশ্যকীয় |
-| `score.nice` | Nice to have | সহায়ক |
+| `score.must` | must-have | অত্যাৱশ্যকীয় |
+| `score.nice` | nice-to-have | সহায়ক |
 | `score.to_roadmap` | See gaps and roadmap | অভাৱ আৰু পথ-নক্সা চাওক |
 | `score.to_chat` | Ask the counsellor | পৰামৰ্শদাতাক সোধক |
 | `score.to_jobs` | See matching jobs | মিলা চাকৰি চাওক |
@@ -812,7 +812,6 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 | `dash.item_location` | Preferred location | পছন্দৰ স্থান |
 | `dash.explore_title` | Not sure which role suits you? | কোনটো পদ আপোনাৰ বাবে উপযুক্ত নিশ্চিত নহয় নেকি? |
 | `dash.explore_body` | See the five career paths that fit your skills best, with the reason for each. | আপোনাৰ দক্ষতাৰ সৈতে আটাইতকৈ বেছি মিলা পাঁচটা কেৰিয়াৰৰ পথ, প্ৰতিটোৰ কাৰণসহ চাওক। |
-| `dash.empty_cta` | Add your first resume | আপোনাৰ প্ৰথম ৰিজিউম যোগ কৰক |
 | `explore.eyebrow` | Career recommendations | কেৰিয়াৰৰ পৰামৰ্শ |
 | `explore.title` | Explore careers | কেৰিয়াৰ বিচাৰক |
 | `explore.subtitle` | Every role ranked for you by skill overlap and meaning, with what to learn next. | দক্ষতাৰ মিল আৰু অৰ্থৰ ভিত্তিত আপোনাৰ বাবে সজোৱা প্ৰতিটো পদ, পৰৱৰ্তী কি শিকিব লাগে তাৰ সৈতে। |
@@ -938,51 +937,6 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 | `market.started` | Market refresh started | বজাৰৰ তথ্য ৰিফ্ৰেছ আৰম্ভ হ'ল |
 | `market.result` | {{s}} roles recalibrated · {{c}} skill weights changed | {{s}} টা পদ পুনৰ মিলোৱা হ'ল · {{c}} টা দক্ষতাৰ গুৰুত্ব সলনি হ'ল |
 | `market.note` | Weights move at most 30% from the curated baseline. Sites whose terms forbid automated access are never used; robots.txt is respected. | গুৰুত্ব নিৰ্বাচিত মূল মানৰ পৰা সৰ্বাধিক 30% হে সলনি হয়। স্বয়ংক্ৰিয় প্ৰৱেশ নিষেধ কৰা ৱেবছাইট কেতিয়াও ব্যৱহাৰ কৰা নহয়; robots.txt মানি চলা হয়। |
-| `resumes.eyebrow` | Resume library | ৰিজিউম লাইব্ৰেৰী |
-| `resumes.title` | My resumes | মোৰ ৰিজিউমসমূহ |
-| `resumes.subtitle` | Keep a version for each kind of job. Jobs, the counsellor, your roadmap and the mock interview use the active one. | প্ৰতিবিধ কামৰ বাবে বেলেগ এখন ৰিজিউম ৰাখক। চাকৰি, পৰামৰ্শদাতা, পথ-নক্সা আৰু অনুশীলন সাক্ষাৎকাৰে সক্ৰিয় ৰিজিউমখন ব্যৱহাৰ কৰে। |
-| `resumes.add` | Add a resume | ৰিজিউম যোগ কৰক |
-| `resumes.empty` | No resumes yet | এতিয়ালৈ কোনো ৰিজিউম নাই |
-| `resumes.empty_body` | Upload a PDF or Word file, or write a few lines about yourself. You can keep up to 10 versions. | PDF বা Word ফাইল আপলোড কৰক, নাইবা নিজৰ বিষয়ে কেইশাৰীমান লিখক। আপুনি 10 খনলৈকে সংস্কৰণ ৰাখিব পাৰে। |
-| `resumes.count` | {{n}} of {{max}} resumes | {{max}} খনৰ ভিতৰত {{n}} খন ৰিজিউম |
-| `resumes.full` | Library full ({{n}}). Delete one to add another. | লাইব্ৰেৰী ভৰ্তি ({{n}})। আন এখন যোগ কৰিবলৈ এখন মচক। |
-| `resumes.active` | Active | সক্ৰিয় |
-| `resumes.make_active` | Use this one | এইখন ব্যৱহাৰ কৰক |
-| `resumes.activated` | {{name}} is now your active resume. | {{name}} এতিয়া আপোনাৰ সক্ৰিয় ৰিজিউম। |
-| `resumes.score` | Score for a role | পদৰ বাবে স্ক'ৰ চাওক |
-| `resumes.score_title` | Score “{{name}}” | “{{name}}”ৰ স্ক'ৰ চাওক |
-| `resumes.pick_role` | Role | পদ |
-| `resumes.choose` | Choose a role… | এটা পদ বাছক… |
-| `resumes.review_skills` | Review skills | দক্ষতা চাওক |
-| `resumes.rename` | Rename | নাম সলনি কৰক |
-| `resumes.renamed` | Name saved. | নাম ছেভ কৰা হ'ল। |
-| `resumes.name_label` | Resume name (optional) | ৰিজিউমৰ নাম (ইচ্ছাধীন) |
-| `resumes.name_hint` | A short name so you can tell your versions apart. | সংস্কৰণবোৰ চিনিব পৰাকৈ এটা চুটি নাম। |
-| `resumes.name_placeholder` | e.g. Data analyst CV | যেনে: ডাটা এনালিষ্ট CV |
-| `resumes.delete` | Delete | মচক |
-| `resumes.delete_title` | Delete this resume? | এই ৰিজিউমখন মচিবনে? |
-| `resumes.delete_body` | “{{name}}” and its scores will be deleted. Roadmaps you built from it stay. | “{{name}}” আৰু ইয়াৰ স্ক'ৰবোৰ মচা হ'ব। ইয়াৰ পৰা বনোৱা পথ-নক্সাবোৰ থাকি যাব। |
-| `resumes.delete_active` | This is your active resume. Your newest other resume will become active. | এইখন আপোনাৰ সক্ৰিয় ৰিজিউম। আপোনাৰ আটাইতকৈ শেহতীয়া আনখন ৰিজিউম সক্ৰিয় হ'ব। |
-| `resumes.deleted` | Resume deleted. | ৰিজিউম মচা হ'ল। |
-| `resumes.skills` | Skills found | পোৱা দক্ষতা |
-| `resumes.best_score` | Best score | সৰ্বোচ্চ স্ক'ৰ |
-| `resumes.not_scored` | Not scored yet | এতিয়ালৈ স্ক'ৰ চোৱা হোৱা নাই |
-| `resumes.written` | Written profile | লিখা প্ৰ'ফাইল |
-| `resumes.written_profile` | Written profile | লিখা প্ৰ'ফাইল |
-| `resumes.untitled` | Untitled resume | নামবিহীন ৰিজিউম |
-| `resumes.pages_one` | {{count}} page | {{count}} পৃষ্ঠা |
-| `resumes.pages_other` | {{count}} pages | {{count}} পৃষ্ঠা |
-| `resumes.hidden_removed` | Hidden text ignored | লুকুৱা লেখা আওকাণ কৰা হ'ল |
-| `resumes.scores_for` | Scores for {{name}} | {{name}}ৰ স্ক'ৰ |
-| `resumes.compare` | Compare resumes | ৰিজিউম তুলনা কৰক |
-| `resumes.compare_body` | The same role, scored on each resume. Send the strongest one when you apply for {{role}}. | একেটা পদ, প্ৰতিখন ৰিজিউমত স্ক'ৰ কৰা। {{role}} পদৰ বাবে আবেদন কৰোঁতে আটাইতকৈ শক্তিশালীখন পঠিয়াওক। |
-| `resumes.best` | Best | সৰ্বোত্তম |
-| `resumes.duplicate` | This file is already in your library, so we used the saved copy. | এই ফাইলটো আপোনাৰ লাইব্ৰেৰীত আগৰে পৰা আছে, সেয়ে ছেভ কৰি ৰখা কপিটো ব্যৱহাৰ কৰা হ'ল। |
-| `resumes.scored_resume` | Resume: {{name}} | ৰিজিউম: {{name}} |
-| `resumes.manage` | My resumes | মোৰ ৰিজিউমসমূহ |
-| `resumes.switch` | Switch resume | ৰিজিউম সলনি কৰক |
-| `resumes.viewing` | Skills in “{{name}}” | “{{name}}”ত থকা দক্ষতা |
-| `resumes.not_active_note` | This is not your active resume. Scores use it, but jobs and the counsellor use the active one. | এইখন আপোনাৰ সক্ৰিয় ৰিজিউম নহয়। স্ক'ৰত এইখন ব্যৱহাৰ হ'ব, কিন্তু চাকৰি আৰু পৰামৰ্শদাতাই সক্ৰিয়খন ব্যৱহাৰ কৰে। |
 
 ## Code strings: `backend/app/scoring/texts.py`
 
@@ -1034,11 +988,10 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 | 25 | ফাইলটো পঢ়িব পৰা নগ'ল। |
 | 27 | এই ফাইলত কোনো লেখা পোৱা নগ'ল। ই স্কেন কৰা ছবি হ'লে, তাৰ সলনি নিজৰ বিষয়ে লিখক। |
 | 28 | ৰিজিউমৰ বাবে ফাইলটোৰ পৃষ্ঠা বেছি। |
-| 30 | আপুনি বেছিকৈ 10 খন ৰিজিউম ৰাখিব পাৰে। আন এখন যোগ কৰিবলৈ এখন মচি পেলাওক। |
-| 31 | প্ৰথমে ৰিজিউম আপলোড কৰক বা নিজৰ বিষয়ে লিখক। |
-| 32 | বহুত বেছি অনুৰোধ। এক মিনিট অপেক্ষা কৰক। |
-| 33 | AI সেৱা ব্যস্ত। পুনৰ চেষ্টা কৰক। |
-| 34 | কিবা এটা ভুল হ'ল। পুনৰ চেষ্টা কৰক। |
+| 29 | প্ৰথমে ৰিজিউম আপলোড কৰক বা নিজৰ বিষয়ে লিখক। |
+| 30 | বহুত বেছি অনুৰোধ। এক মিনিট অপেক্ষা কৰক। |
+| 31 | AI সেৱা ব্যস্ত। পুনৰ চেষ্টা কৰক। |
+| 32 | কিবা এটা ভুল হ'ল। পুনৰ চেষ্টা কৰক। |
 
 ## Code strings: `backend/app/llm/fallbacks.py`
 
@@ -1094,8 +1047,8 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 | 106 | বিজ্ঞান\|science |
 | 162 |  পদৰ বাবে আপোনাৰ  |
 | 162 |  টা অত্যাৱশ্যকীয় আৰু  |
-| 163 |  টা সহায়ক দক্ষতাৰ অভাৱ আছে। এই  |
-| 163 |  সপ্তাহৰ পৰিকল্পনাই প্ৰথমে অত্যাৱশ্যকীয় দক্ষতাবোৰ সামৰে। |
+| 162 |  টা সহায়ক দক্ষতাৰ অভাৱ আছে। এই  |
+| 162 |  সপ্তাহৰ পৰিকল্পনাই প্ৰথমে অত্যাৱশ্যকীয় দক্ষতাবোৰ সামৰে। |
 | 196 | ব্যৱহৃত তথ্য: profile, score.top_fixes, role |
 | 248 | মাননীয় নিযুক্তি বিষয়া,   |
 | 248 |  ৰ  |
@@ -1150,9 +1103,9 @@ Source: `frontend/src/locales/as.json` (English in `en.json`).
 
 | Line | Assamese |
 |---|---|
-| 111 | লুকুৱাই ৰখা বা বগা ৰঙৰ লেখা পোৱা গ'ল আৰু তাক আওকাণ কৰা হ'ল। |
-| 114 | ৰিজিউমত থকা নিৰ্দেশনাৰ দৰে লেখা আওকাণ কৰা হ'ল। |
-| 117 | ফাইলৰ কিছু অংশ লেখা হিচাপে পঢ়িব পৰা নগ'ল। |
+| 73 | লুকুৱাই ৰখা বা বগা ৰঙৰ লেখা পোৱা গ'ল আৰু তাক আওকাণ কৰা হ'ল। |
+| 76 | ৰিজিউমত থকা নিৰ্দেশনাৰ দৰে লেখা আওকাণ কৰা হ'ল। |
+| 79 | ফাইলৰ কিছু অংশ লেখা হিচাপে পঢ়িব পৰা নগ'ল। |
 
 ## Prompts: Assamese style example and strict-retry text
 

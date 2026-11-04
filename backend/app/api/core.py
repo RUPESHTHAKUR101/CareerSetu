@@ -5,7 +5,7 @@ import json
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
@@ -19,7 +19,7 @@ from ..llm.language import detect_lang
 from ..models import Application, ChatSession, Job, OutreachDraft, Resume, ResumeScore, Roadmap, Role, User
 from ..schemas.api import (
     AdminJobIn, ApplicationIn, ChatMessageIn, ChatSessionIn, DraftIn, InterviewFeedbackIn, InterviewQIn, ProfileTextIn,
-    JobDiscoverIn, JobImportIn, ProgressIn, ResumePatch, RoadmapIn, ScoreIn, SkillsPatch, TranslitAcceptIn, TranslitIn,
+    ProgressIn, RoadmapIn, ScoreIn, SkillsPatch, TranslitAcceptIn, TranslitIn,
 )
 from ..services import (
     careers, dashboard as dash_svc, guidance, interview as interview_svc, jobs as job_svc, market as market_svc,
@@ -39,8 +39,7 @@ def _uuid(v: str, field: str = "id") -> uuid.UUID:
 
 # ── Resumes and profile ─────────────────────────────────────────────────────
 @router.post("/resumes", status_code=201)
-async def upload_resume(file: UploadFile = File(...), label: str | None = Form(default=None, max_length=80),
-                        user: User = Depends(ai_user), db: Session = Depends(get_db)):
+async def upload_resume(file: UploadFile = File(...), user: User = Depends(ai_user), db: Session = Depends(get_db)):
     check_ai(str(user.id))
     data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if len(data) > settings.max_upload_mb * 1024 * 1024:
@@ -48,13 +47,13 @@ async def upload_resume(file: UploadFile = File(...), label: str | None = Form(d
     name = (file.filename or "resume").replace("\\", "/").split("/")[-1]
     if not name.lower().endswith((".pdf", ".docx")):
         raise AppError("unsupported_type")
-    return resume_svc.upload(db, user, data, name, label)
+    return resume_svc.upload(db, user, data, name)
 
 
 @router.post("/profile/from-text", status_code=201)
 def profile_from_text(body: ProfileTextIn, user: User = Depends(ai_user), db: Session = Depends(get_db)):
     check_ai(str(user.id))
-    return resume_svc.from_text(db, user, body.text, resolve_lang(body.lang, user), body.label)
+    return resume_svc.from_text(db, user, body.text, resolve_lang(body.lang, user))
 
 
 @router.get("/resumes/current")
@@ -63,33 +62,6 @@ def get_current_resume(user: User = Depends(current_user), db: Session = Depends
     if not r:
         raise AppError("no_resume")
     return resume_svc.resume_view(db, r)
-
-
-@router.get("/resumes")
-def list_resumes(lang: str | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """The student's resume library (active first), with each resume's latest score per role."""
-    return resume_svc.list_resumes(db, user, resolve_lang(lang, user))
-
-
-@router.get("/resumes/{resume_id}")
-def get_resume(resume_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return resume_svc.resume_view(db, resume_svc.owned_resume(db, user, _uuid(resume_id)))
-
-
-@router.patch("/resumes/{resume_id}")
-def rename_resume(resume_id: str, body: ResumePatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return resume_svc.rename(db, user, _uuid(resume_id), body.label)
-
-
-@router.post("/resumes/{resume_id}/activate")
-def activate_resume(resume_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Make this the active resume: jobs, counsellor, roadmap and interview use the active one."""
-    return resume_svc.activate(db, user, _uuid(resume_id))
-
-
-@router.delete("/resumes/{resume_id}")
-def delete_resume(resume_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return resume_svc.delete(db, user, _uuid(resume_id))
 
 
 @router.patch("/resumes/{resume_id}/skills")
@@ -275,47 +247,10 @@ def send_message(session_id: str, body: ChatMessageIn, stream: bool = True, user
 def recommended(lang: str | None = None, role_id: str | None = None, location: str | None = None,
                 assam_only: bool = False, limit: int = Query(default=10, ge=1, le=25),
                 min_fit: float = Query(default=0, ge=0, le=100), max_fit: float = Query(default=100, ge=0, le=100),
-                kind: str | None = Query(default=None, pattern="^(internship|full_time|part_time|contract)$"),
-                source: str | None = Query(default=None, pattern="^(seed|employer|freehire)$"),
-                reasons: bool = True, user: User = Depends(ai_user), db: Session = Depends(get_db)):
+                user: User = Depends(ai_user), db: Session = Depends(get_db)):
     check_ai(str(user.id))
     return job_svc.recommended(db, user, resolve_lang(lang, user), role_id=role_id, location=location,
-                               assam_only=assam_only, limit=limit, min_fit=min_fit, max_fit=max_fit, kind=kind,
-                               source=source, with_reasons=reasons)
-
-
-@router.get("/jobs/sources")
-def job_sources(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Which live job sources are on, how many of their postings are live, and the FreeHire budget left."""
-    from ..services import freehire
-    live = db.execute(text("SELECT s.name, count(j.id) FROM job_sources s LEFT JOIN jobs j ON j.source_id = s.id "
-                           "AND j.is_live GROUP BY s.name")).all()
-    return {"freehire": {"enabled": freehire.enabled(), "licensed": bool(settings.freehire_api_key),
-                         "rate": freehire.rate_status()},
-            "live_jobs": {name: int(n) for name, n in live}}
-
-
-@router.post("/jobs/discover")
-def discover_jobs(body: JobDiscoverIn, background: BackgroundTasks, user: User = Depends(ai_user),
-                  db: Session = Depends(get_db)):
-    """Fetch fresh postings from FreeHire for the student's target role (North-East first, then India) and import
-    them; the client then reloads /jobs/recommended, which ranks them with everything else. Their embeddings are
-    computed in the background (the recommender ranks role-matched jobs without one meanwhile)."""
-    from ..services import freehire
-    check_ai(str(user.id))
-    out = freehire.discover_for_student(db, user, kind=body.kind, embed_now=False)
-    if out.get("created"):
-        background.add_task(freehire.embed_pending)
-    return out
-
-
-@router.post("/jobs/import", status_code=201)
-def import_job(body: JobImportIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Import one FreeHire posting from its link, then show it like any other job."""
-    from ..services import freehire
-    check_ai(str(user.id))
-    jid = freehire.import_link(db, body.url)
-    return job_svc.job_detail(db, user, jid)
+                               assam_only=assam_only, limit=limit, min_fit=min_fit, max_fit=max_fit)
 
 
 @router.get("/jobs/{job_id}")
@@ -390,10 +325,10 @@ def history(lang: str | None = None, user: User = Depends(current_user), db: Ses
     drafts = db.execute(select(OutreachDraft).where(OutreachDraft.user_id == user.id).order_by(OutreachDraft.created_at.desc())).scalars().all()
     t = (lambda r: r.title_as if lang == "as" else r.title_en)
     return {
-        "resumes": [{"id": str(r.id), "source": r.parsed.get("source"), "is_current": r.is_current, "label": r.label,
-                     "file_name": r.file_name, "created_at": r.created_at.isoformat()} for r in resumes],
+        "resumes": [{"id": str(r.id), "source": r.parsed.get("source"), "is_current": r.is_current,
+                     "created_at": r.created_at.isoformat()} for r in resumes],
         "scores": [{"id": str(s.id), "role": t(roles[s.role_id]), "role_id": str(s.role_id), "total": float(s.total),
-                    "resume_id": str(s.resume_id), "created_at": s.created_at.isoformat()} for s in scores],
+                    "created_at": s.created_at.isoformat()} for s in scores],
         "roadmaps": [{"id": str(r.id), "role": t(roles[r.role_id]), "lang": r.lang, "weeks": len(r.plan),
                       "created_at": r.created_at.isoformat()} for r in roadmaps],
         "chats": [{"id": str(c.id), "lang": c.lang, "created_at": c.created_at.isoformat()} for c in chats],

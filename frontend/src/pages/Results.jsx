@@ -1,11 +1,20 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  ArrowRight, Bot, Briefcase, Calculator, Check, CheckCircle2, CircleDashed, ExternalLink, EyeOff, Languages, ListChecks,
+  Map as MapIcon, RefreshCw, Sparkles, TrendingUp, Zap,
+} from 'lucide-react'
 import { api } from '../api'
 import { num, safeUrl } from '../format'
 import { useLoad } from '../hooks'
-import ScoreRing, { Bar } from '../components/ScoreRing'
-import { Badge, BusyNote, Button, ButtonLink, Card, ErrorBox, linkClass, Loading, Notice, PageTitle } from '../components/ui'
+import { BarList, SkillRadar } from '../components/charts'
+import SkillLevels from '../components/SkillLevels'
+import {
+  Accordion, Badge, Button, Card, EmptyState, ErrorBox, Notice, Page, PageSkeleton, PageTitle, Progress, RadialGauge,
+  Segmented, SourceTag, WorkingPanel, cx, listItem, scoreTone, useToast,
+} from '../components/ui'
 
 // /score and /roadmap without an id: jump to the latest one.
 export function Latest({ kind }) {
@@ -38,25 +47,24 @@ export function Score() {
   // Skill names stay in English in both languages (spec: how Assamese students actually write them).
   const skillName = (m) => m.name_en
   return (
-    <div className="space-y-5">
-      <PageTitle title={t('score.title')} subtitle={t('score.for_role', { role: s.role_title })} />
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <Card className="flex flex-col items-center gap-3 text-center">
-          <ScoreRing value={s.total} />
-          <p className="text-sm text-muted">{t('score.same_in_all')}</p>
-          {s.hidden_text_found && <Notice tone="warning" className="text-sm">{t('score.hidden_note')}</Notice>}
-          <div className="mt-auto w-full space-y-3 pt-2">
-            <ErrorBox error={err} />
-            {busy && <BusyNote>{t('score.making_roadmap')}</BusyNote>}
-            <Button busy={busy} className="w-full" onClick={toRoadmap}>{t('score.to_roadmap')}</Button>
+    <Page className="space-y-6">
+      <PageTitle eyebrow={t('score.eyebrow')} title={t('score.title')} subtitle={t('score.for_role', { role: s.role_title })}
+        actions={<Button as={Link} to="/role" variant="secondary" icon={RefreshCw}>{t('score.rescore')}</Button>} />
+
+      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <Card className="text-center">
+          <div className="flex flex-col items-center gap-3">
+            <RadialGauge value={s.total} size={184} label={t('score.out_of')} sub={t('score.out_of')} decimals={s.total % 1 ? 1 : 0} />
+            <Badge tone={tone}>{t(`score.band_${tone}`)}</Badge>
+            <p className="flex items-start gap-1.5 text-left text-sm text-muted"><Languages className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{t('score.same_in_all')}</p>
+            {s.hidden_text_found && <Notice icon={EyeOff} className="text-left">{t('score.hidden_note')}</Notice>}
           </div>
-          <p className="text-xs text-muted">{t('score.config', { v: s.config_version })}</p>
         </Card>
-        <Card>
-          <h2 className="mb-3 text-xl font-semibold">{t('score.breakdown')}</h2>
-          <div className="space-y-3">
-            {s.components.map((c) => <Bar key={c.key} label={t(`components.${c.key}`)} value={c.score} weight={c.weight} />)}
-          </div>
+        <Card title={t('score.breakdown')} action={<span className="text-xs text-muted">{t('score.points_hint')}</span>}>
+          <BarList label={t('score.breakdown')}
+            items={s.components.map((c) => ({ key: c.key, label: `${t(`components.${c.key}`)} · ${t('score.weight', { w: Math.round(c.weight * 100) })}`,
+              value: c.score, tone: c.score >= 70 ? 'tea' : c.score >= 45 ? 'ink' : 'muga' }))}
+            valueFmt={(v, it) => `${Math.round(v)} → ${s.components.find((c) => c.key === it.key).points.toFixed(1)}`} />
         </Card>
       </div>
       <Card>

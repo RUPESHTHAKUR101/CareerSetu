@@ -92,8 +92,8 @@ def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_i
     }
     inputs = {
         "role": role.title_as if lang == "as" else role.title_en,
-        "total": round(float(score.total), 1),   # the gauge shows one decimal; so must the explanation
-        "components": {k: {"name": texts.COMPONENT_NAMES[k][1 if lang == "as" else 0], "score": round(v["score"], 1),
+        "total": float(score.total),
+        "components": {k: {"name": texts.COMPONENT_NAMES[k][1 if lang == "as" else 0], "score": v["score"],
                            "weight": v["weight"]} for k, v in score.components.items()},
         "top_fixes": [{"title": f["title_as"] if lang == "as" else f["title_en"], "gain": f["gain"]} for f in score.top_fixes],
         "matched_skills": [m["name_en"] for m in result_json.get("matched_skills", [])],
@@ -199,13 +199,10 @@ def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None =
         meta = new_components["_meta"]
         db.commit()
     i = 1 if lang == "as" else 0
-    resume = db.get(Resume, score.resume_id)
     return {
         "categories": _category_coverage(db, meta),
         "skill_levels": skill_levels(meta),
         "id": str(score.id), "resume_id": str(score.resume_id), "role_id": str(score.role_id),
-        "resume": {"label": resume.label, "file_name": resume.file_name, "source": (resume.parsed or {}).get("source"),
-                   "is_current": resume.is_current} if resume else None,
         "role_title": role.title_as if lang == "as" else role.title_en, "lang": lang,
         "total": float(score.total),
         "components": [{"key": k, "name": texts.COMPONENT_NAMES[k][i], "score": v["score"], "weight": v["weight"],

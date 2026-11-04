@@ -16,7 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import texts
 from .checks import completeness_items, parseability_items, word_count
-from .match import haystack, tag_test
+from .match import haystack, mentions, tag_test
 
 COMPONENTS = (
     "skill_coverage", "evidence_strength", "recency_depth", "role_signals",
@@ -204,7 +204,7 @@ class ScoringEngine:
             if sig.get("section"):
                 ok = sig["section"] in r.sections
             if not ok and sig.get("any"):
-                ok = any(n and tag_test(n)(hay) for n in sig["any"])
+                ok = mentions("\n".join(r.lines), sig["any"]) is not None
             sig_items.append({"key": sig["key"], "ok": ok, "points": float(sig.get("points", 1))})
         sig_total = sum(i["points"] for i in sig_items)
         signals = 100.0 * sum(i["points"] for i in sig_items if i["ok"]) / sig_total if sig_total else 100.0
@@ -258,15 +258,7 @@ class ScoringEngine:
 
     @staticmethod
     def _apply(r: ResumeFacts, role: RoleProfile, fix: dict) -> ResumeFacts:
-        # A shallow copy plus fresh copies of the containers a fix may change: the same result as a deep copy at a
-        # fraction of the cost (this runs once per candidate fix, ~20 times per score).
-        s = copy.copy(r)
-        s.skills = list(r.skills)
-        s.rubric = copy.copy(r.rubric)
-        s.rubric.evidence = dict(r.rubric.evidence)
-        s.sections = dict(r.sections)
-        s.lines = list(r.lines)
-        s.contact = dict(r.contact)
+        s = copy.deepcopy(r)
         code = fix["code"]
         if code == "learn_skill":
             s.skills.append(ResumeSkill(skill_id=fix["skill_id"], name_en=fix["skill"], evidence_line="(planned)", level=2))

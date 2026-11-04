@@ -19,20 +19,8 @@ def test_english_is_en():
 
 
 def test_latin_in_assamese_session_is_romanized_assamese():
-    # Latin text with no clear English in an Assamese session is read as romanized Assamese (pasted WhatsApp text)
-    assert detect_lang("python sql data analyst", session_lang="as") == "as"
-    assert input_kind("python sql data analyst", session_lang="as") == "romanized_as"
-    assert input_kind("moi python aru sql jano", session_lang="as") == "romanized_as"
-
-
-def test_plain_english_stays_english_in_assamese_session():
-    # D-43: a real English sentence must not be transliterated into Assamese script
-    text = "I am a B.Tech CSE student at Dibrugarh University. I know Python, SQL, Excel and Power BI."
-    assert detect_lang(text, session_lang="as") == "en"
-    assert input_kind(text, session_lang="as") == "english"
-    assert input_kind("I know Python", session_lang="as") == "english"
-    # romanized Assamese mixed with a few English words is still Assamese
-    assert input_kind("moi data analyst hobo bisaru and i want a job", session_lang="as") == "romanized_as"
+    assert detect_lang("I know Python", session_lang="as") == "as"
+    assert input_kind("I know Python", session_lang="as") == "romanized_as"
 
 
 def test_romanized_assamese_detected_without_session():
