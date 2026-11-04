@@ -292,7 +292,7 @@ def test_strict_regeneration_fixes_english_drift(monkeypatch):
     monkeypatch.setattr(gateway, "get_provider", lambda: fake)
     out = gateway.generate("score_explain", {"x": uuid.uuid4().hex}, "as", use_cache=False)
     assert out.source == "llm" and not out.drift_flag and "SQL শিকক" in out.output
-    assert "most of it was written in English" in fake.calls[1]
+    assert "too much of it was in English letters" in fake.calls[1]
 
 
 # ── jobs ────────────────────────────────────────────────────────────────────
