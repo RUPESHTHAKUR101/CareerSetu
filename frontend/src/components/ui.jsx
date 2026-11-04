@@ -31,7 +31,7 @@ export function ButtonLink({ variant = 'primary', className = '', ...props }) {
 }
 
 export function Card({ className = '', children, as: Tag = 'section', ...props }) {
-  return <Tag className={`rounded-xl border border-line bg-surface p-4 shadow-card [overflow-wrap:anywhere] sm:p-6 ${className}`} {...props}>{children}</Tag>
+  return <Tag className={`min-w-0 rounded-xl border border-line bg-surface p-4 shadow-card [overflow-wrap:anywhere] sm:p-6 ${className}`} {...props}>{children}</Tag>
 }
 
 export function Field({ id, label, hint, error, children, required }) {

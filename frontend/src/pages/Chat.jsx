@@ -75,7 +75,7 @@ export default function Chat() {
         <Button variant="secondary" onClick={() => start(true)}>{t('chat.new')}</Button>
       </div>
       {/* The conversation scrolls inside the card, so the question box stays on screen. */}
-      <Card className="flex h-[calc(100dvh-17rem)] min-h-[34rem] flex-col !bg-subtle">
+      <Card className="flex h-[calc(100dvh-20.5rem)] min-h-[30rem] flex-col !bg-subtle">
         <div data-lenis-prevent className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label={t('chat.title')}>
           <ol className="space-y-4" aria-live="polite">
             {messages.map((m) => (

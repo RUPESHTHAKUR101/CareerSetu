@@ -74,7 +74,7 @@ function RotatingCareers() {
     return () => clearInterval(id)
   }, [reduce, paused])
   return (
-    <p className="mt-3 h-7 overflow-hidden text-base font-semibold text-accent" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <p className="hero-rise mt-1 h-6 overflow-hidden text-sm font-semibold text-accent" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <span key={CAREERS[i]} className="rotate-line">{t(`landing.career_${CAREERS[i]}`)}</span>
     </p>
   )
@@ -122,11 +122,11 @@ export function Landing() {
               </motion.span>
             </h1>
             <motion.div style={scroll.subtitle} className="scroll-layer">
-              <RotatingCareers />
               <p className="hero-subtitle hero-rise mt-5 max-w-[520px] text-muted" style={{ '--d': '500ms' }}>{t('landing.subtitle')}</p>
+              <RotatingCareers />
             </motion.div>
             <motion.div style={scroll.actions} className="scroll-layer">
-              <div className="hero-rise mt-8 flex flex-wrap justify-center gap-3" style={{ '--d': '650ms' }}>
+              <div className="hero-rise mt-1 flex flex-wrap justify-center gap-3" style={{ '--d': '650ms' }}>
                 <ButtonLink to={startTo} className="hero-btn !h-12 !rounded-full px-6">
                   {t('landing.cta')}
                   <ArrowRight className="hero-btn-icon size-5" aria-hidden="true" />
