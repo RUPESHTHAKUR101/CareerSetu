@@ -7,6 +7,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Button, ButtonLink, Card, checkboxClass, ErrorBox, Field, inputClass, linkClass, Notice, PageTitle } from '../components/ui'
 import AssameseInput from '../components/AssameseInput'
+import GoogleButton from '../components/GoogleButton'
 import CareerJourney from '../components/CareerJourney'
 import { scrollToId } from '../smoothScroll'
 import { useHeroScroll } from '../useHeroScroll'
@@ -251,9 +252,11 @@ const signupErrors = (f, t) => {
 
 export function Signup() {
   const { t, i18n } = useTranslation()
-  const { user, register } = useAuth()
+  const { user, register, google } = useAuth()
   const nav = useNavigate()
+  const loc = useLocation()
   const submitting = useRef(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [f, setF] = useState({ full_name: '', email: '', password: '', confirm: '', ai: false, share: false })
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -276,11 +279,22 @@ export function Signup() {
       nav('/verify-email')
     } catch (ex) { setErr(ex); submitting.current = false } finally { setBusy(false) }
   }
+  const withGoogle = async () => {
+    if (!f.ai) { setConsentMsg(true); return }
+    setGoogleBusy(true); setErr(null)
+    submitting.current = true
+    try {
+      const u = await google({ preferred_lang: i18n.language, consent_ai_processing: f.ai, consent_share_with_placement_cell: f.share })
+      if (u) nav(homeFor(u), { replace: true })
+      else submitting.current = false
+    } catch (ex) { setErr(ex); submitting.current = false } finally { setGoogleBusy(false) }
+  }
   if (user && !submitting.current) return <Navigate to={homeFor(user)} replace />
   return (
     <div className="mx-auto max-w-xl">
       <PageTitle title={t('auth.signup_title')} />
       <Card>
+        {loc.state?.googleNew && <div className="mb-4"><Notice>{t('auth.google_signup_note')}</Notice></div>}
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field id="full_name" label={t('auth.full_name')} hint={t('auth.full_name_hint')} error={fieldErrs.full_name} required>
             <AssameseInput id="full_name" value={f.full_name} onChange={set('full_name')} required autoComplete="name"
@@ -310,7 +324,8 @@ export function Signup() {
             {consentMsg && !f.ai && <p className="text-sm text-danger" role="alert">{t('auth.consent_required')}</p>}
           </fieldset>
           <ErrorBox error={err} />
-          <Button type="submit" busy={busy} className="w-full">{t('auth.submit_signup')}</Button>
+          <Button type="submit" busy={busy} disabled={googleBusy} className="w-full">{t('auth.submit_signup')}</Button>
+          <GoogleButton busy={googleBusy} disabled={busy} onClick={withGoogle} />
           <p className="text-center text-sm"><Link to="/login" className={`inline-block py-3 ${linkClass}`}>{t('auth.have_account')}</Link></p>
         </form>
       </Card>
@@ -319,11 +334,12 @@ export function Signup() {
 }
 
 export function Login() {
-  const { t } = useTranslation()
-  const { user, login } = useAuth()
+  const { t, i18n } = useTranslation()
+  const { user, login, google } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
   const submitting = useRef(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState(null)
@@ -335,6 +351,19 @@ export function Login() {
       const u = await login(email, password)
       nav(loc.state?.from || homeFor(u), { replace: true })
     } catch (ex) { setErr(ex); submitting.current = false } finally { setBusy(false) }
+  }
+  const withGoogle = async () => {
+    setGoogleBusy(true); setErr(null)
+    submitting.current = true
+    try {
+      const u = await google({ preferred_lang: i18n.language })
+      if (u) nav(loc.state?.from || homeFor(u), { replace: true })
+      else submitting.current = false
+    } catch (ex) {
+      submitting.current = false
+      if (ex.code === 'google_signup_needed') nav('/signup', { state: { googleNew: true } })
+      else setErr(ex)
+    } finally { setGoogleBusy(false) }
   }
   if (user && !submitting.current) return <Navigate to={loc.state?.from || homeFor(user)} replace />
   return (
@@ -350,7 +379,8 @@ export function Login() {
           </Field>
           <p className="-mt-1 text-right text-sm"><Link to="/forgot-password" className={`inline-block py-2 ${linkClass}`}>{t('auth.forgot')}</Link></p>
           <ErrorBox error={err} />
-          <Button type="submit" busy={busy} className="w-full">{t('auth.submit_login')}</Button>
+          <Button type="submit" busy={busy} disabled={googleBusy} className="w-full">{t('auth.submit_login')}</Button>
+          <GoogleButton busy={googleBusy} disabled={busy} onClick={withGoogle} />
           <p className="text-center text-sm"><Link to="/language" className={`inline-block py-3 ${linkClass}`}>{t('auth.no_account')}</Link></p>
         </form>
       </Card>

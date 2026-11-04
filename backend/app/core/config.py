@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     freehire_user_agent: str = "career-setu/1.0 (+https://github.com/RUPESHTHAKUR101/CareerSetu)"
 
     cors_origins: str = "http://localhost:5173"
+    # "Continue with Google": the Firebase project whose sign-in tokens are accepted. Public, not a secret. Empty turns it off.
+    firebase_project_id: str = ""
 
     # Email (verification codes, password reset). With no SMTP_HOST the code is written to the server log and to
     # var/outbox/ (development only); EMAIL_DEV_ECHO=true also returns it in the API response (tests, local demos).

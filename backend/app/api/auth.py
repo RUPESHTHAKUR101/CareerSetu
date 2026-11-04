@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ from ..core.db import get_db
 from ..core.config import settings
 from ..core.deps import any_user, audit, current_user, latest_consent
 from ..core.errors import AppError
+from ..core.firebase import verify_google_token
 from ..core.ratelimit import check_forgot, check_login, check_register, note_login_failure
 from ..core.security import (
     create_access_token, create_refresh_token, decode_token, hash_password, hash_token, verify_password,
@@ -23,7 +24,7 @@ from ..models import (
     User,
 )
 from ..schemas.api import (
-    AutofillIn, ConsentIn, DemoIn, ForgotIn, LoginIn, MePatch, ProfileIn, RefreshIn, RegisterIn, ResetIn, VerifyEmailIn,
+    AutofillIn, ConsentIn, DemoIn, FirebaseIn, ForgotIn, LoginIn, MePatch, ProfileIn, RefreshIn, RegisterIn, ResetIn, VerifyEmailIn,
 )
 from ..services import mailer, profile as profile_svc
 
@@ -218,6 +219,59 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if not user or user.deleted_at is not None or not password_ok:
         note_login_failure(body.email, address)
         raise AppError("invalid_credentials")
+    return _tokens(db, user)
+
+
+def _new_google_student(db: Session, body: FirebaseIn, claims: dict, address: str) -> User:
+    import secrets
+    if not body.consent_ai_processing:     # the same consent the sign-up form asks for
+        raise AppError("google_signup_needed")
+    check_register(address)
+    email = claims["email"]
+    if email.lower().endswith("@" + DEMO_DOMAIN):
+        raise AppError("validation_error", detail="email")
+    name = " ".join(str(claims.get("name") or "").split())[:120]
+    user = User(email=email, password_hash=hash_password(secrets.token_urlsafe(24)),
+                full_name=name if len(name) >= 2 else email.split("@")[0][:120], preferred_lang=body.preferred_lang, role="student",
+                email_verified_at=datetime.now(UTC))
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError("email_taken") from exc
+    db.add(StudentProfile(user_id=user.id))
+    db.add(Consent(user_id=user.id, purpose="ai_processing", granted=True, policy_version=POLICY_VERSION))
+    db.add(Consent(user_id=user.id, purpose="share_with_placement_cell", granted=body.consent_share_with_placement_cell,
+                   policy_version=POLICY_VERSION))
+    audit(db, user.id, "auth.google_signup", f"user:{user.id}")
+    db.commit()
+    return user
+
+
+@router.post("/auth/firebase")
+def firebase_login(body: FirebaseIn, request: Request, db: Session = Depends(get_db)):
+    """"Continue with Google": the browser signs in through Firebase, this checks the token and starts the app's own session."""
+    import secrets
+    claims = verify_google_token(body.id_token)
+    user = db.execute(select(User).where(func.lower(User.email) == claims["email"].lower())).scalars().first()
+    if user is None:
+        return _tokens(db, _new_google_student(db, body, claims, _address(request)))
+    if user.deleted_at is not None:
+        raise AppError("forbidden")
+    if user.role != "student":
+        raise AppError("google_not_for_staff")   # staff logins stay behind their own password
+    # Google has just proven who owns this address. If it was never proven here, someone else may have signed up with it
+    # first, so any password and sessions set before now stop working (a reset can set a new password).
+    if not (settings.require_email_verification and user.email_verified_at is not None):
+        user.password_hash = hash_password(secrets.token_urlsafe(24))
+        user.tokens_valid_from = datetime.now(UTC)
+        db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+                   .values(revoked_at=datetime.now(UTC)))
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(UTC)
+    audit(db, user.id, "auth.google_login", f"user:{user.id}")
+    db.commit()
     return _tokens(db, user)
 
 

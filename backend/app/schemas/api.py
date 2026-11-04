@@ -50,6 +50,13 @@ class DemoIn(_NFC):
     preferred_lang: Lang = "en"
 
 
+class FirebaseIn(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+    preferred_lang: Lang = "en"
+    consent_ai_processing: bool = False
+    consent_share_with_placement_cell: bool = False
+
+
 class VerifyEmailIn(BaseModel):
     code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 

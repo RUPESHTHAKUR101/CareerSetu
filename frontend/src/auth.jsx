@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, tokens } from './api'
+import { googleIdToken } from './firebase'
 
 const AuthContext = createContext(null)
 
@@ -69,6 +70,16 @@ export function AuthProvider({ children }) {
     return t.user
   }, [adopt])
 
+  // "Continue with Google". Null when the student closed the Google window.
+  const google = useCallback(async (body) => {
+    const idToken = await googleIdToken()
+    if (!idToken) return null
+    const t = await api('/auth/firebase', { method: 'POST', body: { ...body, id_token: idToken } })
+    tokens.save(t)
+    adopt(t.user)
+    return t.user
+  }, [adopt])
+
   const logout = useCallback(async () => {
     const refresh = tokens.refresh
     tokens.clear()
@@ -88,8 +99,8 @@ export function AuthProvider({ children }) {
 
   const refreshMe = useCallback(async () => setUser(await api('/me')), [])
 
-  const value = useMemo(() => ({ user, ready, serverDown, retryMe: loadMe, login, register, demo, logout, setLang, refreshMe, setUser }),
-    [user, ready, serverDown, loadMe, login, register, demo, logout, setLang, refreshMe])
+  const value = useMemo(() => ({ user, ready, serverDown, retryMe: loadMe, login, register, demo, google, logout, setLang, refreshMe, setUser }),
+    [user, ready, serverDown, loadMe, login, register, demo, google, logout, setLang, refreshMe])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
