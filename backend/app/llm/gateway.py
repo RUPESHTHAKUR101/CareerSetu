@@ -31,7 +31,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import demo_cache, fallbacks, schemas
 from .language import bengali_drift, language_problem, repair_ra
-from .providers import ProviderError, get_provider, model_for
+from .providers import ProviderError, for_task, get_provider, model_for
 from .untrusted import wrap
 
 logger = logging.getLogger(__name__)
@@ -265,7 +265,7 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
     if replayed is not None:
         _note(task, "demo")
         return GenResult(output=replayed, source="demo", model="demo-cache")
-    provider = get_provider()
+    provider = for_task(get_provider(), task)
     if provider is None:
         return _fallback(task, inputs, lang, "mock")
 
@@ -371,7 +371,7 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
             yield {"type": "delta", "text": piece}
         yield {"type": "done", "text": replayed, "drift_flag": False, "source": "demo"}
         return
-    provider = get_provider()
+    provider = for_task(get_provider(), task)
     if provider is None:
         text = fallbacks.FALLBACKS[task](inputs, lang)
         _note(task, "mock")

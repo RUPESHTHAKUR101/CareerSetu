@@ -69,14 +69,18 @@ def note_error(provider: str, model: str, exc: Exception | str) -> None:
         STATUS["quota_hints"][model] = "per_day" if "PerDay" in msg else "rate_limited"
 
 
+# The tasks that read a resume. They use LLM_API_KEY when a second key is set for everything else.
+PARSING_TASKS = ("resume_extract", "profile_from_text")
+
+
 class GeminiProvider:
     name = "gemini"
 
-    def __init__(self) -> None:
+    def __init__(self, api_key: str | None = None) -> None:
         from google import genai
         self._genai = genai
         # A stuck model must not hold a student's upload open: past this time the chain moves on to the next model.
-        self._client = genai.Client(api_key=settings.llm_api_key, http_options={"timeout": settings.llm_timeout_seconds * 1000})
+        self._client = genai.Client(api_key=api_key or settings.llm_api_key, http_options={"timeout": settings.llm_timeout_seconds * 1000})
 
     def _config(self, system: str, want_json: bool, tier: str, model: str, max_tokens: int):
         """Gemini 2.5+/3.x think by default and thinking tokens count against max_output_tokens, which cut JSON
@@ -455,6 +459,26 @@ class ChainProvider:
 _PROVIDER = None
 
 
+class ParsingGemini(GeminiProvider):
+    """Gemini on the resume-reading key. Quota belongs to a key, so a model used up on one key stays usable on the other."""
+
+    _exhausted_until: dict[str, float] = {}
+
+
+_PARSING_PROVIDER = None
+
+
+def for_task(provider, task: str):
+    """The provider to use for this task: the resume-reading key for reading resumes, when two keys are set."""
+    global _PARSING_PROVIDER
+    if (task not in PARSING_TASKS or not settings.llm_api_key_guidance or settings.llm_provider != "gemini"
+            or not isinstance(provider, GeminiProvider)):
+        return provider
+    if _PARSING_PROVIDER is None:
+        _PARSING_PROVIDER = ParsingGemini(settings.llm_api_key)
+    return _PARSING_PROVIDER
+
+
 def get_provider():
     """The configured provider, or None (mock / no key): the gateway then uses deterministic fallbacks."""
     global _PROVIDER
@@ -463,7 +487,7 @@ def get_provider():
     if _PROVIDER is None:
         primary = None
         if settings.llm_enabled:
-            primary = {"gemini": GeminiProvider, "anthropic": AnthropicProvider,
+            primary = {"gemini": lambda: GeminiProvider(settings.llm_api_key_guidance or None), "anthropic": AnthropicProvider,
                        "openrouter": lambda: OpenRouterProvider(primary=True)}[settings.llm_provider]()
         secondary = OpenRouterProvider() if settings.openrouter_enabled else None
         _PROVIDER = primary if (primary and not secondary) else ChainProvider(primary, secondary)
@@ -471,5 +495,6 @@ def get_provider():
 
 
 def reset_provider() -> None:
-    global _PROVIDER
+    global _PROVIDER, _PARSING_PROVIDER
     _PROVIDER = None
+    _PARSING_PROVIDER = None

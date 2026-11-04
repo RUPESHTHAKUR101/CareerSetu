@@ -25,6 +25,9 @@ class Settings(BaseSettings):
 
     llm_provider: str = "mock"          # openrouter | gemini | anthropic | mock
     llm_api_key: str = ""
+    # Optional second Gemini key: LLM_API_KEY then reads resumes and this one does everything else (recommendations,
+    # the counsellor, roadmaps ...), so neither job can use up the other's quota. Empty: LLM_API_KEY does everything.
+    llm_api_key_guidance: str = ""
     # Each accepts an ordered, comma-separated list: on 429/503/quota the next model is tried (quota is per model).
     llm_model_fast: str = ""
     llm_model_smart: str = ""

@@ -188,3 +188,63 @@ def test_export_and_import_round_trip(iso, tmp_path):
 def test_public_source_mapping():
     assert [gateway.public_source(s) for s in ("llm", "cache", "demo", "fallback", "mock", None)] == \
         ["live", "cache", "cache", "fallback", "fallback", "fallback"]
+
+
+# ── two keys ─────────────────────────────────────────────────────────────────
+def _two_keys(monkeypatch, guidance="key-for-guidance"):
+    import app.llm.providers as p
+    made = []
+
+    class FakeClient:
+        def __init__(self, api_key, http_options=None):
+            self.key = api_key
+            made.append(api_key)
+    from google import genai
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "llm_api_key", "key-for-parsing")
+    monkeypatch.setattr(settings, "llm_api_key_guidance", guidance)
+    monkeypatch.setattr(settings, "openrouter_api_key", "")
+    p.reset_provider()
+    return p
+
+
+def test_each_kind_of_task_uses_its_own_key(monkeypatch):
+    p = _two_keys(monkeypatch)
+    main = p.get_provider()
+    for task in ("resume_extract", "profile_from_text"):
+        assert p.for_task(main, task)._client.key == "key-for-parsing"
+    for task in ("counsellor", "career_advice", "career_reasons", "job_reasons", "roadmap", "score_rubric", "skill_gap"):
+        assert p.for_task(main, task)._client.key == "key-for-guidance"
+    p.reset_provider()
+
+
+def test_one_key_does_everything_when_there_is_no_second(monkeypatch):
+    p = _two_keys(monkeypatch, guidance="")
+    main = p.get_provider()
+    assert p.for_task(main, "resume_extract") is main and p.for_task(main, "counsellor") is main
+    assert main._client.key == "key-for-parsing"
+    p.reset_provider()
+
+
+def test_a_used_up_model_on_one_key_stays_usable_on_the_other(monkeypatch):
+    p = _two_keys(monkeypatch)
+    main = p.get_provider()
+    parsing = p.for_task(main, "resume_extract")
+    p.GeminiProvider._exhausted_until.clear()
+    p.ParsingGemini._exhausted_until.clear()
+    parsing._note_quota("m1", Exception("429 RESOURCE_EXHAUSTED"))
+    assert not parsing._usable("m1") and main._usable("m1")
+    p.ParsingGemini._exhausted_until.clear()
+    p.reset_provider()
+
+
+def test_health_never_shows_a_key(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    _two_keys(monkeypatch)
+    body = TestClient(app).get("/api/v1/health").text
+    assert "key-for-parsing" not in body and "key-for-guidance" not in body
+    assert '"separate_parsing_key":true' in body.replace(" ", "")
+    providers.reset_provider()
