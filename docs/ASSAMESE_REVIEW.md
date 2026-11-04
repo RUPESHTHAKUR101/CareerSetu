@@ -1611,3 +1611,7 @@ Source: `db/seeds/skills.json`.
 | Mentoring | পথ প্ৰদৰ্শন (REVIEW_AS) |
 | Multitasking | একেলগে বহু কাম (REVIEW_AS) |
 | First Aid | প্ৰাথমিক চিকিৎসা (REVIEW_AS) |
+
+## Awaiting native review (added 4 Nov 2026)
+
+These new strings were written without a native-speaker review: the counsellor name "দিশা", its greeting and teaser, the hero button "যাত্ৰা আৰম্ভ কৰক", and the new quality, reliability and progress labels in `frontend/src/locales/as.json`. The agent's step names in `backend/app/services/agent.py` need the same check.
