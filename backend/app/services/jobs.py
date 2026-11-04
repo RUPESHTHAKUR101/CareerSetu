@@ -39,15 +39,26 @@ def _job_skills(db: Session, job_ids: list) -> dict:
     return out
 
 
-def _fit(have: set, skills: list[dict]) -> tuple[float, list[str], list[str]]:
+def _fit(have: set, skills: list[dict], transfer: dict | None = None) -> tuple[float, list[str], list[str]]:
+    """Weighted overlap with the job's skills (must-haves count double). A missing skill the student covers with a
+    transferable related skill (semantic.transferable) earns TRANSFER_CREDIT of its weight but stays in `missing`."""
+    from .semantic import TRANSFER_CREDIT
     if not skills:
         return 0.0, [], []
+    transfer = transfer or {}
     w = {True: 2.0, False: 1.0}
     total = sum(w[s["must_have"]] for s in skills)
     got = sum(w[s["must_have"]] for s in skills if s["skill_id"] in have)
+    got += sum(w[s["must_have"]] * TRANSFER_CREDIT for s in skills if s["skill_id"] not in have and s["skill_id"] in transfer)
     matched = [s["name_en"] for s in skills if s["skill_id"] in have]
     missing = [s["name_en"] for s in sorted(skills, key=lambda s: not s["must_have"]) if s["skill_id"] not in have]
     return 100.0 * got / total, matched, missing
+
+
+def semantic_skill_fit(similarity: float) -> float:
+    """For a posting with no recognisable skills: the embedding similarity between student and posting, with the
+    e5 band 0.75-0.90 stretched to 0-100 and capped at 70 (an estimate never beats a real skill match)."""
+    return max(0.0, min(70.0, (similarity - 0.75) / 0.15 * 100.0))
 
 
 def _student_ctx(db: Session, user: User, target: Role | None) -> dict:
@@ -67,12 +78,41 @@ def _factors(ctx: dict, job: Job, skill_fit: float, families: dict) -> dict:
                        job_family=families.get(job.role_id), **ctx)
 
 
+def source_facts(job: Job, source_name: str | None) -> dict:
+    """What the UI shows about where a posting came from and how fresh it is."""
+    m = job.meta or {}
+    reality = m.get("reality") or {}
+    warn = None
+    if reality.get("fake_freshness"):
+        warn = "fake_freshness"
+    elif (reality.get("repost_count") or 0) >= 3:
+        warn = "reposted"
+    elif (reality.get("mass_posting_count") or 0) >= 10:
+        warn = "mass_posting"
+    return {"source": source_name, "is_external": source_name not in (None, "employer"),
+            "source_url": m.get("freehire_url"), "employment_type": m.get("employment_type"),
+            "seniority": m.get("seniority"), "work_mode": m.get("work_mode"),
+            "education_level": m.get("education_level"), "requirements": m.get("requirements") or [],
+            "summary": m.get("summary"),
+            "experience_years_min": m.get("experience_years_min"), "skills_raw": m.get("skills_raw") or [],
+            "freshness": {"class": reality.get("class"), "age_days": reality.get("age_days"),
+                          "repost_count": reality.get("repost_count"), "warning": warn} if reality else None}
+
+
 def _stages(db: Session, user: User) -> dict:
     return {a.job_id: a.stage for a in db.execute(select(Application).where(Application.user_id == user.id)).scalars()}
 
 
 def recommended(db: Session, user: User, lang: str, *, role_id: str | None = None, location: str | None = None,
-                assam_only: bool = False, limit: int = 10, min_fit: float = 0, max_fit: float = 100) -> dict:
+                assam_only: bool = False, limit: int = 10, min_fit: float = 0, max_fit: float = 100,
+                kind: str | None = None, source: str | None = None, with_reasons: bool = True,
+                q: str | None = None, sort: str = "best", offset: int = 0) -> dict:
+    """Real postings only (FreeHire, and openings the student's placement cell posted), ranked for this student.
+
+    fit (shown as the match %) = match_factors: 0.60 skills + 0.10 experience + 0.10 education + 0.10 role + 0.10 place.
+    rank (sort=best) = 0.45 fit + 0.25 semantic similarity + 0.10 recency + 0.05 Assam employer + 0.15 same role.
+    """
+    from .semantic import transferable
     have, names = _student_skill_ids(db, user)
     prof = db.get(StudentProfile, user.id)
     target = None
@@ -80,34 +120,56 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
         target = db.get(Role, uuid.UUID(role_id))
     elif prof and prof.target_role_ids:
         target = db.get(Role, prof.target_role_ids[0])
-    query_text = " ".join(filter(None, [target.title_en if target else "", " ".join(names[:20]),
-                                        " ".join((prof.interests or []) if prof else [])])) or "graduate job in Assam"
+    d = (prof.details if prof else None) or {}
+    query_text = " ".join(filter(None, [target.title_en if target else "", " ".join(d.get("preferred_roles") or []),
+                                        " ".join(names[:20]), " ".join((prof.interests or []) if prof else [])])) \
+        or "graduate job in Assam"
     vec = embed_one(query_text, "query")
-    sql = ("SELECT j.id, 1 - (j.embedding <=> CAST(:v AS vector)) AS sim FROM jobs j "
-           "LEFT JOIN companies c ON c.id = j.company_id "
-           "WHERE j.is_live AND (j.expires_at IS NULL OR j.expires_at > now()) AND j.embedding IS NOT NULL")
+    where = ("j.is_live AND (j.expires_at IS NULL OR j.expires_at > now()) "
+             "AND j.source_id IN (SELECT id FROM job_sources WHERE name IN ('freehire', 'employer'))")
     params: dict = {"v": str(vec)}
     if location:
-        sql += " AND j.location ILIKE :loc"
+        where += " AND j.location ILIKE :loc"
         params["loc"] = f"%{location}%"
     if assam_only:
-        sql += " AND c.is_assam"
-    sql += " ORDER BY j.embedding <=> CAST(:v AS vector) LIMIT 50"
-    rows = db.execute(text(sql), params).all()
+        where += " AND c.is_assam"
+    if kind:
+        where += " AND j.meta->>'employment_type' = :kind"
+        params["kind"] = kind
+    if source:
+        where += " AND j.source_id = (SELECT id FROM job_sources WHERE name = :src)"
+        params["src"] = source
+    if q and q.strip():
+        where += " AND (j.title ILIKE :q OR c.name ILIKE :q OR j.description ILIKE :q)"
+        params["q"] = f"%{q.strip()[:80]}%"
+    base = f"FROM jobs j LEFT JOIN companies c ON c.id = j.company_id WHERE {where}"
+    available = int(db.execute(text(f"SELECT count(*) {base}"), params).scalar() or 0)
+    rows = db.execute(text(
+        f"SELECT j.id, CASE WHEN j.embedding IS NULL THEN NULL ELSE 1 - (j.embedding <=> CAST(:v AS vector)) END AS sim "
+        f"{base} ORDER BY (j.embedding IS NULL), j.embedding <=> CAST(:v AS vector) LIMIT 200"), params).all()
     ids = [r.id for r in rows]
-    sims = {r.id: float(r.sim) for r in rows}
+    # an imported posting whose embedding is still being computed ranks with a neutral similarity until it arrives
+    sims = {r.id: (float(r.sim) if r.sim is not None else 0.8) for r in rows}
     jobs = {j.id: j for j in db.execute(select(Job).where(Job.id.in_(ids))).scalars()} if ids else {}
     comps = {c.id: c for c in db.execute(select(Company)).scalars()}
     sources = {s.id: s.name for s in db.execute(select(JobSource)).scalars()}
     jskills = _job_skills(db, ids) if ids else {}
+    missing_all = {sk["skill_id"] for v in jskills.values() for sk in v if sk["skill_id"] not in have}
+    transfer = transferable(db, list(have), list(missing_all)) if have and missing_all else {}
     now = datetime.now(UTC)
     ranked = []
     ctx = _student_ctx(db, user, target)
     families = {r.id: r.role_family for r in db.execute(select(Role)).scalars()}
-    factor_by_job = {}
+    factor_by_job, est_by_job, transfer_by_job = {}, {}, {}
     for jid in ids:
         j = jobs[jid]
-        skill_fit, matched, missing = _fit(have, jskills.get(jid, []))
+        skills = jskills.get(jid, [])
+        skill_fit, matched, missing = _fit(have, skills, transfer)
+        est_by_job[jid] = not skills
+        if not skills:
+            skill_fit = semantic_skill_fit(sims[jid])
+        transfer_by_job[jid] = [{"skill": sk["name_en"], "via": transfer[sk["skill_id"]]["via"]}
+                                for sk in skills if sk["skill_id"] in transfer and sk["skill_id"] not in have][:3]
         fm = _factors(ctx, j, skill_fit, families)
         factor_by_job[jid] = fm["factors"]
         fit = fm["fit"]
@@ -120,15 +182,21 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
         if not (min_fit <= fit <= max_fit):
             continue
         ranked.append((rank, j, comp, fit, matched, missing))
-    ranked.sort(key=lambda t: -t[0])
-    top = ranked[:limit]
+    if sort == "recent":
+        ranked.sort(key=lambda t: -(t[1].posted_at or now).timestamp())
+    elif sort == "fit":
+        ranked.sort(key=lambda t: (-t[3], -t[0]))
+    else:
+        ranked.sort(key=lambda t: -t[0])
+    matched_total = len(ranked)
+    top = ranked[offset:offset + limit]
     reasons_in = {"student": {"skills": names[:20], "target_role": target.title_en if target else None,
                               "location_pref": prof.location_pref if prof else None},
                   "jobs": [{"id": str(j.id), "title": j.title, "company": c.name if c else "", "location": j.location,
                             "matched_skills": m, "missing_skills": mi[:4], "fit": round(f)} for _, j, c, f, m, mi in top]}
     reasons = {}
     reasons_source = None
-    if top:
+    if top and with_reasons:   # the UI lists jobs first (with_reasons=False) and fetches the AI reasons after
         res = gateway.generate("job_reasons", reasons_in, lang, user_id=str(user.id))
         reasons_source = gateway.public_source(res.source)
         valid = {str(j.id) for _, j, *_ in top}
@@ -140,19 +208,54 @@ def recommended(db: Session, user: User, lang: str, *, role_id: str | None = Non
         out.append({"id": str(j.id), "title": j.title, "company": c.name if c else None, "is_assam": bool(c and c.is_assam),
                     "location": j.location, "posted_at": j.posted_at.isoformat() if j.posted_at else None,
                     "fit": round(fit, 1), "rank": round(rank, 4), "matched_skills": matched, "missing_skills": missing,
+                    "transferable": transfer_by_job[j.id], "skills_estimated": est_by_job[j.id],
                     "reason": reasons.get(str(j.id)) or "", "next_action": next_action, "original_url": j.original_url,
-                    "is_demo": sources.get(j.source_id) == "seed", "stage": stages.get(j.id),
+                    "is_demo": False, "stage": stages.get(j.id), "description_preview": " ".join(j.description.split())[:280],
                     "factors": factor_by_job[j.id],
-                    "role_id": str(j.role_id) if j.role_id else None})
-    return {"jobs": out, "reasons_source": reasons_source, "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
+                    "role_id": str(j.role_id) if j.role_id else None, **source_facts(j, sources.get(j.source_id))})
+    empty_reason = None
+    if not out:
+        total_live = int(db.execute(text("SELECT count(*) FROM jobs j JOIN job_sources s ON s.id = j.source_id "
+                                         "WHERE j.is_live AND s.name IN ('freehire', 'employer')")).scalar() or 0)
+        empty_reason = "no_jobs_fetched" if total_live == 0 else "no_match"
+    return {"jobs": out, "reasons_source": reasons_source, "total": matched_total, "available": available,
+            "offset": offset, "has_more": offset + limit < matched_total, "sort": sort, "empty_reason": empty_reason,
+            "target_role": target.title_as if (target and lang == "as") else (target.title_en if target else None)}
+
+
+def market_insights(db: Session, user: User, limit_jobs: int = 200) -> dict:
+    """Job-market readiness from the real postings fetched for this student's searches: how many are relevant, the
+    best matches, the average match of the top 10, the most demanded skills and which of them the student lacks."""
+    from collections import Counter
+    res = recommended(db, user, "en", limit=10, with_reasons=False)
+    jobs = res["jobs"]
+    ids = [uuid.UUID(j["id"]) for j in jobs]
+    relevant = [j for j in jobs if j["fit"] >= 40]
+    have, _ = _student_skill_ids(db, user)
+    # demand: skills across the relevant pool (up to limit_jobs postings close to the student's searches)
+    pool = recommended(db, user, "en", limit=min(limit_jobs, 50), with_reasons=False)["jobs"]
+    pool_ids = [uuid.UUID(j["id"]) for j in pool]
+    js = _job_skills(db, pool_ids) if pool_ids else {}
+    demand = Counter(sk["name_en"] for v in js.values() for sk in v)
+    have_names = {sk["name_en"] for v in js.values() for sk in v if sk["skill_id"] in have}
+    top_demand = [{"skill": n, "postings": c, "have": n in have_names} for n, c in demand.most_common(10)]
+    return {"jobs_considered": res["available"], "relevant_jobs": len(relevant),
+            "average_fit_top10": round(sum(j["fit"] for j in jobs) / len(jobs), 1) if jobs else None,
+            "best": [{k: j[k] for k in ("id", "title", "company", "location", "fit", "missing_skills")} for j in jobs[:3]],
+            "most_demanded": top_demand,
+            "frequently_missing": [d for d in top_demand if not d["have"]][:5],
+            "pool_size": len(pool_ids), "has_ids": bool(ids)}
 
 
 def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
     j = db.get(Job, job_id)
     if not j:
         raise AppError("not_found")
-    c = db.get(Company, j.company_id) if j.company_id else None
     src = db.get(JobSource, j.source_id)
+    if src and src.name == "freehire":
+        from . import freehire
+        freehire.recheck(db, j)         # a closed posting stops being live (best effort, at most every 12 h)
+    c = db.get(Company, j.company_id) if j.company_id else None
     have, _ = _student_skill_ids(db, user)
     skills = _job_skills(db, [j.id]).get(j.id, [])
     skill_fit, matched, missing = _fit(have, skills)
@@ -165,9 +268,10 @@ def job_detail(db: Session, user: User, job_id: uuid.UUID) -> dict:
             "description": j.description, "original_url": j.original_url, "source": src.name if src else None,
             "posted_at": j.posted_at.isoformat() if j.posted_at else None, "fit": round(fit, 1),
             "skills": skills, "matched_skills": matched, "missing_skills": missing,
-            "role_id": str(j.role_id) if j.role_id else None, "is_demo": bool(src and src.name == "seed"),
+            "role_id": str(j.role_id) if j.role_id else None, "is_demo": False,
+            "salary": (j.meta or {}).get("salary"),
             "stage": _stages(db, user).get(j.id), "is_assam": bool(c and c.is_assam), "factors": fm["factors"],
-            "your_skills": _student_skill_ids(db, user)[1]}
+            "your_skills": _student_skill_ids(db, user)[1], "is_live": j.is_live, **source_facts(j, src.name if src else None)}
 
 
 def post_job(db: Session, officer: User, body: dict) -> dict:
@@ -306,7 +410,7 @@ def _student_rows(db: Session, consented: list[User], lang: str) -> tuple[list[d
             for g in rm.gaps.get("must_have", []):
                 gg = gap_counts.setdefault(g["skill"], {"skill": g["skill"], "skill_as": g.get("skill_as"), "students": set()})
                 gg["students"].add(s.id)
-        d = dashboard(db, s, lang)
+        d = dashboard(db, s, lang, include_market=False)   # no live job fetch per student in the cohort view
         target = d["role"]
         if target:
             per_role.setdefault(uuid.UUID(target["id"]), {"scores": [], "readiness": []})["readiness"].append(d["readiness"]["score"])

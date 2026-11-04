@@ -68,13 +68,124 @@ def _year(text: str) -> int | None:
     return int(max(m)) if m else None
 
 
+_NUMBERED = re.compile(r"^(\d+):\s?(.*)$")
+_CGPA = re.compile(r"\b(?:c\.?g\.?p\.?a|cpi|s?gpa|grade\s*point)\b[^0-9]{0,12}(\d{1,2}(?:\.\d{1,2})?)\s*(?:/\s*(10|4|5))?", re.I)
+_PCT = re.compile(r"(\d{2}(?:\.\d{1,2})?)\s*%")
+_SEM = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*sem(?:ester)?\b|\bsem(?:ester)?\s*[:\-]?\s*(\d{1,2})\b", re.I)
+_BACKLOG = re.compile(r"\b(\d{1,2})\s*(?:active\s*)?backlogs?\b|\bbacklogs?\s*[:\-]?\s*(\d{1,2})\b", re.I)
+_BULLET = re.compile(r"^[\s•\-*·●▪◦–]+")
+_URL = re.compile(r"https?://\S+|(?:github|gitlab)\.com/\S+", re.I)
+_NAME = re.compile(r"^[A-Za-z][A-Za-z.'\-]+(?:\s+[A-Za-z][A-Za-z.'\-]+){1,3}$")
+
+
+def _numbered(lines: list[str]) -> list[tuple[int, str]]:
+    out = []
+    for i, ln in enumerate(lines, 1):
+        m = _NUMBERED.match(ln)
+        out.append((int(m.group(1)), m.group(2)) if m else (i, ln))
+    return out
+
+
+def _sectioned(rows: list[tuple[int, str]]) -> dict[str, list[tuple[int, str]]]:
+    from ..parsers.sections import heading_of
+    out: dict[str, list[tuple[int, str]]] = {"header": []}
+    cur = "header"
+    for n, text in rows:
+        key = heading_of(text)
+        if key:
+            cur = key
+            out.setdefault(cur, [])
+            continue
+        if text.strip():
+            body = _BULLET.sub("", text).strip()
+            bulleted = body != text.strip()
+            # a wrapped line (no bullet, starts in lower case) continues the previous item instead of starting one
+            if not bulleted and body[:1].islower() and out.get(cur):
+                pn, pt = out[cur][-1]
+                out[cur][-1] = (pn, f"{pt} {body}")
+            else:
+                out.setdefault(cur, []).append((n, body))
+    return out
+
+
+def _title_desc(text: str) -> tuple[str, str | None]:
+    for sep in (" - ", " – ", ": ", " | "):
+        if sep in text:
+            a, b = text.split(sep, 1)
+            if 2 <= len(a) <= 90:
+                return a.strip(), b.strip() or None
+    return text[:90].strip(), (text if len(text) > 90 else None)
+
+
 def resume_extract(inputs: dict, lang: str) -> dict:
-    text = "\n".join(_strip_numbers(inputs.get("lines", [])))
+    """Section-based extraction without AI: every item is a line of the resume (never invented)."""
+    rows = _numbered(inputs.get("lines", []))
+    text = "\n".join(t for _, t in rows)
+    sec = _sectioned(rows)
+    edu_rows = sec.get("education") or rows
+    edu_text = "\n".join(t for _, t in edu_rows)
+    deg, br, inst = _first(DEGREES, edu_text), _first(BRANCHES, edu_text), _first(INSTITUTIONS, edu_text)
+    edu_line = next((n for n, t in edu_rows if _first(DEGREES, t) or _first(INSTITUTIONS, t)), None)
+    cgpa = scale = None
+    cg_line = None
+    for n, t in edu_rows:
+        m = _CGPA.search(t)
+        if m:
+            cgpa, scale, cg_line = float(m.group(1)), float(m.group(2) or 10), n
+            break
+    if cgpa is None:
+        for n, t in edu_rows:
+            m = _PCT.search(t)
+            if m and 33 <= float(m.group(1)) <= 100:
+                cgpa, scale, cg_line = float(m.group(1)), 100.0, n
+                break
+    sem = next((int(m.group(1) or m.group(2)) for _, t in rows if (m := _SEM.search(t))), None)
+    backlogs = next((int(m.group(1) or m.group(2)) for _, t in rows if (m := _BACKLOG.search(t))), None)
     edu = []
-    deg, br, inst = _first(DEGREES, text), _first(BRANCHES, text), _first(INSTITUTIONS, text)
-    if deg or br or inst:
-        edu.append({"degree": deg, "branch": br, "institution": inst, "year": _year(text)})
-    return {"skills": [], "education": edu, "interests": [], "target_roles": []}
+    if deg or br or inst or cgpa is not None:
+        edu.append({"degree": deg, "branch": br, "institution": inst, "year": _year(edu_text), "semester": sem,
+                    "cgpa": cgpa, "cgpa_scale": scale, "backlogs": backlogs, "line": edu_line or cg_line})
+
+    name = None
+    for n, t in sec.get("header", [])[:3]:
+        if _NAME.match(t.strip()) and "@" not in t:
+            name = {"value": t.strip(), "line": n}
+            break
+
+    def items(key):
+        return sec.get(key, [])
+
+    projects = []
+    for n, t in items("projects")[:10]:
+        if len(t) < 4:
+            continue
+        title, desc = _title_desc(t)
+        link = _URL.search(t)
+        projects.append({"title": title, "description": desc, "technologies": [], "link": link.group(0) if link else None,
+                         "line": n})
+    internships, experience = [], []
+    for n, t in items("experience")[:10]:
+        if len(t) < 4:
+            continue
+        title, desc = _title_desc(t)
+        row = {"organization": title, "role": None, "duration": None, "description": desc, "line": n}
+        (internships if re.search(r"intern", t, re.I) else experience).append(row)
+    certs = []
+    for n, t in items("certifications")[:20]:
+        if len(t) >= 4:
+            m = re.search(r"\b(NPTEL|Coursera|Udemy|edX|Google|Microsoft|AWS|Cisco|IBM|Infosys|Great Learning|Simplilearn)\b", t, re.I)
+            certs.append({"name": t[:200], "issuer": m.group(1) if m else None, "year": _year(t), "line": n})
+    hack, ach = [], []
+    for n, t in items("achievements")[:20]:
+        if len(t) < 4:
+            continue
+        if re.search(r"hackathon|hack\b|ideathon|codeathon", t, re.I):
+            hack.append({"name": t[:200], "result": None, "year": _year(t), "line": n})
+        else:
+            ach.append({"text": t[:300], "line": n})
+    return {"full_name": name, "location": None, "education": edu, "skills": [], "projects": projects,
+            "internships": internships, "experience": experience, "certifications": certs, "hackathons": hack,
+            "achievements": ach, "domains": [], "interests": [], "target_roles": [], "_offline": True}
 
 
 ROLE_KEYWORDS = {
@@ -373,3 +484,114 @@ FALLBACKS = {
     "draft": draft,
     "translit": translit,
 }
+
+
+# ── Skill gap / career advice / six-phase roadmap (offline: built only from the computed data) ──
+def _join(xs, lang):
+    xs = [x for x in xs if x]
+    if not xs:
+        return ""
+    if len(xs) == 1:
+        return xs[0]
+    return ", ".join(xs[:-1]) + (" আৰু " if lang == "as" else " and ") + xs[-1]
+
+
+def skill_gap(inputs: dict, lang: str) -> dict:
+    role, have = inputs.get("role", ""), inputs.get("possessed", [])
+    miss, pri = inputs.get("missing_essential", []), inputs.get("priorities", [])
+    comp, weeks, hpw = inputs.get("skill_compatibility"), inputs.get("weeks_to_ready"), inputs.get("hours_per_week")
+    partial = {p["skill"]: p for p in inputs.get("partial", [])}
+    if lang == "as":
+        summary = (f"{role} পদৰ বাবে আপোনাৰ দক্ষতাৰ মিল {comp}%। "
+                   + (f"আপোনাৰ ইতিমধ্যে {_join(have[:4], lang)} আছে। " if have else "")
+                   + (f"আটাইতকৈ গুৰুত্বপূৰ্ণ অভাৱ: {_join(miss[:4], lang)}। " if miss else "")
+                   + (f"সপ্তাহত {hpw} ঘণ্টাকৈ দিলে প্ৰায় {weeks} সপ্তাহত সাজু হ'ব পাৰে।" if weeks else ""))
+    else:
+        summary = (f"Your skill compatibility for {role} is {comp}%. "
+                   + (f"You already have {_join(have[:4], lang)}. " if have else "")
+                   + (f"The most important gaps are {_join(miss[:4], lang)}. " if miss else "")
+                   + (f"At {hpw} hours a week you can be ready in about {weeks} weeks." if weeks else ""))
+    strategy = []
+    for sk in pri[:6]:
+        p = partial.get(sk)
+        must = sk in miss or bool(p and p.get("must_have"))
+        if lang == "as":
+            why = (f"{role} পদৰ বাবে {sk} অত্যাৱশ্যকীয়।" if must else f"{role} পদৰ বাবে {sk} উপযোগী অতিৰিক্ত দক্ষতা।")
+            how = (f"আপোনাৰ {p['via']}ৰ জ্ঞান ব্যৱহাৰ কৰি {sk} শিকক।" if p and p.get("via")
+                   else f"{sk}ৰ মূল কথাবোৰ শিকক আৰু সৰু অনুশীলন কৰক।")
+            proj = f"{sk} ব্যৱহাৰ কৰি এটা সৰু প্ৰকল্প কৰি GitHub ত ৰাখক।"
+        else:
+            why = (f"{sk} is a must-have for the {role} role." if must
+                   else f"{sk} is a useful extra skill for the {role} role.")
+            how = (f"Build on your {p['via']} knowledge to learn {sk}." if p and p.get("via")
+                   else f"Learn the fundamentals of {sk} and practise with small exercises.")
+            proj = f"Build a small project with {sk} and publish it on GitHub."
+        strategy.append({"skill": sk, "why": why, "how": how, "project": proj})
+    return {"summary": summary, "strategy": strategy, "projects": []}
+
+
+def career_advice(inputs: dict, lang: str) -> dict:
+    out = []
+    for r in inputs.get("roles", []):
+        have, miss = r.get("have", []), r.get("missing_essential", [])
+        pri, weeks, hpw = r.get("priorities", [])[:3], r.get("weeks_to_ready"), r.get("hours_per_week")
+        if lang == "as":
+            why = (f"আপোনাৰ {_join(have[:3], lang)} দক্ষতা {r['title']} পদৰ লগত মিলে।" if have
+                   else f"{r['title']} পদৰ বাবে আপোনাৰ দক্ষতাৰ মিল {r.get('skill_compatibility')}%।")
+            have_t = f"আপোনাৰ শক্তি: {_join(have[:4], lang)}।" if have else ""
+            miss_t = f"মূল অভাৱ: {_join(miss[:4], lang)}।" if miss else "কোনো অত্যাৱশ্যকীয় দক্ষতাৰ অভাৱ নাই।"
+            tl = f"সপ্তাহত {hpw} ঘণ্টাকৈ দিলে প্ৰায় {weeks} সপ্তাহ লাগিব।" if weeks else ""
+        else:
+            why = (f"Your {_join(have[:3], lang)} skills match the {r['title']} role." if have
+                   else f"Your skill compatibility for {r['title']} is {r.get('skill_compatibility')}%.")
+            have_t = f"Strengths: {_join(have[:4], lang)}." if have else ""
+            miss_t = f"Key gaps: {_join(miss[:4], lang)}." if miss else "No essential skill is missing."
+            tl = f"About {weeks} weeks at {hpw} hours a week." if weeks else ""
+        out.append({"id": r["id"], "why": why, "have": have_t, "missing": miss_t, "learn_next": pri,
+                    "projects": [], "target_roles": [], "timeline": tl})
+    return {"roles": out}
+
+
+PHASE_TITLES = {
+    "foundation": ("Foundation", "ভেটি"), "core_skills": ("Core technical skills", "মূল কাৰিকৰী দক্ষতা"),
+    "practice": ("Practical implementation", "ব্যৱহাৰিক অনুশীলন"), "portfolio": ("Projects and portfolio", "প্ৰকল্প আৰু প'ৰ্টফলিঅ'"),
+    "interview": ("Interview preparation", "সাক্ষাৎকাৰৰ প্ৰস্তুতি"), "placement": ("Placement readiness", "নিযুক্তিৰ বাবে সাজু"),
+}
+
+
+def roadmap(inputs: dict, lang: str) -> dict:
+    role = inputs.get("role", "")
+    res = inputs.get("resources", {})
+    a = lang == "as"
+    phases = []
+    for ph in inputs.get("phases", []):
+        key, skills = ph["key"], ph.get("skills", [])
+        title = PHASE_TITLES[key][1 if a else 0]
+        if key in ("foundation", "core_skills"):
+            tasks = [(f"{s}ৰ মূল ধাৰণাবোৰ শিকক আৰু টোকা লিখক" if a else f"Learn the core concepts of {s} and keep notes")
+                     for s in skills] or [("আগতে শিকা বিষয়বোৰ পুনৰীক্ষণ কৰক" if a else "Revise the basics you already know")]
+            tasks += [(f"{s}ৰ ওপৰত 5 টা অনুশীলনৰ সমাধান কৰক" if a else f"Solve 5 practice exercises on {s}") for s in skills[:3]]
+        elif key == "practice":
+            tasks = [("ৰাজহুৱা ডাটাছেট বা সৰু সমস্যা এটা লৈ শিকা দক্ষতাবোৰ প্ৰয়োগ কৰক" if a
+                      else "Apply the new skills to a public dataset or a small real problem"),
+                     ("প্ৰতিটো অনুশীলনৰ ফলাফল GitHub ত ৰাখক" if a else "Push every exercise to GitHub")]
+        elif key == "portfolio":
+            tasks = [(f"{role} পদৰ বাবে {_join(skills[:3], lang)} ব্যৱহাৰ কৰি এটা প্ৰকল্প সম্পূৰ্ণ কৰক" if a
+                      else f"Complete a {role} project using {_join(skills[:3], lang)}"),
+                     ("প্ৰকল্পৰ README আৰু ফলাফল লিখি GitHub ত প্ৰকাশ কৰক" if a else "Write a README with results and publish it")]
+        elif key == "interview":
+            tasks = [("Career Setu ৰ mock interview ত অনুশীলন কৰক" if a else "Practise with Career Setu's mock interview"),
+                     ("মূল দক্ষতাবোৰৰ ওপৰত সাধাৰণ প্ৰশ্নৰ উত্তৰ লিখি অনুশীলন কৰক" if a
+                      else "Write and rehearse answers to common questions on your core skills")]
+        else:
+            tasks = [("নতুন দক্ষতা আৰু প্ৰকল্পৰে ৰিজিউম আপডেট কৰক" if a else "Update your resume with the new skills and projects"),
+                     ("Career Setu ত মিল থকা চাকৰিত আবেদন কৰক" if a else "Apply to matching jobs on Career Setu")]
+        links = [r for s in skills for r in res.get(s, [])][:4]
+        phases.append({"phase": ph["phase"], "key": key, "title": title, "objectives": [], "topics": skills,
+                       "resources": links, "exercises": [], "projects": [], "tasks": tasks, "outcomes": []})
+    summary = (f"{role} পদৰ বাবে ছটা পৰ্যায়ৰ পৰিকল্পনা, মুঠ {inputs.get('total_weeks')} সপ্তাহ।" if a
+               else f"A six-phase plan for {role}, {inputs.get('total_weeks')} weeks in total.")
+    return {"summary": summary, "phases": phases}
+
+
+FALLBACKS.update({"skill_gap": skill_gap, "career_advice": career_advice, "roadmap": roadmap})

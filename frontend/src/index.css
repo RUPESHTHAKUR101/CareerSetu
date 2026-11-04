@@ -31,6 +31,15 @@
   --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.12);
   --shadow-nav: 0 12px 32px rgb(0 0 0 / 0.12);
   --shadow-stack: 0 -20px 60px rgb(30 31 33 / 0.14);
+  /* Inverse surface: the footer. Contrast checked: muted text 9.0:1 on its background (AA needs 4.5). */
+  --inverse-bg: #1F2B40;
+  --inverse-text: #FFFFFF;
+  --inverse-muted: #C3CFE3;
+  --inverse-border: rgba(255, 255, 255, 0.12);
+  --inverse-cta-bg: #EEF1F6;
+  --inverse-cta-text: #24324A;
+  --inverse-cta-icon-bg: #2B3A55;
+  --inverse-cta-icon: #FFFFFF;
 }
 
 [data-theme='dark'] {
@@ -56,6 +65,15 @@
   --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
   --shadow-nav: 0 8px 28px rgb(0 0 0 / 0.55);
   --shadow-stack: 0 -20px 60px rgb(0 0 0 / 0.5);
+  /* Muted text 6.3:1 on the dark footer. */
+  --inverse-bg: #1C1D20;
+  --inverse-text: #E5E5E6;
+  --inverse-muted: #9C9EA3;
+  --inverse-border: #2D2F33;
+  --inverse-cta-bg: #9AAED0;
+  --inverse-cta-text: #121A2A;
+  --inverse-cta-icon-bg: #141518;
+  --inverse-cta-icon: #E5E5E6;
 }
 
 @layer base {

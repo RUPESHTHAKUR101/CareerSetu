@@ -60,16 +60,34 @@ def test_fixed_snapshot_gives_deterministic_score_in_both_languages():
 
 # ── readiness ───────────────────────────────────────────────────────────────
 def test_readiness_formula_matches_documented_weights():
-    parts = {"role_score": 80.0, "roadmap_progress": 40.0, "profile_completeness": 50.0, "application_activity": 20.0}
-    # 0.5*80 + 0.25*40 + 0.15*50 + 0.10*20 = 40 + 10 + 7.5 + 2 = 59.5
-    assert dash.readiness_total(parts, dash.DEFAULT_WEIGHTS) == 59.5
+    parts = {"skill_compatibility": 80.0, "practical_experience": 50.0, "resume_quality": 70.0, "academics": 60.0,
+             "interview_preparation": 20.0, "market_fit": 40.0}
+    # 0.30*80 + 0.20*50 + 0.15*70 + 0.10*60 + 0.10*20 + 0.15*40 = 24 + 10 + 10.5 + 6 + 2 + 6 = 58.5
+    assert dash.readiness_total(parts, dash.DEFAULT_WEIGHTS) == 58.5
+
+
+def test_readiness_parts_are_defensible():
+    # academics: half the scale is 0, full scale 100, -15 per backlog, None when not given
+    assert dash.academics_score(None, None, None) is None
+    assert dash.academics_score(10, 10, 0) == 100.0 and dash.academics_score(5, 10, 0) == 0.0
+    assert dash.academics_score(8, 10, 0) == 60.0 and dash.academics_score(8, 10, 2) == 30.0
+    assert dash.academics_score(75, 100, 0) == 50.0
+    # experience: projects 25 each (max 2), internships 40 each, capped; averaged with evidence strength
+    assert dash.experience_score(0, 0, 0, None) == 0.0 and dash.experience_score(5, 3, 2, None) == 100.0
+    assert dash.experience_score(2, 1, 0, 40.0) == 65.0
+    # interview: practice only counts fully after 5 rated answers
+    assert dash.interview_score([], None) == 0.0
+    assert dash.interview_score([5], None) == 12.0 and dash.interview_score([5] * 5, 100.0) == 100.0
+    # missing data never raises the score: an unmeasured part counts 0 and lowers coverage
+    r = dash.readiness_from({k: (100.0 if k == "skill_compatibility" else None) for k in dash.DEFAULT_WEIGHTS},
+                            dash.DEFAULT_WEIGHTS)
+    assert r["score"] == 30.0 and r["coverage"] == 30.0
 
 
 def test_readiness_bounds_and_activity_cap():
     assert dash.readiness_total({k: 100.0 for k in dash.DEFAULT_WEIGHTS}, dash.DEFAULT_WEIGHTS) == 100.0
     assert dash.readiness_total({k: 0.0 for k in dash.DEFAULT_WEIGHTS}, dash.DEFAULT_WEIGHTS) == 0.0
-    assert dash.activity_score({"applied": 10}) == 100.0
-    assert dash.activity_score({"saved": 1, "drafted": 1}) == 30.0
+
 
 
 def test_streak_counts_consecutive_days():
@@ -81,6 +99,7 @@ def test_streak_counts_consecutive_days():
     assert dash._streak(set(), today) == 0
 
 
-def test_next_actions_start_with_onboarding_when_no_resume():
-    acts = dash.next_actions("as", None, None, None, None, {}, [])
-    assert acts[0]["href"] == "/onboarding" and "ৰ" in acts[0]["title"]
+def test_insights_start_with_resume_when_there_is_none():
+    r = {"resume": None, "counts": {"projects": 0}, "parts": {}}
+    acts = dash.insights("as", r, None, None, None, None, None, {"percent": 0, "sections": []}, None)
+    assert acts[0]["href"] == "/profile" and "ৰ" in acts[0]["title"] and acts[1]["code"] == "pick_role"

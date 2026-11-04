@@ -1,19 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import {
-  CheckCircle2, ChevronDown, Compass, FileCheck2, FileText, PenLine, Plus, Search, ShieldAlert, Upload, X,
-} from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
 import FileDrop from '../components/FileDrop'
-import {
-  Badge, Button, Card, EmptyState, ErrorBox, Field, Notice, Page, PageSkeleton, PageTitle, Stepper, Tabs,
-  WorkingPanel, cx, listItem,
-} from '../components/ui'
+import { arrowKeys, Badge, BusyNote, Button, Card, chipClass, Empty, ErrorBox, Field, inputClass, linkClass, Loading, Notice, PageTitle } from '../components/ui'
 
 const LAST_RESULT = 'cs_last_result'
 export const remember = (v) => { try { sessionStorage.setItem(LAST_RESULT, JSON.stringify(v)) } catch { /* ignore */ } }
@@ -23,9 +16,9 @@ export const recall = () => { try { return JSON.parse(sessionStorage.getItem(LAS
 export function Start() {
   const { data, error, loading } = useLoad(() => api('/history'), [])
   if (loading) return <Loading />
-  if (error || !data) return <Navigate to="/onboarding" replace />
-  if (!data.resumes.length) return <Navigate to="/onboarding" replace />
-  if (data.scores.length) return <Navigate to={`/score/${data.scores[0].id}`} replace />
+  if (error || !data) return <Navigate to="/profile" replace />
+  if (!data.resumes.length) return <Navigate to="/profile" replace />
+  if (data.scores.length) return <Navigate to="/dashboard" replace />
   return <Navigate to="/confirm" replace />
 }
 
@@ -52,15 +45,19 @@ export function Onboarding() {
       nav('/confirm')
     } catch (ex) { setErr(ex) } finally { setBusy(false) }
   }
-  const steps = mode === 'upload'
-    ? [t('onboarding.st_upload'), t('onboarding.st_text_layer'), t('onboarding.st_hidden'), t('onboarding.st_skills')]
-    : [t('onboarding.st_language'), t('onboarding.st_read'), t('onboarding.st_skills')]
+  const tab = (m, label) => (
+    <button type="button" role="tab" id={`tab-${m}`} data-mode={m} aria-selected={mode === m} aria-controls="onboarding-panel"
+      tabIndex={mode === m ? 0 : -1} onClick={() => setMode(m)}
+      className={`min-h-[44px] flex-1 rounded-md px-3 py-2 font-semibold transition-colors ${mode === m ? 'border border-line bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}`}>
+      {label}
+    </button>
+  )
   return (
-    <Page className="mx-auto max-w-3xl">
-      <FlowSteps current={1} />
+    <div className="mx-auto max-w-2xl">
       <PageTitle title={t('onboarding.title')} subtitle={t('onboarding.subtitle')} />
-      <Tabs label={t('onboarding.title')} value={mode} onChange={setMode} className="mb-4"
-        tabs={[{ id: 'text', label: t('onboarding.text_title'), icon: PenLine }, { id: 'upload', label: t('onboarding.upload_title'), icon: Upload }]} />
+      <div role="tablist" className="mb-4 flex gap-1 rounded-lg bg-subtle p-1" onKeyDown={(e) => arrowKeys(e, (el) => setMode(el.dataset.mode))}>
+        {tab('text', t('onboarding.text_title'))}{tab('upload', t('onboarding.upload_title'))}
+      </div>
       <Card>
         <div id="onboarding-panel" role="tabpanel" aria-labelledby={`tab-${mode}`}>
           {mode === 'upload' ? (
@@ -68,47 +65,26 @@ export function Onboarding() {
               <p className="text-muted">{t('onboarding.upload_body')}</p>
               <FileDrop id="resume" file={file} onFile={setFile} />
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="space-y-3">
+              <Field id="about" label={t('onboarding.text_title')} hint={t('onboarding.text_body')}>
+                <AssameseInput id="about" multiline rows={6} value={text} onChange={setText} placeholder={t('onboarding.text_placeholder')} describedBy="about-hint" />
+              </Field>
+              <button type="button" className={`py-3 text-sm ${linkClass}`} onClick={() => setText(t('onboarding.text_placeholder').replace(/^[^:：]+[:：]\s*/, ''))}>
+                {t('onboarding.examples')}
+              </button>
+            </div>
+          )}
+        </div>
         <div className="mt-6 space-y-3">
           <ErrorBox error={err} />
-          {busy && <WorkingPanel title={t('onboarding.processing')} steps={steps} />}
-          <Button busy={busy} size="lg" className="w-full" disabled={mode === 'upload' ? !file : text.trim().length < 5} onClick={submit}>
+          {busy && <BusyNote>{t('onboarding.processing')}</BusyNote>}
+          <Button busy={busy} className="w-full" disabled={mode === 'upload' ? !file : text.trim().length < 5} onClick={submit}>
             {mode === 'upload' ? t('file.upload') : t('onboarding.continue')}
           </Button>
         </div>
       </Card>
-    </Page>
-  )
-}
-
-function SkillChip({ s, removed, onToggle, lang, manual }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const conf = manual ? 'manual' : s.evidence_line ? 'high' : 'medium'
-  return (
-    <li className={cx('rounded-card border bg-surface transition', removed ? 'border-dashed border-line opacity-60' : 'border-line')}>
-      <div className="flex items-center gap-2 p-2.5 pl-3">
-        <span className={cx('h-2 w-2 shrink-0 rounded-full', conf === 'high' ? 'bg-tea-500' : conf === 'medium' ? 'bg-muga-500' : 'bg-ink-500')}
-          title={t(`confirm.conf_${conf}`)} aria-hidden="true" />
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-          <span className={cx('font-semibold', removed && 'line-through')}>{s.name_en}</span>
-          {lang === 'as' && s.name_as && <span lang="as" className="truncate text-sm text-muted">· {s.name_as}</span>}
-          <ChevronDown className={cx('ml-auto h-4 w-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden="true" />
-        </button>
-        <button type="button" onClick={onToggle} aria-label={`${removed ? t('confirm.undo') : t('confirm.remove')}: ${s.name_en}`}
-          className="inline-flex h-9 min-w-[36px] items-center justify-center rounded-lg px-2 text-sm font-medium text-muted hover:bg-ink-50 hover:text-ink-900">
-          {removed ? t('confirm.undo') : <X className="h-4 w-4" aria-hidden="true" />}
-        </button>
-      </div>
-      {open && (
-        <div className="border-t border-line px-3 py-2 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('confirm.evidence')} · {t(`confirm.conf_${conf}`)}</p>
-          <p className="mt-0.5">{s.evidence_line ? `"${s.evidence_line}"` : manual ? t('confirm.added_by_you') : t('confirm.no_evidence')}</p>
-        </div>
-      )}
-    </li>
+    </div>
   )
 }
 
@@ -129,12 +105,7 @@ export function ConfirmSkills() {
     const id = setTimeout(() => api(`/skills/search?q=${encodeURIComponent(q.trim())}`).then(setHits).catch(() => setHits([])), 250)
     return () => clearTimeout(id)
   }, [q])
-  const groups = useMemo(() => {
-    const g = {}
-    for (const s of data?.skills || []) (g[s.category || 'other'] ||= []).push(s)
-    return Object.entries(g).sort((a, b) => b[1].length - a[1].length)
-  }, [data])
-  if (loading) return <PageSkeleton />
+  if (loading) return <Loading />
   if (error?.code === 'no_resume') return <Navigate to="/onboarding" replace />
   if (error) return <ErrorBox error={error} onRetry={reload} />
   // English skill name first (as students write it), Assamese spelling as a hint in the Assamese UI.
@@ -155,69 +126,49 @@ export function ConfirmSkills() {
   }
   const warnings = last?.warnings || []
   return (
-    <Page className="mx-auto max-w-4xl">
-      <FlowSteps current={2} />
+    <div className="mx-auto max-w-3xl">
       <PageTitle title={t('confirm.title')} subtitle={t('confirm.subtitle')} />
-      <div className="mb-4 space-y-2">
-        {warnings.map((w) => <Notice key={w.code} icon={ShieldAlert}>{lang === 'as' ? w.message_as : w.message_en}</Notice>)}
-        {data.source !== 'text' && (
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Badge tone={qa.text_layer_ok ? 'tea' : 'gamosa'} icon={FileCheck2}>{t(qa.text_layer_ok ? 'confirm.q_text_ok' : 'confirm.q_text_bad')}</Badge>
-            {qa.hidden_text_removed && <Badge tone="muga" icon={ShieldAlert}>{t('confirm.warning_hidden')}</Badge>}
-            {qa.sections?.length > 0 && <Badge tone="ink" icon={FileText}>{t('confirm.q_sections', { n: qa.sections.length })}</Badge>}
-          </div>
-        )}
-        {last?.converted_text && (
-          <Card><p className="text-sm text-muted">{t('confirm.converted')}</p><p lang="as" className="mt-1 text-lg">{last.converted_text}</p></Card>
-        )}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
-        <Card title={t('confirm.found', { count: kept })}>
-          {!data.skills.length && !added.length && <EmptyState icon={Search} title={t('confirm.none')} />}
-          <div className="space-y-5">
-            {groups.map(([cat, list]) => (
-              <section key={cat}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t(`categories.${cat}`, { defaultValue: cat })}</h3>
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {list.map((s) => <SkillChip key={s.skill_id} s={s} lang={lang} removed={removed.has(s.skill_id)} onToggle={() => toggle(s.skill_id)} />)}
-                </ul>
-              </section>
-            ))}
-            {added.length > 0 && (
-              <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t('confirm.added')}</h3>
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {added.map((s) => <SkillChip key={s.skill_id} s={s} lang={lang} manual onToggle={() => setAdded((a) => a.filter((x) => x.skill_id !== s.skill_id))} />)}
-                </ul>
-              </section>
-            )}
-          </div>
-        </Card>
-        <div className="space-y-4">
-          <Card title={t('confirm.add_label')}>
-            <Field id="add-skill" label={t('confirm.add_search')}>
-              <AssameseInput id="add-skill" value={q} onChange={setQ} placeholder={t('confirm.add_placeholder')} translitDefault={false} />
-            </Field>
-            {hits.length > 0 && (
-              <ul className="mt-3 space-y-1.5" aria-live="polite">
-                {hits.map((h) => (
-                  <li key={h.skill_id}>
-                    <button type="button" className="flex min-h-[40px] w-full items-center gap-2 rounded-ctl border border-line px-3 text-left hover:bg-ink-50"
-                      onClick={() => { if (!added.some((a) => a.skill_id === h.skill_id) && !data.skills.some((s) => s.skill_id === h.skill_id)) setAdded((a) => [...a, h]); setQ('') }}>
-                      <Plus className="h-4 w-4 text-tea-500" aria-hidden="true" />
-                      <span className="font-medium">{h.name_en}</span>{lang === 'as' && h.name_as && <span lang="as" className="text-sm text-muted">{h.name_as}</span>}
-                      <span className="sr-only">{t('confirm.add')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card>
-            <p className="mb-2 text-sm font-semibold">{t('confirm.legend')}</p>
-            <ul className="space-y-1 text-sm text-muted">
-              {[['bg-tea-500', 'high'], ['bg-muga-500', 'medium'], ['bg-ink-500', 'manual']].map(([c, k]) => (
-                <li key={k} className="flex items-center gap-2"><span className={cx('h-2 w-2 rounded-full', c)} />{t(`confirm.conf_${k}`)}</li>
+      {warnings.map((w) => <Notice key={w.code} tone="warning" className="mb-3">{i18n.language === 'as' ? w.message_as : w.message_en}</Notice>)}
+      {last?.converted_text && (
+        <Card className="mb-4"><p className="text-sm text-muted">{t('confirm.converted')}</p><p lang="as" className="mt-1 font-as text-xl">{last.converted_text}</p></Card>
+      )}
+      <Card>
+        {!data.skills.length && !added.length && <Empty>{t('confirm.none')}</Empty>}
+        <ul className="divide-y divide-line">
+          {data.skills.map((s) => (
+            <li key={s.skill_id} className="flex flex-col gap-1 py-3 first:pt-0 sm:flex-row sm:items-start sm:justify-between">
+              <div className={removed.has(s.skill_id) ? 'text-muted line-through' : ''}>
+                <p className="font-semibold">{name(s)}</p>
+                <p className="text-sm text-muted">
+                  <span className="font-semibold">{t('confirm.evidence')}: </span>
+                  {s.evidence_line ? `“${s.evidence_line}”` : t('confirm.no_evidence')}
+                </p>
+              </div>
+              <Button variant="ghost" className="shrink-0 self-start" onClick={() => toggle(s.skill_id)}>
+                {removed.has(s.skill_id) ? t('confirm.undo') : t('confirm.remove')}
+              </Button>
+            </li>
+          ))}
+          {added.map((s) => (
+            <li key={s.skill_id} className="flex items-center justify-between gap-2 py-3">
+              <span className="font-semibold">{name(s)} <Badge tone="green">+</Badge></span>
+              <Button variant="ghost" className="shrink-0" onClick={() => setAdded((a) => a.filter((x) => x.skill_id !== s.skill_id))}>{t('confirm.remove')}</Button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 space-y-2">
+          <Field id="add-skill" label={t('confirm.add_label')}>
+            <AssameseInput id="add-skill" value={q} onChange={setQ} placeholder={t('confirm.add_placeholder')} translitDefault={false} />
+          </Field>
+          {hits.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-live="polite">
+              {hits.map((h) => (
+                <li key={h.skill_id}>
+                  <button type="button" className={chipClass}
+                    onClick={() => { if (!added.some((a) => a.skill_id === h.skill_id) && !data.skills.some((s) => s.skill_id === h.skill_id)) setAdded((a) => [...a, h]); setQ('') }}>
+                    {t('confirm.add')}: {name(h)}
+                  </button>
+                </li>
               ))}
             </ul>
           )}
@@ -248,7 +199,7 @@ export function PickRole() {
     try {
       await api('/me', { method: 'PATCH', body: { target_role_ids: [selected] } })
       refreshMe().catch(() => {})
-      const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang } })
+      const s = await api('/scores', { method: 'POST', body: { role_id: selected, lang: i18n.language } })
       nav(`/score/${s.id}`)
     } catch (ex) {
       if (ex.code === 'no_resume') nav('/onboarding')

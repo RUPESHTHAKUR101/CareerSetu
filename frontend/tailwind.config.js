@@ -45,11 +45,21 @@ export default {
       'nav-accent': token('primary'),
       'on-nav-accent': token('on-primary'),
       'hero-shade': token('shade'),
+      // The footer's inverse surface.
+      'inverse-bg': token('inverse-bg'),
+      'inverse-text': token('inverse-text'),
+      'inverse-muted': token('inverse-muted'),
+      'inverse-border': 'var(--inverse-border)',
+      'inverse-cta-bg': token('inverse-cta-bg'),
+      'inverse-cta-text': token('inverse-cta-text'),
+      'inverse-cta-icon-bg': token('inverse-cta-icon-bg'),
+      'inverse-cta-icon': token('inverse-cta-icon'),
     },
     // Fixed type scale. Sizes only: line height comes from index.css, because Assamese needs more than English.
     fontSize: { xs: '0.75rem', sm: '0.875rem', base: '1rem', xl: '1.25rem', '2xl': '1.5rem', '3xl': '2rem' },
     // The three weights main.jsx loads. Deliberately one step lighter than the names suggest, so text is never heavy.
-    fontWeight: { normal: '400', semibold: '500', bold: '600' },
+    // light (300) is used only by the footer's links and description.
+    fontWeight: { light: '300', normal: '400', semibold: '500', bold: '600' },
     extend: {
       fontFamily: {
         sans: ['"Inter Variable"', '"Noto Sans Bengali"', 'system-ui', 'sans-serif'],

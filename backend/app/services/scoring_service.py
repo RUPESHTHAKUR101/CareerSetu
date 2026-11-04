@@ -61,6 +61,16 @@ def resume_facts(db: Session, resume: Resume, role: RoleProfile, user_id: str | 
                       .where(ResumeSkill.resume_id == resume.id)).all()
     skills = [RS(skill_id=str(s.id), name_en=s.name_en, evidence_line=rs.evidence_line, level=rs.level,
                  confirmed=rs.confirmed) for rs, s in sorted(rows, key=lambda r: r[1].name_en)]
+    # Skills the student typed into the profile but the resume does not show: half credit, capped evidence.
+    from ..models import StudentProfile
+    from .profile import declared_skill_names
+    from .skills import map_name
+    on_resume = {x.skill_id for x in skills}
+    for name in declared_skill_names(db.get(StudentProfile, resume.user_id)):
+        sid, _ = map_name(db, name, semantic=False)
+        if sid and str(sid) not in on_resume:
+            on_resume.add(str(sid))
+            skills.append(RS(skill_id=str(sid), name_en=name, confirmed=False, declared_only=True))
     role_ids = {s.skill_id for s in role.skills}
     rubric_inputs = {
         "role": role.title_en,
@@ -92,8 +102,8 @@ def explain(score: ResumeScore, role: Role, lang: str, result_json: dict, user_i
     }
     inputs = {
         "role": role.title_as if lang == "as" else role.title_en,
-        "total": float(score.total),
-        "components": {k: {"name": texts.COMPONENT_NAMES[k][1 if lang == "as" else 0], "score": v["score"],
+        "total": round(float(score.total), 1),   # the gauge shows one decimal; so must the explanation
+        "components": {k: {"name": texts.COMPONENT_NAMES[k][1 if lang == "as" else 0], "score": round(v["score"], 1),
                            "weight": v["weight"]} for k, v in score.components.items()},
         "top_fixes": [{"title": f["title_as"] if lang == "as" else f["title_en"], "gain": f["gain"]} for f in score.top_fixes],
         "matched_skills": [m["name_en"] for m in result_json.get("matched_skills", [])],
@@ -146,8 +156,8 @@ def create_score(db: Session, user: User, role_id: uuid.UUID, lang: str, job_id:
 
 def save_snapshot(db: Session, user: User, score: ResumeScore, *, is_demo: bool = False, at=None) -> AssessmentSnapshot:
     """Every new score is also an assessment snapshot (progress over time), with the readiness at that moment."""
-    from .dashboard import dashboard
-    readiness = dashboard(db, user, "en", score.role_id)["readiness"]["score"]
+    from .dashboard import readiness_snapshot
+    readiness = readiness_snapshot(db, user, score.role_id)["score"]
     comps = {k: v["score"] for k, v in score.components.items() if not k.startswith("_")}
     snap = AssessmentSnapshot(user_id=user.id, role_id=score.role_id, score_id=score.id, total=score.total,
                               readiness=readiness, components=comps, market_snapshot_id=score.snapshot_id, is_demo=is_demo)
@@ -199,10 +209,13 @@ def score_view(db: Session, score: ResumeScore, lang: str, user_id: str | None =
         meta = new_components["_meta"]
         db.commit()
     i = 1 if lang == "as" else 0
+    resume = db.get(Resume, score.resume_id)
     return {
         "categories": _category_coverage(db, meta),
         "skill_levels": skill_levels(meta),
         "id": str(score.id), "resume_id": str(score.resume_id), "role_id": str(score.role_id),
+        "resume": {"label": resume.label, "file_name": resume.file_name, "source": (resume.parsed or {}).get("source"),
+                   "is_current": resume.is_current} if resume else None,
         "role_title": role.title_as if lang == "as" else role.title_en, "lang": lang,
         "total": float(score.total),
         "components": [{"key": k, "name": texts.COMPONENT_NAMES[k][i], "score": v["score"], "weight": v["weight"],

@@ -24,8 +24,11 @@ def evidence_score(line: str | None) -> int:
     if not line or line == "(planned)":
         return 1
     s = 1
-    if _EVIDENCE_WORDS.search(line):
+    used = bool(_EVIDENCE_WORDS.search(line))
+    if used:
         s += 2
+    elif line.count(",") + line.count("|") + line.count(";") >= 3:
+        return 1          # a bare list of skills: only listed, however long the list is (SCORING_REVIEW F-4)
     if _NUMBER.search(line):
         s += 1
     if len(line) > 60:

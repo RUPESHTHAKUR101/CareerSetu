@@ -56,6 +56,16 @@ export function AuthProvider({ children }) {
     const t = await api('/auth/register', { method: 'POST', body })
     tokens.save(t)
     adopt(t.user)
+    // Development servers (EMAIL_DEV_ECHO=true) return the code, so the flow can be tried without email delivery.
+    try { if (t.verification?.dev_code) sessionStorage.setItem('cs_dev_code', t.verification.dev_code) } catch { /* ignore */ }
+    return t.user
+  }, [adopt])
+
+  // "Start demo": the server creates a private, temporary, already-verified student.
+  const demo = useCallback(async (body) => {
+    const t = await api('/auth/demo', { method: 'POST', body })
+    tokens.save(t)
+    adopt(t.user)
     return t.user
   }, [adopt])
 
@@ -78,8 +88,8 @@ export function AuthProvider({ children }) {
 
   const refreshMe = useCallback(async () => setUser(await api('/me')), [])
 
-  const value = useMemo(() => ({ user, ready, serverDown, retryMe: loadMe, login, register, logout, setLang, refreshMe, setUser }),
-    [user, ready, serverDown, loadMe, login, register, logout, setLang, refreshMe])
+  const value = useMemo(() => ({ user, ready, serverDown, retryMe: loadMe, login, register, demo, logout, setLang, refreshMe, setUser }),
+    [user, ready, serverDown, loadMe, login, register, demo, logout, setLang, refreshMe])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

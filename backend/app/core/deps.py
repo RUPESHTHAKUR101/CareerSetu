@@ -14,7 +14,8 @@ from .errors import AppError
 from .security import decode_token
 
 
-def current_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> User:
+def any_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> User:
+    """The logged-in user, verified or not (for /me, language and email-verification endpoints)."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise AppError("unauthorized")
     token = authorization.split(" ", 1)[1].strip()
@@ -27,6 +28,14 @@ def current_user(authorization: str | None = Header(default=None), db: Session =
     user = db.get(User, uuid.UUID(claims["sub"]))
     if not user or user.deleted_at is not None:
         raise AppError("unauthorized")
+    return user
+
+
+def current_user(user: User = Depends(any_user)) -> User:
+    """A logged-in user whose email address is verified (when REQUIRE_EMAIL_VERIFICATION is on)."""
+    from .config import settings
+    if settings.require_email_verification and user.email_verified_at is None:
+        raise AppError("email_unverified")
     return user
 
 

@@ -23,15 +23,17 @@ class Settings(BaseSettings):
     access_token_minutes: int = 30
     refresh_token_days: int = 14
 
-    llm_provider: str = "mock"          # gemini | anthropic | mock
+    llm_provider: str = "mock"          # openrouter | gemini | anthropic | mock
     llm_api_key: str = ""
     # Each accepts an ordered, comma-separated list: on 429/503/quota the next model is tried (quota is per model).
     llm_model_fast: str = ""
     llm_model_smart: str = ""
     llm_timeout_seconds: int = 60
-    # Optional last-resort provider (OpenAI-compatible, free models). Used only when the key is set.
+    # OpenRouter (OpenAI-compatible, free models). Primary provider when LLM_PROVIDER=openrouter; otherwise an optional
+    # last-resort fallback used only when the key is set. OPENROUTER_MODELS is an ordered, comma-separated chain.
     openrouter_api_key: str = ""
     openrouter_models: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Record real AI answers and replay them later with zero API calls: record | replay | off
     llm_demo_cache: str = "off"
 
@@ -42,8 +44,33 @@ class Settings(BaseSettings):
     xlit_url: str = ""
     adzuna_app_id: str = ""             # optional market-data API (scripts.market_refresh --api, "Refresh now")
     adzuna_app_key: str = ""
+    # FreeHire (freehire.me) live job source. Off by default: without an API plan its API is for personal and
+    # non-commercial use only; showing its postings to students needs a plan (D-46). The key is that plan's token.
+    freehire_enabled: bool = True
+    freehire_api_key: str = ""
+    freehire_base_url: str = "https://freehire.me/api/v1"
+    freehire_countries: str = "in"
+    freehire_cities: str = "Guwahati,Dibrugarh,Jorhat,Silchar,Tezpur,Shillong"   # North-East first, for Assam students
+    freehire_per_role: int = 20
+    freehire_user_agent: str = "career-setu/1.0 (+https://github.com/RUPESHTHAKUR101/CareerSetu)"
 
     cors_origins: str = "http://localhost:5173"
+
+    # Email (verification codes, password reset). With no SMTP_HOST the code is written to the server log and to
+    # var/outbox/ (development only); EMAIL_DEV_ECHO=true also returns it in the API response (tests, local demos).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Career Setu <no-reply@careersetu.local>"
+    smtp_starttls: bool = True
+    email_dev_echo: bool = False
+    require_email_verification: bool = True
+    # "Start demo" on the landing page: a throwaway, pre-verified student on a reserved domain (no inbox exists there),
+    # created by the server and limited like registration. Set false to switch demos off.
+    demo_accounts_enabled: bool = True
+    email_code_minutes: int = 15
+    jobs_refresh_hours: int = 6       # how long fetched FreeHire postings count as fresh for a student's searches
     ai_rate_limit_per_minute: int = 20
     login_failures_allowed: int = 10   # wrong passwords per email in 5 minutes; 0 turns the limit off
     register_rate_limit_per_minute: int = 60   # new accounts per address, high enough for a class on one network; 0 turns the limit off
@@ -64,11 +91,19 @@ class Settings(BaseSettings):
 
     @property
     def llm_enabled(self) -> bool:
+        if self.llm_provider == "openrouter":
+            return bool(self.openrouter_key)
         return self.llm_provider in ("gemini", "anthropic") and bool(self.llm_api_key)
 
     @property
+    def openrouter_key(self) -> str:
+        """OPENROUTER_API_KEY, or LLM_API_KEY when OpenRouter is the primary provider."""
+        return self.openrouter_api_key or (self.llm_api_key if self.llm_provider == "openrouter" else "")
+
+    @property
     def openrouter_enabled(self) -> bool:
-        return bool(self.openrouter_api_key) and self.llm_provider != "mock"
+        """OpenRouter as the secondary (fallback) provider behind Gemini/Claude."""
+        return bool(self.openrouter_api_key) and self.llm_provider not in ("mock", "openrouter")
 
     @property
     def demo_cache_mode(self) -> str:

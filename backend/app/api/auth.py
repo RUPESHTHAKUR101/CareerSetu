@@ -10,7 +10,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
-from ..core.deps import audit, current_user, latest_consent
+from ..core.config import settings
+from ..core.deps import any_user, audit, current_user, latest_consent
 from ..core.errors import AppError
 from ..core.ratelimit import check_login, check_register, note_login_failure
 from ..core.security import (
@@ -19,7 +20,10 @@ from ..core.security import (
 from ..models import (
     Application, ChatSession, Consent, Institution, OutreachDraft, RefreshToken, Resume, ResumeScore, Roadmap, StudentProfile, User,
 )
-from ..schemas.api import ConsentIn, LoginIn, MePatch, RefreshIn, RegisterIn
+from ..schemas.api import (
+    AutofillIn, ConsentIn, DemoIn, ForgotIn, LoginIn, MePatch, ProfileIn, RefreshIn, RegisterIn, ResetIn, VerifyEmailIn,
+)
+from ..services import mailer, profile as profile_svc
 
 router = APIRouter()
 POLICY_VERSION = "2026-11-01"
@@ -47,6 +51,8 @@ def me_view(db: Session, user: User) -> dict:
     return {
         "id": str(user.id), "email": user.email, "full_name": user.full_name, "role": user.role,
         "preferred_lang": user.preferred_lang,
+        "email_verified": user.email_verified_at is not None or not settings.require_email_verification,
+        "profile_completed": bool(prof and prof.profile_completed_at),
         "institution": {"id": str(inst.id), "name_en": inst.name_en, "name_as": inst.name_as} if inst else None,
         "consents": {p: latest_consent(db, user.id, p) for p in ("ai_processing", "share_with_placement_cell")},
         "profile": ({"degree": prof.degree, "branch": prof.branch, "grad_year": prof.grad_year, "bio_text": prof.bio_text,
@@ -56,16 +62,36 @@ def me_view(db: Session, user: User) -> dict:
     }
 
 
+def _check_passwords(password: str, confirm: str | None) -> None:
+    import re
+    if confirm is not None and password != confirm:
+        raise AppError("password_mismatch")
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        raise AppError("weak_password")
+
+
+def _send_code(db: Session, user: User, purpose: str, *, enforce_cooldown: bool = True) -> dict:
+    code = mailer.issue_code(db, user, purpose, enforce_cooldown=enforce_cooldown)
+    out = {"sent": True, "delivery": mailer.delivery_mode(), "expires_minutes": settings.email_code_minutes}
+    if settings.email_dev_echo:
+        out["dev_code"] = code         # development/tests only (EMAIL_DEV_ECHO=true)
+    return out
+
+
 @router.post("/auth/register", status_code=201)
 def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     check_register(request.client.host if request.client else "unknown")
+    _check_passwords(body.password, body.confirm_password)
+    if str(body.email).lower().endswith("@" + DEMO_DOMAIN):
+        raise AppError("validation_error", detail="email")
     if db.execute(select(User).where(User.email == body.email)).scalar_one_or_none():
         raise AppError("email_taken")
     inst_id = _id(body.institution_id, "institution_id") if body.institution_id else None
     if inst_id and not db.get(Institution, inst_id):
         raise AppError("validation_error", detail="institution_id")
-    user = User(email=body.email, password_hash=hash_password(body.password), full_name=body.full_name.strip(),
-                preferred_lang=body.preferred_lang, institution_id=inst_id, role="student")
+    user = User(email=body.email, password_hash=hash_password(body.password), full_name=" ".join(body.full_name.split()),
+                preferred_lang=body.preferred_lang, institution_id=inst_id, role="student",
+                email_verified_at=None if settings.require_email_verification else datetime.now(UTC))
     db.add(user)
     db.flush()
     db.add(StudentProfile(user_id=user.id))
@@ -73,7 +99,85 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     db.add(Consent(user_id=user.id, purpose="share_with_placement_cell", granted=body.consent_share_with_placement_cell,
                    policy_version=POLICY_VERSION))
     db.commit()
+    out = _tokens(db, user)
+    if settings.require_email_verification:
+        out["verification"] = _send_code(db, user, "verify", enforce_cooldown=False)
+    return out
+
+
+DEMO_DOMAIN = "demo.careersetu.in"
+
+
+@router.post("/auth/demo", status_code=201)
+def demo_account(body: DemoIn, request: Request, db: Session = Depends(get_db)):
+    """A private, temporary student for "Start demo": created here so no password ships in the web app and visitors
+    never see each other's data. Pre-verified (the reserved domain has no inbox) and limited like registration."""
+    import secrets
+    if not settings.demo_accounts_enabled:
+        raise AppError("forbidden")
+    check_register(request.client.host if request.client else "unknown")
+    user = User(email=f"demo-{secrets.token_hex(8)}@{DEMO_DOMAIN}", password_hash=hash_password(secrets.token_urlsafe(24)),
+                full_name=" ".join(body.full_name.split()), preferred_lang=body.preferred_lang, role="student",
+                email_verified_at=datetime.now(UTC))
+    db.add(user)
+    db.flush()
+    db.add(StudentProfile(user_id=user.id))
+    db.add(Consent(user_id=user.id, purpose="ai_processing", granted=True, policy_version=POLICY_VERSION))
+    db.add(Consent(user_id=user.id, purpose="share_with_placement_cell", granted=False, policy_version=POLICY_VERSION))
+    audit(db, user.id, "auth.demo_account", f"user:{user.id}")
+    db.commit()
     return _tokens(db, user)
+
+
+@router.post("/auth/verify-email")
+def verify_email(body: VerifyEmailIn, user: User = Depends(any_user), db: Session = Depends(get_db)):
+    if user.email_verified_at is None:
+        mailer.check_code(db, user, "verify", body.code)
+        user.email_verified_at = datetime.now(UTC)
+        audit(db, user.id, "auth.email_verified", f"user:{user.id}")
+        db.commit()
+    return me_view(db, user)
+
+
+@router.post("/auth/resend-verification")
+def resend_verification(user: User = Depends(any_user), db: Session = Depends(get_db)):
+    if user.email_verified_at is not None:
+        return {"sent": False, "already_verified": True}
+    return _send_code(db, user, "verify")
+
+
+@router.post("/auth/forgot-password")
+def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
+    """Always the same answer, so the endpoint cannot be used to find out which emails have accounts."""
+    user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
+    out = {"sent": True, "expires_minutes": settings.email_code_minutes}
+    if user and user.deleted_at is None:
+        try:
+            res = _send_code(db, user, "reset")
+            if "dev_code" in res:
+                out["dev_code"] = res["dev_code"]
+        except AppError as exc:
+            if exc.code != "code_cooldown":
+                raise
+    return out
+
+
+@router.post("/auth/reset-password")
+def reset_password(body: ResetIn, db: Session = Depends(get_db)):
+    _check_passwords(body.new_password, body.confirm_password)
+    user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
+    if not user or user.deleted_at is not None:
+        raise AppError("code_invalid")
+    mailer.check_code(db, user, "reset", body.code)
+    user.password_hash = hash_password(body.new_password)
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(UTC)   # they proved they own the address
+    # every session ends: a reset is often done because the password leaked
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+               .values(revoked_at=datetime.now(UTC)))
+    audit(db, user.id, "auth.password_reset", f"user:{user.id}")
+    db.commit()
+    return {"ok": True}
 
 
 @router.post("/auth/login")
@@ -123,12 +227,42 @@ def logout(body: RefreshIn, db: Session = Depends(get_db)):
 
 
 @router.get("/me")
-def get_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_me(user: User = Depends(any_user), db: Session = Depends(get_db)):
     return me_view(db, user)
 
 
+@router.get("/profile")
+def get_profile(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The complete student profile, its completeness, and the skills found on the active resume."""
+    return profile_svc.profile_view(db, user)
+
+
+@router.put("/profile")
+def put_profile(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    data = body.model_dump(exclude_unset=True)
+    for k in ("internships", "projects", "certifications", "hackathons", "experience"):
+        if data.get(k) is not None:
+            data[k] = [dict(x) for x in data[k]]
+    out = profile_svc.update_profile(db, user, data)
+    audit(db, user.id, "profile.update", f"user:{user.id}", {"fields": sorted(data.keys())[:40]})
+    db.commit()
+    return out
+
+
+@router.post("/profile/autofill")
+def profile_autofill(body: AutofillIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Suggestions from a resume for the review screen. Nothing is saved until the student confirms (PUT /profile)."""
+    rid = None
+    if body.resume_id:
+        try:
+            rid = uuid.UUID(body.resume_id)
+        except ValueError as exc:
+            raise AppError("validation_error", detail="resume_id") from exc
+    return profile_svc.autofill(db, user, rid)
+
+
 @router.patch("/me")
-def patch_me(body: MePatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def patch_me(body: MePatch, user: User = Depends(any_user), db: Session = Depends(get_db)):
     data = body.model_dump(exclude_unset=True)
     if "full_name" in data and data["full_name"]:
         user.full_name = data["full_name"].strip()
@@ -167,13 +301,36 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
     resumes = db.execute(select(Resume).where(Resume.user_id == user.id)).scalars().all()
     rids = [r.id for r in resumes]
     scores = db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(rids))).scalars().all() if rids else []
+    from ..models import ChatMessage, ResumeSkill, SkillTaxonomy
+    skills: dict = {}
+    if rids:
+        for rs, name in db.execute(select(ResumeSkill, SkillTaxonomy.name_en).join(
+                SkillTaxonomy, SkillTaxonomy.id == ResumeSkill.skill_id).where(ResumeSkill.resume_id.in_(rids))).all():
+            skills.setdefault(rs.resume_id, []).append({"skill": name, "evidence_line": rs.evidence_line,
+                                                        "level": rs.level, "confirmed": rs.confirmed})
+    sessions = db.execute(select(ChatSession).where(ChatSession.user_id == user.id)).scalars().all()
+    messages: dict = {}
+    if sessions:
+        for m in db.execute(select(ChatMessage).where(ChatMessage.session_id.in_([s.id for s in sessions]))
+                            .order_by(ChatMessage.id)).scalars():
+            messages.setdefault(m.session_id, []).append({"sender": m.sender, "content": m.content, "lang": m.lang,
+                                                          "created_at": m.created_at.isoformat() if m.created_at else None})
     out = {
         "user": me_view(db, user),
-        "resumes": [{"id": str(r.id), "created_at": r.created_at.isoformat(), "raw_text": r.raw_text} for r in resumes],
-        "scores": [{"id": str(s.id), "role_id": str(s.role_id), "total": float(s.total)} for s in scores],
+        "resumes": [{"id": str(r.id), "label": r.label, "file_name": r.file_name, "is_current": r.is_current,
+                     "created_at": r.created_at.isoformat(), "raw_text": r.raw_text, "skills": skills.get(r.id, [])}
+                    for r in resumes],
+        "scores": [{"id": str(s.id), "resume_id": str(s.resume_id), "role_id": str(s.role_id), "total": float(s.total),
+                    "created_at": s.created_at.isoformat() if s.created_at else None} for s in scores],
         "roadmaps": [{"id": str(r.id), "lang": r.lang, "plan": r.plan}
                      for r in db.execute(select(Roadmap).where(Roadmap.user_id == user.id)).scalars()],
-        "chat_sessions": [str(s.id) for s in db.execute(select(ChatSession).where(ChatSession.user_id == user.id)).scalars()],
+        "chat_sessions": [{"id": str(s.id), "lang": s.lang, "messages": messages.get(s.id, [])} for s in sessions],
+        "applications": [{"id": str(x.id), "job_id": str(x.job_id), "stage": x.stage, "notes": x.notes,
+                          "deadline": x.deadline.isoformat() if x.deadline else None}
+                         for x in db.execute(select(Application).where(Application.user_id == user.id)).scalars()],
+        "consents": [{"purpose": x.purpose, "granted": x.granted, "policy_version": x.policy_version,
+                      "created_at": x.created_at.isoformat() if x.created_at else None}
+                     for x in db.execute(select(Consent).where(Consent.user_id == user.id).order_by(Consent.created_at)).scalars()],
         "drafts": [{"id": str(d.id), "body": d.body}
                    for d in db.execute(select(OutreachDraft).where(OutreachDraft.user_id == user.id)).scalars()],
     }

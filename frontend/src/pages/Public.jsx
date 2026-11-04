@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Play } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { Button, ButtonLink, Card, checkboxClass, ErrorBox, Field, inputClass, linkClass, PageTitle } from '../components/ui'
+import { Button, ButtonLink, Card, checkboxClass, ErrorBox, Field, inputClass, linkClass, Notice, PageTitle } from '../components/ui'
 import AssameseInput from '../components/AssameseInput'
 import CareerJourney from '../components/CareerJourney'
 import { scrollToId } from '../smoothScroll'
@@ -13,10 +13,10 @@ import { useHeroScroll } from '../useHeroScroll'
 
 export function homeFor(user) {
   if (!user) return '/'
-  return user.role === 'student' ? '/start' : '/officer'
+  if (user.email_verified === false) return '/verify-email'
+  if (user.role !== 'student') return '/officer'
+  return user.profile_completed ? '/dashboard' : '/start'
 }
-
-const randomHex = (bytes) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, '0')).join('')
 
 // The next section rises in as it scrolls into view. Opacity and movement only: they stay smooth, where blur would not.
 const riseIn = {
@@ -48,7 +48,7 @@ const FEATURE_ICONS = [
 
 export function Landing() {
   const { t, i18n } = useTranslation()
-  const { user, register } = useAuth()
+  const { user, demo } = useAuth()
   const nav = useNavigate()
   const [demoBusy, setDemoBusy] = useState(false)
   const [demoErr, setDemoErr] = useState(null)
@@ -59,8 +59,7 @@ export function Landing() {
   const startDemo = async () => {
     setDemoBusy(true); setDemoErr(null)
     try {
-      await register({ full_name: t('landing.demo_name'), email: `demo-${randomHex(8)}@demo.careersetu.in`, password: randomHex(16),
-        preferred_lang: i18n.language, consent_ai_processing: true, consent_share_with_placement_cell: false })
+      await demo({ full_name: t('landing.demo_name'), preferred_lang: i18n.language })
       nav('/onboarding')
     } catch (ex) { setDemoErr(ex); setDemoBusy(false) }
   }
@@ -132,7 +131,7 @@ export function Landing() {
       </section>
 
       <motion.div ref={nextRef} style={scroll.reduce ? undefined : scroll.card} className="scroll-layer relative z-20 origin-top rounded-t-[2.5rem] bg-canvas shadow-stack">
-        <div className="mx-auto max-w-6xl space-y-14 px-4 py-12 sm:py-16">
+        <div className="mx-auto max-w-6xl space-y-14 px-4 pb-20 pt-12 sm:pt-16">
           <section id="how">
             <Reveal><h2 className="max-w-2xl text-2xl font-bold text-fg sm:text-3xl">{t('landing.how_title')}</h2></Reveal>
             <Reveal variants={staggered} amount={0.2} className="relative mt-8">
@@ -207,7 +206,8 @@ const signupErrors = (f, t) => {
   const out = {}
   if (!f.full_name.trim()) out.full_name = t('auth.name_required')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) out.email = t('auth.email_invalid')
-  if (f.password.length < 8) out.password = t('auth.password_short')
+  if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) out.password = t('auth.password_short')
+  else if (f.confirm !== f.password) out.confirm = t('auth.err_confirm')
   return out
 }
 
@@ -216,13 +216,11 @@ export function Signup() {
   const { user, register } = useAuth()
   const nav = useNavigate()
   const submitting = useRef(false)
-  const [f, setF] = useState({ full_name: '', email: '', password: '', institution_id: '', ai: false, share: false })
-  const [insts, setInsts] = useState([])
+  const [f, setF] = useState({ full_name: '', email: '', password: '', confirm: '', ai: false, share: false })
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const [consentMsg, setConsentMsg] = useState(false)
   const [fieldErrs, setFieldErrs] = useState({})
-  useEffect(() => { api('/institutions').then(setInsts).catch(() => {}) }, [])
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v?.target ? (v.target.type === 'checkbox' ? v.target.checked : v.target.value) : v }))
   const submit = async (e) => {
     e.preventDefault()
@@ -235,9 +233,9 @@ export function Signup() {
     setBusy(true); setErr(null)
     submitting.current = true
     try {
-      await register({ full_name: f.full_name, email: f.email, password: f.password, preferred_lang: i18n.language,
-        institution_id: f.institution_id || null, consent_ai_processing: f.ai, consent_share_with_placement_cell: f.share })
-      nav('/onboarding')
+      await register({ full_name: f.full_name, email: f.email, password: f.password, confirm_password: f.confirm,
+        preferred_lang: i18n.language, consent_ai_processing: f.ai, consent_share_with_placement_cell: f.share })
+      nav('/verify-email')
     } catch (ex) { setErr(ex); submitting.current = false } finally { setBusy(false) }
   }
   if (user && !submitting.current) return <Navigate to={homeFor(user)} replace />
@@ -259,11 +257,9 @@ export function Signup() {
               required autoComplete="new-password" aria-invalid={!!fieldErrs.password}
               aria-describedby={fieldErrs.password ? 'password-hint password-error' : 'password-hint'} />
           </Field>
-          <Field id="institution" label={t('auth.institution')}>
-            <select id="institution" className={inputClass} value={f.institution_id} onChange={set('institution_id')}>
-              <option value="">{t('auth.institution_none')}</option>
-              {insts.map((i) => <option key={i.id} value={i.id}>{i18n.language === 'as' && i.name_as ? i.name_as : i.name_en}</option>)}
-            </select>
+          <Field id="confirm" label={t('auth.confirm_password')} error={fieldErrs.confirm} required>
+            <input id="confirm" type="password" className={inputClass} value={f.confirm} onChange={set('confirm')} required
+              autoComplete="new-password" aria-invalid={!!fieldErrs.confirm} aria-describedby={fieldErrs.confirm ? 'confirm-error' : undefined} />
           </Field>
           <fieldset className="space-y-3 rounded-lg bg-subtle p-4">
             <legend className="float-left mb-3 w-full font-semibold text-fg">{t('auth.consent_title')}</legend>
@@ -314,9 +310,155 @@ export function Login() {
           <Field id="password" label={t('auth.password')}>
             <input id="password" type="password" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
           </Field>
+          <p className="-mt-1 text-right text-sm"><Link to="/forgot-password" className={`inline-block py-2 ${linkClass}`}>{t('auth.forgot')}</Link></p>
           <ErrorBox error={err} />
           <Button type="submit" busy={busy} className="w-full">{t('auth.submit_login')}</Button>
           <p className="text-center text-sm"><Link to="/language" className={`inline-block py-3 ${linkClass}`}>{t('auth.no_account')}</Link></p>
+        </form>
+      </Card>
+    </div>
+  )
+}
+
+// A 6-digit code from the email: digits only, large and spaced for reading off a phone.
+function CodeInput({ id = 'code', value, onChange }) {
+  return (
+    <input id={id} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={value} placeholder="••••••"
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+      className={`${inputClass} text-center font-mono text-2xl tracking-[0.5em]`} />
+  )
+}
+
+// Only development servers return the code (EMAIL_DEV_ECHO); production sends it by email only.
+function DevCode({ code }) {
+  const { t } = useTranslation()
+  return code ? <Notice tone="info">{t('auth.dev_code', { code })}</Notice> : null
+}
+
+export function VerifyEmail() {
+  const { t } = useTranslation()
+  const { user, ready, setUser, logout } = useAuth()
+  const nav = useNavigate()
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState(null)
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [dev, setDev] = useState(() => { try { return sessionStorage.getItem('cs_dev_code') } catch { return null } })
+  if (!ready) return null
+  if (!user) return <Navigate to="/login" replace />
+  if (user.email_verified !== false) return <Navigate to={homeFor(user)} replace />
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr(null)
+    try {
+      const u = await api('/auth/verify-email', { method: 'POST', body: { code } })
+      try { sessionStorage.removeItem('cs_dev_code') } catch { /* ignore */ }
+      setUser(u)
+      nav('/profile', { replace: true })
+    } catch (ex) { setErr(ex) } finally { setBusy(false) }
+  }
+  const resend = async () => {
+    setSending(true); setErr(null); setMsg(null)
+    try {
+      const r = await api('/auth/resend-verification', { method: 'POST' })
+      if (r.dev_code) setDev(r.dev_code)
+      setMsg(t('auth.code_sent'))
+    } catch (ex) { setErr(ex) } finally { setSending(false) }
+  }
+  return (
+    <div className="mx-auto max-w-md">
+      <PageTitle title={t('auth.verify_title')} subtitle={t('auth.verify_sub', { email: user.email })} />
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <Field id="code" label={t('auth.code')} hint={t('auth.code_hint')}><CodeInput value={code} onChange={setCode} /></Field>
+          <DevCode code={dev} />
+          {msg && <Notice tone="success">{msg}</Notice>}
+          <ErrorBox error={err} />
+          <Button type="submit" busy={busy} disabled={code.length !== 6} className="w-full">{t('auth.verify')}</Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <button type="button" className={`py-2 ${linkClass}`} onClick={resend} disabled={sending}>{t('auth.resend')}</button>
+            <button type="button" className="py-2 text-muted underline underline-offset-2" onClick={() => { logout(); nav('/login') }}>{t('auth.other_account')}</button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  )
+}
+
+export function ForgotPassword() {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const [email, setEmail] = useState('')
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr(null)
+    try {
+      const r = await api('/auth/forgot-password', { method: 'POST', body: { email } })
+      nav('/reset-password', { state: { email, dev: r.dev_code } })
+    } catch (ex) { setErr(ex) } finally { setBusy(false) }
+  }
+  return (
+    <div className="mx-auto max-w-md">
+      <PageTitle title={t('auth.forgot_title')} subtitle={t('auth.forgot_sub')} />
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <Field id="email" label={t('auth.email')}>
+            <input id="email" type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          </Field>
+          <ErrorBox error={err} />
+          <Button type="submit" busy={busy} className="w-full">{t('auth.send_code')}</Button>
+          <p className="text-center text-sm"><Link to="/login" className={`inline-block py-3 ${linkClass}`}>{t('auth.back_login')}</Link></p>
+        </form>
+      </Card>
+    </div>
+  )
+}
+
+export function ResetPassword() {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const loc = useLocation()
+  const [f, setF] = useState({ email: loc.state?.email || '', code: '', pw: '', confirm: '' })
+  const [err, setErr] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const set = (k) => (v) => setF((s) => ({ ...s, [k]: v?.target ? v.target.value : v }))
+  const mismatch = f.confirm.length > 0 && f.pw !== f.confirm
+  const submit = async (e) => {
+    e.preventDefault()
+    if (mismatch) return
+    setBusy(true); setErr(null)
+    try {
+      await api('/auth/reset-password', { method: 'POST', body: { email: f.email, code: f.code, new_password: f.pw, confirm_password: f.confirm } })
+      setDone(true)
+    } catch (ex) { setErr(ex) } finally { setBusy(false) }
+  }
+  if (done) {
+    return (
+      <div className="mx-auto max-w-md">
+        <PageTitle title={t('auth.reset_title')} />
+        <Card className="space-y-4"><Notice tone="success">{t('auth.reset_done')}</Notice>
+          <Button className="w-full" onClick={() => nav('/login', { replace: true })}>{t('auth.submit_login')}</Button></Card>
+      </div>
+    )
+  }
+  return (
+    <div className="mx-auto max-w-md">
+      <PageTitle title={t('auth.reset_title')} subtitle={t('auth.reset_sub')} />
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <Field id="email" label={t('auth.email')}><input id="email" type="email" className={inputClass} value={f.email} onChange={set('email')} required autoComplete="email" /></Field>
+          <Field id="code" label={t('auth.code')}><CodeInput value={f.code} onChange={set('code')} /></Field>
+          <DevCode code={loc.state?.dev} />
+          <Field id="pw" label={t('auth.new_password')} hint={t('auth.password_hint')}>
+            <input id="pw" type="password" className={inputClass} value={f.pw} onChange={set('pw')} required minLength={8} autoComplete="new-password" />
+          </Field>
+          <Field id="confirm" label={t('auth.confirm_password')} error={mismatch ? t('auth.err_confirm') : null}>
+            <input id="confirm" type="password" className={inputClass} value={f.confirm} onChange={set('confirm')} required autoComplete="new-password" aria-invalid={mismatch} />
+          </Field>
+          <ErrorBox error={err} />
+          <Button type="submit" busy={busy} disabled={f.code.length !== 6 || f.pw.length < 8} className="w-full">{t('auth.reset')}</Button>
         </form>
       </Card>
     </div>

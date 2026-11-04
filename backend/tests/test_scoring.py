@@ -48,7 +48,11 @@ def test_weights_normalise_to_one_and_cap_clarity():
 
 def test_total_is_weighted_sum_of_components():
     r = ScoringEngine().score(facts(), role(), "en")
-    expected = sum(c["score"] * c["weight"] for c in r.components.values())
+    # points = score x weight, with the relevance gate on the resume-quality parts (both reported per component)
+    expected = sum(c["points"] for c in r.components.values())
+    gate = r.components["parseability"]["details"]["relevance_gate"]
+    assert all(abs(c["points"] - c["score"] * c["weight"] * (c["details"].get("relevance_gate", 1.0))) < 0.011
+               for c in r.components.values()) and 0.25 <= gate <= 1.0
     assert abs(r.total - expected) < 0.05
     assert 0 <= r.total <= 100
 

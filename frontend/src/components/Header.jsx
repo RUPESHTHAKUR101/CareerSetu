@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion'
-import { Bot, Briefcase, ChevronDown, Command, Gauge, History, LogOut, Map, Menu, Moon, Sun, User, X } from 'lucide-react'
+import { Bot, Briefcase, ChevronDown, Command, Gauge, History, ListChecks, LogOut, Map, Menu, Moon, Sparkles, Sun, User, UserCog, X } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMedia } from '../hooks'
 import { lockScroll } from '../smoothScroll'
@@ -33,6 +33,9 @@ const TOOLS = {
   roadmap: { to: '/roadmap', label: 'nav.roadmap', hint: 'nav.d_roadmap', icon: Map },
   chat: { to: '/chat', label: 'nav.chat', hint: 'nav.d_chat', icon: Bot },
   jobs: { to: '/jobs', label: 'nav.jobs', hint: 'nav.d_jobs', icon: Briefcase },
+  explore: { to: '/explore', label: 'nav.recommendations', hint: 'nav.d_recommendations', icon: Sparkles },
+  gap: { to: '/gap', label: 'nav.gap', hint: 'nav.d_gap', icon: ListChecks },
+  profile: { to: '/profile', label: 'nav.profile', hint: 'nav.d_profile', icon: UserCog },
 }
 
 function AiTag() {
@@ -202,10 +205,10 @@ export default function Header() {
   const cmdKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
   // What the bar links to depends on who is looking.
-  const tools = !user ? [TOOLS.score, TOOLS.roadmap, TOOLS.chat, TOOLS.jobs] : isStudent ? [TOOLS.score, TOOLS.roadmap] : null
+  const tools = !user ? [TOOLS.score, TOOLS.roadmap, TOOLS.chat, TOOLS.jobs] : isStudent ? [TOOLS.explore, TOOLS.gap, TOOLS.score, TOOLS.roadmap, TOOLS.profile] : null
   const toolsLabel = t(user ? 'nav.my_plan' : 'nav.what_you_get')
   const before = !user ? [['/#features', 'nav.features'], ['/#how', 'nav.how']] : []
-  const after = !user ? [] : isStudent ? [['/chat', 'nav.chat', true], ['/jobs', 'nav.jobs'], ['/history', 'nav.history']] : [['/officer', 'nav.dashboard']]
+  const after = !user ? [] : isStudent ? [['/dashboard', 'nav.dashboard'], ['/chat', 'nav.chat', true], ['/jobs', 'nav.jobs']] : [['/officer', 'nav.dashboard']]
   const ctaTo = !user ? '/language' : '/start'
   const ctaLabel = t(!user ? 'landing.cta' : 'nav.continue')
   // An officer's only page is already in the bar, so a button to it would just repeat it.
@@ -216,7 +219,8 @@ export default function Header() {
     const pages = !user
       ? [['landing.cta', '/language'], ['nav.login', '/login'], ['nav.how', '/#how'], ['nav.features', '/#features']]
       : isStudent
-        ? [['nav.continue', '/start'], ['nav.score', '/score'], ['nav.roadmap', '/roadmap'], ['nav.chat', '/chat'], ['nav.jobs', '/jobs'], ['nav.history', '/history']]
+        ? [['nav.continue', '/start'], ['nav.dashboard', '/dashboard'], ['nav.profile', '/profile'], ['nav.recommendations', '/explore'], ['nav.gap', '/gap'],
+          ['nav.score', '/score'], ['nav.roadmap', '/roadmap'], ['nav.chat', '/chat'], ['nav.jobs', '/jobs'], ['nav.history', '/history']]
         : [['nav.dashboard', '/officer']]
     const other = i18n.language === 'as' ? 'en' : 'as'
     return [

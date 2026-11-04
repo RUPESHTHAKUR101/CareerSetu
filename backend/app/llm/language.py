@@ -59,6 +59,15 @@ ROMANIZED_AS_MARKERS = frozenset({
 })
 
 
+# Frequent English function words. A Latin text made of them is English even inside an Assamese session.
+ENGLISH_MARKERS = frozenset({
+    "i", "am", "is", "are", "was", "were", "a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "for",
+    "with", "from", "by", "my", "me", "we", "our", "you", "your", "have", "has", "had", "know", "want", "would",
+    "like", "this", "that", "it", "be", "can", "will", "should", "how", "what", "which", "do", "does", "did",
+    "student", "studying", "worked", "built", "using", "experience", "about", "also", "good", "job",
+})
+
+
 def assamese_ratio(text: str) -> float:
     """Share of letters (Assamese/Bengali block + Latin) that are in the Assamese/Bengali block."""
     block = len(_BLOCK_RE.findall(text or ""))
@@ -90,12 +99,25 @@ def looks_romanized_assamese(text: str) -> bool:
     return hits >= 2 and hits / len(words) >= 0.25
 
 
+def looks_english(text: str) -> bool:
+    """True when Latin text clearly reads as English ('I am a B.Tech student and I know Python'): at least two
+    English function words making up 20% of the words, and fewer than two romanized-Assamese markers."""
+    words = [w.lower() for w in re.findall(r"[A-Za-z']+", text or "")]
+    if not words:
+        return False
+    en = sum(1 for w in words if w in ENGLISH_MARKERS)
+    ro = sum(1 for w in words if w in ROMANIZED_AS_MARKERS)
+    return en >= 2 and en / len(words) >= 0.2 and ro < 2
+
+
 def detect_lang(text: str, session_lang: str | None = None) -> str:
     """'as' or 'en'.
 
     * Assamese/Bengali block letters dominate -> 'as'.
-    * Latin text inside an Assamese session -> 'as' (romanized Assamese).
-    * Latin text that reads as romanized Assamese -> 'as' even in an English session.
+    * Latin text that reads as romanized Assamese -> 'as' in any session.
+    * Latin text that clearly reads as English -> 'en' in any session (D-43: it used to be transliterated into
+      Assamese-script nonsense in an Assamese session, which also hid its skills from the scan).
+    * Other Latin text inside an Assamese session -> 'as' (romanized Assamese, spec: pasted WhatsApp text).
     * Otherwise 'en'.
     """
     script = script_of(text)
@@ -104,9 +126,11 @@ def detect_lang(text: str, session_lang: str | None = None) -> str:
     if script == "mixed":
         return "as" if assamese_ratio(text) >= 0.35 or session_lang == "as" else "en"
     if script == "latin":
-        if session_lang == "as" or looks_romanized_assamese(text):
+        if looks_romanized_assamese(text):
             return "as"
-        return "en"
+        if looks_english(text):
+            return "en"
+        return "as" if session_lang == "as" else "en"
     return session_lang or "en"
 
 
@@ -151,3 +175,33 @@ def drift_details(text: str) -> dict:
 def repair_ra(text: str) -> str:
     """Char-level repair: in Assamese script, Bengali র is always a mis-encoding of ৰ."""
     return (text or "").replace(BENGALI_RA, ASSAMESE_RA)
+
+
+_WORDS_RE = re.compile(r"[A-Za-z']+")
+
+
+def english_heavy(text: str) -> bool:
+    """An 'Assamese' answer that is really English prose: many English function words and under half the letters in
+    the Assamese block. Skill/tool names alone (Python, SQL, Power BI) do not trigger it: they are not function words."""
+    t = text or ""
+    if len(t) < 40:
+        return False
+    fn = sum(1 for w in _WORDS_RE.findall(t) if w.lower() in ENGLISH_MARKERS)
+    return fn >= 6 and assamese_ratio(t) < 0.5
+
+
+def assamese_in_english(text: str) -> bool:
+    """An 'English' answer that contains Assamese/Bengali-script sentences (more than a few words)."""
+    t = text or ""
+    return len(_BLOCK_RE.findall(t)) >= 25 and assamese_ratio(t) > 0.15
+
+
+def language_problem(text: str, lang: str) -> str | None:
+    """None when the text follows the chosen language; else 'bengali' | 'english' | 'assamese'."""
+    if lang == "as":
+        if english_heavy(text):
+            return "english"
+        if bengali_drift(text):
+            return "bengali"
+        return None
+    return "assamese" if assamese_in_english(text) else None

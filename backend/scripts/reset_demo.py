@@ -143,9 +143,10 @@ def rich(client, password: str) -> None:
     spread_ticks(EN_EMAIL)
     seed_history(EN_EMAIL)
     jobs = e("GET", "/jobs/recommended?lang=en")["jobs"]
-    oil = next((j for j in jobs if "Oil India" in (j.get("company") or "")), jobs[0])
-    e("POST", "/drafts", json={"job_id": oil["id"], "draft_type": "cover_letter", "lang": "en"})
-    others = [j for j in jobs if j["id"] != oil["id"]]
+    oil = next((j for j in jobs if "Oil India" in (j.get("company") or "")), jobs[0] if jobs else None)
+    if oil:   # jobs exist only after a FreeHire fetch (no demo jobs are seeded)
+        e("POST", "/drafts", json={"job_id": oil["id"], "draft_type": "cover_letter", "lang": "en"})
+    others = [j for j in jobs if not oil or j["id"] != oil["id"]]
     for j, stage in zip(others[:3], ("saved", "applied", "interview")):
         e("POST", "/applications", json={"job_id": j["id"], "stage": stage})
     if others:

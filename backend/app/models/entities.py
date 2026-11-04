@@ -53,6 +53,19 @@ class User(Base):
     institution_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("institutions.id"))
     created_at: Mapped[datetime] = _created()
     deleted_at: Mapped[datetime | None] = mapped_column(TZ)
+    email_verified_at: Mapped[datetime | None] = mapped_column(TZ)
+
+
+class EmailCode(Base):
+    __tablename__ = "email_codes"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    code_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(TZ, nullable=False)
+    attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
+    used_at: Mapped[datetime | None] = mapped_column(TZ)
+    created_at: Mapped[datetime] = _created()
 
 
 class StudentProfile(Base):
@@ -67,6 +80,17 @@ class StudentProfile(Base):
     target_role_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), server_default=text("'{}'"))
     location_pref: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(TZ, nullable=False, server_default=text("now()"))
+    phone: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
+    university: Mapped[str | None] = mapped_column(Text)
+    current_semester: Mapped[int | None] = mapped_column(SmallInteger)
+    cgpa: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    cgpa_scale: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    backlogs: Mapped[int | None] = mapped_column(SmallInteger)
+    job_type: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    field_flags: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    profile_completed_at: Mapped[datetime | None] = mapped_column(TZ)
 
 
 class Consent(Base):
@@ -95,6 +119,8 @@ class Resume(Base):
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     file_key: Mapped[str | None] = mapped_column(Text)
+    label: Mapped[str | None] = mapped_column(Text)
+    file_name: Mapped[str | None] = mapped_column(Text)
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     parsed: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
     detected_lang: Mapped[str | None] = mapped_column(LangCode)
@@ -196,10 +222,43 @@ class Roadmap(Base):
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False)
-    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id"))
+    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id", ondelete="SET NULL"))
     lang: Mapped[str] = mapped_column(LangCode, nullable=False)
     gaps: Mapped[dict] = mapped_column(JSONB, nullable=False)
     plan: Mapped[list] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class SkillGapAnalysis(Base):
+    __tablename__ = "skill_gap_analyses"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False)
+    score_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("resume_scores.id", ondelete="SET NULL"))
+    lang: Mapped[str] = mapped_column(LangCode, nullable=False)
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class CareerRecommendation(Base):
+    __tablename__ = "career_recommendations"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    lang: Mapped[str] = mapped_column(LangCode, nullable=False)
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class InterviewAttempt(Base):
+    __tablename__ = "interview_attempts"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"))
+    lang: Mapped[str] = mapped_column(LangCode, nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    rating: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    feedback: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
 
 
@@ -259,6 +318,7 @@ class Job(Base):
     expires_at: Mapped[datetime | None] = mapped_column(TZ)
     is_live: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM))
+    meta: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
 
 
 class JobSkill(Base):

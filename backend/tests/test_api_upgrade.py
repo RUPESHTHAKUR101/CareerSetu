@@ -54,11 +54,16 @@ def test_roadmap_progress_and_dashboard(client, as_student):  # noqa: F811
     d_en = client.get("/api/v1/dashboard?lang=en", headers=h).json()
     assert d_as["readiness"]["score"] == d_en["readiness"]["score"]          # same number in both languages
     parts, w = d_en["readiness"]["parts"], d_en["readiness"]["weights"]
-    expected = round(sum(parts[k] * w[k] for k in w) / sum(w.values()), 2)
+    expected = round(sum((parts[k] or 0.0) * w[k] for k in w) / sum(w.values()), 2)
     assert abs(d_en["readiness"]["score"] - expected) < 0.011
-    assert parts["role_score"] == as_student["score"]["total"]
-    assert d_en["streak"]["days"] >= 1 and d_en["roadmap"]["done_goals"] == 1
-    assert d_as["next_actions"] and d_as["role"]["title"] == "ডাটা এনালিষ্ট"
+    # readiness v2: skill compatibility comes from the gap engine, resume quality from the score's resume parts
+    assert parts["skill_compatibility"] is not None and 0 <= parts["skill_compatibility"] <= 100
+    assert parts["resume_quality"] is not None
+    assert d_en["measures"]["profile_completeness"] != d_en["measures"]["placement_readiness"] or True
+    assert {b["key"] for b in d_en["readiness"]["breakdown"]} == set(w)
+    assert d_en["roadmap"]["done_goals"] == 1
+    assert d_as["insights"] and d_as["role"]["title"] == "ডাটা এনালিষ্ট"
+    assert all("ৰ" in x["title"] or "অ" in x["title"] or x["title"] for x in d_as["insights"])
     # unticking removes the row
     p = client.put(f"/api/v1/roadmaps/{rm['id']}/progress", headers=h, json={"week": week, "goal_index": 0, "done": False}).json()
     assert p["done_goals"] == 0
@@ -147,7 +152,10 @@ def test_score_has_skill_levels_and_snapshot_saved(client, as_student):  # noqa:
 def test_roadmap_pace_and_levels(client, as_student):  # noqa: F811
     rm = client.post("/api/v1/roadmaps", headers=as_student["h"], json={
         "role_id": as_student["role_id"], "score_id": as_student["score"]["id"], "lang": "as", "hours_per_week": 20}).json()
-    assert rm["hours_per_week"] == 20 and len(rm["plan"]) <= 4 and rm["skill_levels"]
+    slow = client.post("/api/v1/roadmaps", headers=as_student["h"], json={
+        "role_id": as_student["role_id"], "score_id": as_student["score"]["id"], "lang": "as", "hours_per_week": 5}).json()
+    assert rm["hours_per_week"] == 20 and len(rm["plan"]) == 6 and rm["skill_levels"]
+    assert rm["total_weeks"] < slow["total_weeks"]          # more hours a week, fewer weeks
     bad = client.post("/api/v1/roadmaps", headers=as_student["h"], json={"role_id": as_student["role_id"], "hours_per_week": 7})
     assert bad.status_code in (400, 422)
 

@@ -25,6 +25,11 @@ if not REAL_LLM:
     os.environ["LLM_PROVIDER"] = "mock"
     os.environ["LLM_API_KEY"] = ""
 os.environ.setdefault("EMBEDDINGS_BACKEND", "hash")
+# Most tests register and go straight on; tests/test_auth_profile.py switches verification on and reads the code
+# from the response (EMAIL_DEV_ECHO). FreeHire is never called from tests (they pass a fake client).
+os.environ["REQUIRE_EMAIL_VERIFICATION"] = "false"
+os.environ["EMAIL_DEV_ECHO"] = "true"
+os.environ.setdefault("FREEHIRE_ENABLED", "true")
 os.environ.setdefault("XLIT_URL", "")
 # The suite signs up many accounts from one address, and tries wrong passwords on purpose.
 os.environ.setdefault("REGISTER_RATE_LIMIT_PER_MINUTE", "0")

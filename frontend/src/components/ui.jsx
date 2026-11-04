@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
@@ -173,6 +173,113 @@ export function RequireAuth({ children, role }) {
     )
   }
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  // An account is usable once its email address is verified.
+  if (user.email_verified === false) return <Navigate to="/verify-email" replace />
   if (role && !role.includes(user.role)) return <Navigate to="/" replace />
   return children
+}
+
+// ── Shared pieces for the dashboard, profile, skill-gap and recommendation pages (theme tokens only) ──
+
+// A labelled bar for a 0-100 value. `tone` is accent (default) or danger.
+export function Meter({ value, label, tone = 'accent', showValue = true, className = '' }) {
+  const v = Math.max(0, Math.min(100, Number(value) || 0))
+  return (
+    <div className={className}>
+      {(label || showValue) && (
+        <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+          <span className="text-fg">{label}</span>{showValue && <span className="tabular-nums text-muted">{Math.round(v)}%</span>}
+        </div>
+      )}
+      <div className="h-2 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} aria-label={label}>
+        <div className={`h-full rounded-full ${tone === 'danger' ? 'bg-danger' : 'bg-accent'}`} style={{ width: `${v}%` }} />
+      </div>
+    </div>
+  )
+}
+
+// A score ring for one headline number (readiness, skill compatibility).
+export function ScoreDial({ value, label, size = 148 }) {
+  const v = Math.max(0, Math.min(100, Number(value) || 0))
+  const r = (size - 14) / 2
+  const c = 2 * Math.PI * r
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${Math.round(v * 10) / 10}`}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" className="stroke-subtle" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-accent"
+          strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
+        <span className="text-3xl font-bold tabular-nums text-fg">{Math.round(v * 10) / 10}</span>
+        <span className="px-3 text-center text-xs text-muted">{label}</span>
+      </span>
+    </div>
+  )
+}
+
+// A small choice between a few options (radio group with arrow keys).
+export function Segmented({ options, value, onChange, label }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap rounded-lg border border-line bg-subtle p-0.5"
+      onKeyDown={(e) => arrowKeys(e, (el) => onChange(el.dataset.value))}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} data-value={o.value} tabIndex={value === o.value ? 0 : -1}
+          onClick={() => onChange(o.value)}
+          className={`min-h-[36px] rounded-md px-3 text-sm font-semibold transition-colors ${value === o.value ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// One measurement with its label and what it means.
+export function Stat({ label, value, hint, to }) {
+  const body = (
+    <div className="h-full rounded-xl border border-line bg-surface p-4 shadow-card">
+      <p className="text-sm text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-fg">{value}</p>
+      {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
+    </div>
+  )
+  return to ? <Link to={to} className="block rounded-xl transition-colors hover:[&>div]:border-accent">{body}</Link> : body
+}
+
+// Where an AI text came from; a failure is said plainly instead of passing a template off as AI.
+export function SourceNote({ source, error }) {
+  const { t } = useTranslation()
+  if (error) return <Notice tone="warning">{t('ai.failed', { reason: t(`ai.err_${error}`, { defaultValue: t('ai.err_unavailable') }) })}</Notice>
+  if (source !== 'fallback') return null
+  return <p className="text-sm text-muted">{t('ai.offline')}</p>
+}
+
+// Type a value, press Enter (or a comma) to add it; Backspace removes the last one.
+export function TagInput({ id, value = [], onChange, placeholder }) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState('')
+  const add = (raw = draft) => {
+    const v = raw.trim().replace(/,$/, '')
+    if (v && !value.some((x) => x.toLowerCase() === v.toLowerCase())) onChange([...value, v])
+    setDraft('')
+  }
+  return (
+    <div className="rounded-lg border border-text-subtle bg-subtle p-2 focus-within:border-accent">
+      {value.length > 0 && (
+        <ul className="mb-1.5 flex flex-wrap gap-1.5">
+          {value.map((v) => (
+            <li key={v} className="inline-flex items-center gap-1 rounded-full bg-tint py-1 pl-3 pr-1 text-sm text-on-tint">
+              {v}
+              <button type="button" className="grid size-6 place-items-center rounded-full hover:bg-surface" aria-label={t('pf.remove_tag', { v })}
+                onClick={() => onChange(value.filter((x) => x !== v))}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input id={id} value={draft} placeholder={placeholder || t('pf.tag_ph')} className="min-h-[36px] w-full bg-transparent px-1.5 text-fg outline-none placeholder:text-muted"
+        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value) : setDraft(e.target.value))}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } else if (e.key === 'Backspace' && !draft && value.length) onChange(value.slice(0, -1)) }}
+        onBlur={() => add()} />
+    </div>
+  )
 }

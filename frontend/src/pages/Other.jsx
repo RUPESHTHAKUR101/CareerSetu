@@ -6,10 +6,7 @@ import { num } from '../format'
 import { useAuth } from '../auth'
 import { useLoad } from '../hooks'
 import AssameseInput from '../components/AssameseInput'
-import { LanguageToggle } from '../components/Shell'
-import {
-  Badge, Button, Card, EmptyState, ErrorBox, Field, Input, Modal, Page, PageSkeleton, PageTitle, Toggle, scoreTone, useToast,
-} from '../components/ui'
+import { Badge, Button, Card, checkboxClass, ConfirmDialog, ErrorBox, Field, inputClass, linkClass, Loading, Notice, PageTitle } from '../components/ui'
 
 const when = (iso, lang) => new Date(iso).toLocaleString(lang === 'as' ? 'as-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 const row = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2'
@@ -17,40 +14,7 @@ const row = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2'
 export function History() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { data, error, loading, reload } = useLoad(() => api(`/history?lang=${lang}`), [lang])
-  if (loading) return <PageSkeleton />
-  if (error) return <ErrorBox error={error} onRetry={reload} />
-  const items = [
-    ...data.scores.map((s) => ({ at: s.created_at, icon: Target, to: `/score/${s.id}`, title: s.role, meta: <Badge tone={scoreTone(s.total)}>{s.total}</Badge>, kind: t('history.scores') })),
-    ...data.roadmaps.map((r) => ({ at: r.created_at, icon: Map, to: `/roadmap/${r.id}`, title: r.role, meta: <span className="text-xs text-muted">{t('history.weeks', { n: r.weeks })} · {t(`lang.${r.lang}`)}</span>, kind: t('history.roadmaps') })),
-    ...data.chats.map((c) => ({ at: c.created_at, icon: Bot, to: '/chat', title: t('history.chat_in', { lang: t(`lang.${c.lang}`) }), kind: t('history.chats') })),
-    ...data.drafts.map((d) => ({ at: d.created_at, icon: PenLine, to: '/drafts', title: t(`drafts.type_${d.draft_type}`), meta: <span className="text-xs text-muted">{t(`lang.${d.lang}`)}</span>, kind: t('history.drafts') })),
-    ...data.resumes.map((r) => ({ at: r.created_at, icon: FileText, to: '/confirm', title: t(r.source === 'text' ? 'history.text' : 'history.upload'), meta: r.is_current && <Badge tone="tea">{t('history.current')}</Badge>, kind: t('history.resumes') })),
-  ].sort((a, b) => b.at.localeCompare(a.at))
-  return (
-    <Page className="mx-auto max-w-3xl">
-      <PageTitle title={t('history.title')} subtitle={t('history.subtitle')} />
-      {!items.length ? <EmptyState title={t('history.empty')} action={<Button as={Link} to="/onboarding">{t('landing.cta')}</Button>} /> : (
-        <ol className="relative space-y-3 border-l border-line pl-6">
-          {items.map((it, i) => (
-            <li key={i} className="relative">
-              <span className="absolute -left-[37px] top-3 flex h-6 w-6 items-center justify-center rounded-full bg-surface text-ink-700 ring-1 ring-line" aria-hidden="true">
-                <it.icon className="h-3.5 w-3.5" /></span>
-              <Link to={it.to} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3 shadow-card hover:border-ink-500/40">
-                <span className="min-w-0"><span className="block text-xs text-muted">{it.kind}</span><span className="font-semibold">{it.title}</span></span>
-                <span className="flex items-center gap-3">{it.meta}<span className="text-xs text-muted">{when(it.at, lang)}</span></span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Page>
-  )
-}
-
-export function Settings() {
-  const { t } = useTranslation()
-  const { user, logout, refreshMe, setUser } = useAuth()
+  const { user, logout, refreshMe } = useAuth()
   const nav = useNavigate()
   const { data, error, loading, reload } = useLoad(() => api(`/history?lang=${lang}`), [lang])
   const [err, setErr] = useState(null)

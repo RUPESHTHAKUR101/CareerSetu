@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 _SPACES = re.compile(r"\s+")
 _ALNUM = set("abcdefghijklmnopqrstuvwxyz0123456789")
@@ -18,7 +19,9 @@ def needle(s: str) -> str:
     return unicodedata.normalize("NFKC", s or "").casefold()
 
 
+@lru_cache(maxsize=16384)
 def tag_test(tag: str):
+    """A predicate `hay -> bool` for one needle. Pure, so it is compiled once per distinct tag."""
     t = _SPACES.sub(" ", needle(tag)).strip()
     if not t:
         return lambda text: False

@@ -30,7 +30,8 @@ def _web_link(v: str) -> str:
 class RegisterIn(_NFC):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    full_name: str = Field(min_length=1, max_length=120)
+    confirm_password: str | None = Field(default=None, max_length=128)
+    full_name: str = Field(min_length=2, max_length=120)
     preferred_lang: Lang = "en"
     institution_id: str | None = None
     consent_ai_processing: bool = False
@@ -42,6 +43,26 @@ class RegisterIn(_NFC):
         if not v.strip():
             raise ValueError("name is empty")
         return v.strip()
+
+
+class DemoIn(_NFC):
+    full_name: str = Field(default="Demo student", min_length=2, max_length=60)
+    preferred_lang: Lang = "en"
+
+
+class VerifyEmailIn(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class ForgotIn(_NFC):
+    email: EmailStr
+
+
+class ResetIn(_NFC):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
 
 
 class LoginIn(_NFC):
@@ -73,6 +94,20 @@ class ConsentIn(BaseModel):
 class ProfileTextIn(_NFC):
     text: str = Field(min_length=5, max_length=4000)
     lang: Lang | None = None
+    label: str | None = Field(default=None, max_length=80)
+
+
+class JobDiscoverIn(BaseModel):
+    kind: str | None = Field(default=None, pattern="^(internship|full_time|part_time|contract)$")
+    force: bool = False      # bypass the 20-minute per-query cache ("Refresh now")
+
+
+class JobImportIn(BaseModel):
+    url: str = Field(min_length=4, max_length=500)
+
+
+class ResumePatch(_NFC):
+    label: str | None = Field(default=None, max_length=80)
 
 
 class SkillItem(_NFC):
@@ -173,3 +208,105 @@ class InterviewFeedbackIn(_NFC):
     tip: str = Field(default="", max_length=300)
     answer: str = Field(min_length=1, max_length=2000)
     lang: Lang | None = None
+
+
+# ── Full student profile (Complete Your Profile) ────────────────────────────
+Short = Field(default=None, max_length=160)
+
+
+def _clean_list(v, limit: int = 30, size: int = 80) -> list[str]:
+    out: list[str] = []
+    for x in v or []:
+        x = " ".join(str(x).split())[:size]
+        if x and x.lower() not in {o.lower() for o in out}:
+            out.append(x)
+    return out[:limit]
+
+
+class ProjectItem(_NFC):
+    title: str = Field(min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=1500)
+    technologies: list[str] = []
+    link: str | None = Field(default=None, max_length=300)
+
+    @field_validator("technologies", mode="after")
+    @classmethod
+    def _tech(cls, v):
+        return _clean_list(v, 20, 60)
+
+
+class ExperienceItem(_NFC):
+    organization: str = Field(min_length=1, max_length=160)
+    role: str | None = Short
+    duration: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=1500)
+
+
+class CertificationItem(_NFC):
+    name: str = Field(min_length=1, max_length=200)
+    issuer: str | None = Short
+    year: int | None = Field(default=None, ge=1990, le=2100)
+
+
+class HackathonItem(_NFC):
+    name: str = Field(min_length=1, max_length=200)
+    result: str | None = Short
+    year: int | None = Field(default=None, ge=1990, le=2100)
+
+
+class ProfileIn(_NFC):
+    """PUT /profile. Every field optional: only fields sent are changed; send null to clear one."""
+    # personal
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    phone: str | None = Field(default=None, max_length=20, pattern=r"^[+0-9 ()-]{7,20}$")
+    location: str | None = Field(default=None, max_length=120)
+    preferred_lang: Lang | None = None
+    # academic
+    university: str | None = Short
+    institution_id: str | None = None
+    branch: str | None = Field(default=None, max_length=80)
+    degree: str | None = Field(default=None, max_length=80)
+    current_semester: int | None = Field(default=None, ge=1, le=12)
+    grad_year: int | None = Field(default=None, ge=1990, le=2100)
+    cgpa: float | None = Field(default=None, ge=0, le=100)
+    cgpa_scale: Literal[4, 5, 10, 100] | None = None
+    backlogs: int | None = Field(default=None, ge=0, le=60)
+    # technical
+    programming_languages: list[str] | None = None
+    technical_skills: list[str] | None = None
+    frameworks: list[str] | None = None
+    tools: list[str] | None = None
+    platforms: list[str] | None = None
+    interests: list[str] | None = None
+    domains: list[str] | None = None
+    # professional
+    internships: list[ExperienceItem] | None = Field(default=None, max_length=20)
+    projects: list[ProjectItem] | None = Field(default=None, max_length=30)
+    certifications: list[CertificationItem] | None = Field(default=None, max_length=40)
+    hackathons: list[HackathonItem] | None = Field(default=None, max_length=30)
+    achievements: list[str] | None = None
+    experience: list[ExperienceItem] | None = Field(default=None, max_length=20)
+    # career preferences
+    preferred_roles: list[str] | None = None
+    target_role_ids: list[str] | None = Field(default=None, max_length=3)
+    industries: list[str] | None = None
+    companies: list[str] | None = None
+    job_type: Literal["internship", "full_time", "both"] | None = None
+    work_locations: list[str] | None = None
+    # autofill bookkeeping: fields the student has now checked (their "uncertain" flag is cleared)
+    verified_fields: list[str] | None = None
+
+    @field_validator("programming_languages", "technical_skills", "frameworks", "tools", "platforms", "interests",
+                     "domains", "preferred_roles", "industries", "companies", "work_locations", mode="after")
+    @classmethod
+    def _lists(cls, v):
+        return None if v is None else _clean_list(v)
+
+    @field_validator("achievements", mode="after")
+    @classmethod
+    def _ach(cls, v):
+        return None if v is None else _clean_list(v, 30, 300)
+
+
+class AutofillIn(BaseModel):
+    resume_id: str | None = None

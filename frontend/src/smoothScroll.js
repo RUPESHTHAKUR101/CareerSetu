@@ -30,6 +30,12 @@ export function jumpToTop() {
   else window.scrollTo({ top: 0, behavior: 'instant' })
 }
 
+// Glides back to the top (the footer's "Back to top"). Without Lenis the browser scrolls smoothly, or instantly with reduced motion.
+export function scrollToTop() {
+  if (lenis) lenis.scrollTo(0)
+  else window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+}
+
 // Keeps the page still behind the phone menu.
 export function lockScroll(locked) {
   if (locked) lenis?.stop()

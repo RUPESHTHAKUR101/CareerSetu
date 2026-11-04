@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ..core.deps import audit
@@ -12,20 +12,46 @@ from ..core.errors import AppError
 from ..llm import gateway
 from ..llm.language import detect_lang, input_kind
 from ..llm.untrusted import neutralise_lines, numbered, scan
-from ..models import Resume, ResumeSkill, Role, SkillTaxonomy, StudentProfile, User
+from ..models import Resume, ResumeScore, ResumeSkill, Role, SkillTaxonomy, StudentProfile, User
 from ..parsers.resume_parser import ParseError, ParsedResume, ResumeParser, parse_plain_text
 from ..translit.service import transliterate_sentence
 from . import skills as skill_svc
 
 MAX_BYTES = 5 * 1024 * 1024
+MAX_RESUMES = 10        # per student; the library page shows them all
+
+
+def clean_label(label: str | None) -> str | None:
+    label = " ".join((label or "").split())[:80]
+    return label or None
+
+
+def _default_label(filename: str) -> str:
+    stem = filename.rsplit(".", 1)[0].replace("_", " ").replace("-", " ")
+    return clean_label(stem) or filename[:80]
+
+
+def _check_limit(db: Session, user: User) -> None:
+    n = db.execute(select(func.count()).select_from(Resume).where(Resume.user_id == user.id)).scalar_one()
+    if n >= MAX_RESUMES:
+        raise AppError("resume_limit")
+
+
+def _set_current(db: Session, user_id, resume: Resume) -> None:
+    # two statements: the partial unique index (one active resume per student) is checked row by row
+    db.execute(update(Resume).where(Resume.user_id == user_id, Resume.is_current.is_(True), Resume.id != resume.id)
+               .values(is_current=False))
+    db.flush()
+    resume.is_current = True
 
 
 def _store(db: Session, user: User, parsed: ParsedResume, *, file_key: str | None, source: str,
-           found: list, extra: dict | None = None) -> Resume:
+           found: list, extra: dict | None = None, label: str | None = None, file_name: str | None = None) -> Resume:
     db.execute(update(Resume).where(Resume.user_id == user.id, Resume.is_current.is_(True)).values(is_current=False))
+    db.flush()
     parsed_json = parsed.to_json() | {"source": source} | (extra or {})
     resume = Resume(user_id=user.id, file_key=file_key, raw_text=parsed.raw_text, parsed=parsed_json,
-                    detected_lang=parsed.detected_lang, is_current=True)
+                    detected_lang=parsed.detected_lang, is_current=True, label=clean_label(label), file_name=file_name)
     db.add(resume)
     db.flush()
     for f in found:
@@ -43,9 +69,21 @@ def _flag_untrusted(db: Session, user: User, resume: Resume, parsed: ParsedResum
     return hits
 
 
-def upload(db: Session, user: User, data: bytes, filename: str) -> dict:
+def upload(db: Session, user: User, data: bytes, filename: str, label: str | None = None) -> dict:
     if len(data) > MAX_BYTES:
         raise AppError("file_too_large")
+    file_key = f"uploads/{user.id}/{hashlib.sha256(data).hexdigest()[:16]}-{filename[-60:]}"
+    same = db.execute(select(Resume).where(Resume.user_id == user.id, Resume.file_key == file_key)
+                      .order_by(Resume.created_at.desc()).limit(1)).scalar_one_or_none()
+    if same:
+        # The identical file is already in the library: make it active again instead of parsing it and paying for
+        # another extraction call (this also keeps the skills the student already confirmed on it).
+        _set_current(db, user.id, same)
+        if label:
+            same.label = clean_label(label)
+        db.commit()
+        return resume_view(db, same) | {"warnings": [], "duplicate": True}
+    _check_limit(db, user)
     try:
         parsed = ResumeParser().parse(data, filename)
     except ParseError as exc:
@@ -57,10 +95,13 @@ def upload(db: Session, user: User, data: bytes, filename: str) -> dict:
     llm_skills = extract.output.get("skills", []) if isinstance(extract.output, dict) else []
     scanned = skill_svc.scan_lines(db, clean_lines)
     found = skill_svc.merge_extracted(db, clean_lines, llm_skills, scanned)
-    file_key = f"uploads/{user.id}/{hashlib.sha256(data).hexdigest()[:16]}-{filename[-60:]}"
+    ex = extract.output if isinstance(extract.output, dict) else {}
     resume = _store(db, user, parsed, file_key=file_key, source="upload", found=found,
-                    extra={"education": extract.output.get("education", []) if isinstance(extract.output, dict) else [],
-                           "ai_source": extract.source})
+                    extra={"education": ex.get("education", []), "ai_source": extract.source,
+                           "ai_error": extract.error,
+                           # the structured profile (projects, internships, CGPA ...) for "Let AI build your profile"
+                           "profile_extract": {k: v for k, v in ex.items() if k != "skills"}},
+                    label=label or _default_label(filename), file_name=filename[-120:])
     hits = _flag_untrusted(db, user, resume, parsed)
     db.commit()
     return resume_view(db, resume) | {"warnings": _warnings(parsed, hits)}
@@ -80,10 +121,11 @@ def _warnings(parsed: ParsedResume, hits: list[str]) -> list[dict]:
     return w
 
 
-def from_text(db: Session, user: User, text: str, session_lang: str) -> dict:
+def from_text(db: Session, user: User, text: str, session_lang: str, label: str | None = None) -> dict:
     text = (text or "").strip()[:4000]
     if len(text) < 5:
         raise AppError("validation_error", detail="text")
+    _check_limit(db, user)
     kind = input_kind(text, session_lang)
     converted = transliterate_sentence(db, text) if kind == "romanized_as" else None
     roles = [{"id": str(r.id), "title_en": r.title_en, "title_as": r.title_as} for r in db.execute(select(Role)).scalars()]
@@ -125,7 +167,8 @@ def from_text(db: Session, user: User, text: str, session_lang: str) -> dict:
     resume = _store(db, user, parsed, file_key=None, source="text", found=found,
                     extra={"input_kind": kind, "original_text": text if converted else None, "ai_source": prof.source,
                            "education": [{"degree": out.get("degree"), "branch": out.get("branch"),
-                                          "institution": out.get("institution"), "year": out.get("grad_year")}]})
+                                          "institution": out.get("institution"), "year": out.get("grad_year")}]},
+                    label=label)
     _flag_untrusted(db, user, resume, parsed)
     db.commit()
     view = resume_view(db, resume)
@@ -140,11 +183,85 @@ def current_resume(db: Session, user_id) -> Resume | None:
                       .order_by(Resume.created_at.desc()).limit(1)).scalar_one_or_none()
 
 
+def owned_resume(db: Session, user: User, resume_id: uuid.UUID) -> Resume:
+    resume = db.get(Resume, resume_id)
+    if not resume or resume.user_id != user.id:
+        raise AppError("not_found")
+    return resume
+
+
+def list_resumes(db: Session, user: User, lang: str) -> dict:
+    """The library: every resume with its skill count and its latest score for each role it was scored against."""
+    resumes = db.execute(select(Resume).where(Resume.user_id == user.id)
+                         .order_by(Resume.is_current.desc(), Resume.created_at.desc())).scalars().all()
+    ids = [r.id for r in resumes]
+    counts, scores = {}, {}
+    if ids:
+        counts = dict(db.execute(select(ResumeSkill.resume_id, func.count()).where(ResumeSkill.resume_id.in_(ids))
+                                 .group_by(ResumeSkill.resume_id)).all())
+        roles = {r.id: r for r in db.execute(select(Role)).scalars()}
+        for s in db.execute(select(ResumeScore).where(ResumeScore.resume_id.in_(ids))
+                            .order_by(ResumeScore.created_at.desc())).scalars():
+            per = scores.setdefault(s.resume_id, {})
+            if s.role_id not in per and s.role_id in roles:
+                role = roles[s.role_id]
+                per[s.role_id] = {"score_id": str(s.id), "role_id": str(s.role_id), "total": float(s.total),
+                                  "role": role.title_as if lang == "as" else role.title_en,
+                                  "created_at": s.created_at.isoformat() if s.created_at else None}
+    items = []
+    for r in resumes:
+        p = r.parsed or {}
+        items.append({
+            "id": str(r.id), "label": r.label, "file_name": r.file_name, "source": p.get("source"),
+            "is_current": r.is_current, "detected_lang": r.detected_lang,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "page_count": p.get("page_count"), "file_type": p.get("file_type"),
+            "sections": sorted((p.get("sections") or {}).keys()),
+            "text_layer_ok": not p.get("unreadable_reasons"), "hidden_text_removed": bool(p.get("hidden_text")),
+            "skill_count": int(counts.get(r.id, 0)), "preview": " ".join((r.raw_text or "").split())[:160],
+            "scores": sorted(scores.get(r.id, {}).values(), key=lambda x: x["created_at"] or "", reverse=True),
+        })
+    return {"items": items, "limit": MAX_RESUMES}
+
+
+def activate(db: Session, user: User, resume_id: uuid.UUID) -> dict:
+    resume = owned_resume(db, user, resume_id)
+    _set_current(db, user.id, resume)
+    db.commit()
+    return resume_view(db, resume)
+
+
+def rename(db: Session, user: User, resume_id: uuid.UUID, label: str | None) -> dict:
+    resume = owned_resume(db, user, resume_id)
+    resume.label = clean_label(label)
+    db.commit()
+    return resume_view(db, resume)
+
+
+def delete(db: Session, user: User, resume_id: uuid.UUID) -> dict:
+    """Delete a resume with its skills and scores (roadmaps built from it stay, without the score link). If it was the
+    active one, the newest remaining resume becomes active."""
+    resume = owned_resume(db, user, resume_id)
+    was_current = resume.is_current
+    db.delete(resume)
+    db.flush()
+    nxt = None
+    if was_current:
+        nxt = db.execute(select(Resume).where(Resume.user_id == user.id).order_by(Resume.created_at.desc())
+                         .limit(1)).scalar_one_or_none()
+        if nxt:
+            nxt.is_current = True
+    audit(db, user.id, "resume.deleted", f"resume:{resume_id}", {})
+    db.commit()
+    return {"deleted": str(resume_id), "current_id": str(nxt.id) if nxt else None}
+
+
 def resume_view(db: Session, resume: Resume) -> dict:
     rows = db.execute(select(ResumeSkill, SkillTaxonomy).join(SkillTaxonomy, SkillTaxonomy.id == ResumeSkill.skill_id)
                       .where(ResumeSkill.resume_id == resume.id)).all()
     return {
         "id": str(resume.id), "detected_lang": resume.detected_lang, "source": resume.parsed.get("source"),
+        "label": resume.label, "file_name": resume.file_name, "is_current": resume.is_current,
         "created_at": resume.created_at.isoformat() if resume.created_at else None,
         "parsed": {k: v for k, v in resume.parsed.items() if k in ("sections", "page_count", "contact", "file_type",
                                                                     "education", "input_kind")},
@@ -166,9 +283,7 @@ def _skill_id(value: str) -> uuid.UUID:
 
 
 def update_skills(db: Session, user: User, resume_id: uuid.UUID, items: list[dict], remove: list[str]) -> dict:
-    resume = db.get(Resume, resume_id)
-    if not resume or resume.user_id != user.id:
-        raise AppError("not_found")
+    resume = owned_resume(db, user, resume_id)
     for sid in remove:
         row = db.get(ResumeSkill, (resume.id, _skill_id(sid)))
         if row:

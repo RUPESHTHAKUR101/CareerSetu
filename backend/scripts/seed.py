@@ -21,7 +21,7 @@ from app.core.config import REPO_ROOT, settings  # noqa: E402
 from app.core.db import SessionLocal  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.models import (  # noqa: E402
-    Company, Consent, Institution, Job, JobSkill, JobSource, Role, RoleSkill, ScoringConfig, SkillAlias,
+    Consent, Institution, Role, RoleSkill, ScoringConfig, SkillAlias,
     SkillTaxonomy, StudentProfile, TranslitOverride, User,
 )
 from app.services.embeddings import embed  # noqa: E402
@@ -119,57 +119,6 @@ def seed_roles(db, data, skills) -> dict[str, Role]:
     return out
 
 
-def seed_jobs(db, roles, skills, role_data) -> int:
-    data = load("jobs.json")
-    src = db.execute(select(JobSource).where(JobSource.name == "seed")).scalar_one_or_none()
-    if not src:
-        src = JobSource(name="seed", tier=1, terms_url=None, rate_limit=None)
-        db.add(src)
-        db.flush()
-    companies = {}
-    for c in data["companies"]:
-        row = db.execute(select(Company).where(Company.name == c["name"])).scalar_one_or_none()
-        if not row:
-            row = Company(name=c["name"])
-            db.add(row)
-        row.website, row.is_assam = c["website"], c["is_assam"]
-        db.flush()
-        companies[c["key"]] = row
-    role_skill_lists = {r["title_en"]: r["skills"] for r in role_data["roles"]}
-    now = datetime.now(UTC)
-    pending = []
-    for j in data["jobs"]:
-        comp = companies[j["company"]]
-        role = roles[j["role"]]
-        rskills = role_skill_lists[j["role"]]
-        must = [n for n, _, m in rskills if m]
-        nice = [n for n, _, m in rskills if not m][:5] + j["extra"]
-        desc = (f"{j['title']} at {comp.name}, {j['location']}.\n"
-                f"Sample listing for the Career Setu demo, not a live opening. Check the employer's official careers "
-                f"page for real vacancies.\n\nWhat you will do: {ROLE_DUTIES.get(j['role'], 'work with the team')}.\n"
-                f"Required: {', '.join(must)}.\nPreferred: {', '.join(nice)}.")
-        dedupe = hashlib.sha256(f"{comp.name}|{j['title']}|{j['location']}".lower().encode()).hexdigest()
-        row = db.execute(select(Job).where(Job.dedupe_hash == dedupe)).scalar_one_or_none()
-        if not row:
-            row = Job(source_id=src.id, dedupe_hash=dedupe, title=j["title"], description=desc, original_url=comp.website)
-            db.add(row)
-        row.company_id, row.role_id, row.location, row.description, row.lang = comp.id, role.id, j["location"], desc, "en"
-        row.posted_at, row.expires_at, row.is_live = now - timedelta(days=j["days"]), now + timedelta(days=60), True
-        db.flush()
-        pending.append((row, must, nice))
-    vecs = embed([f"{r.title}. {r.description}" for r, _, _ in pending], "passage")
-    for (row, must, nice), vec in zip(pending, vecs):
-        row.embedding = vec
-        have = {js.skill_id for js in db.execute(select(JobSkill).where(JobSkill.job_id == row.id)).scalars()}
-        for name in must + nice:
-            sk = skills.get(name)
-            if sk and sk.id not in have:
-                db.add(JobSkill(job_id=row.id, skill_id=sk.id, must_have=name in must))
-                have.add(sk.id)
-    db.flush()
-    return len(pending)
-
-
 def seed_translit(db) -> int:
     pairs = load("translit_overrides.json")
     existing = {(r.roman, r.assamese) for r in db.execute(select(TranslitOverride)).scalars()}
@@ -194,7 +143,8 @@ def seed_users(db, data, institutions) -> str | None:
                 row.password_hash = hash_password(password)
             continue
         row = User(email=u["email"], password_hash=hash_password(password), full_name=u["full_name"], role=u["role"],
-                   preferred_lang=u["preferred_lang"], institution_id=institutions[u["institution"]].id)
+                   preferred_lang=u["preferred_lang"], institution_id=institutions[u["institution"]].id,
+                   email_verified_at=datetime.now(UTC))   # seeded demo accounts are pre-verified
         db.add(row)
         db.flush()
         if u.get("profile"):
@@ -235,12 +185,15 @@ def main() -> None:
         seed_configs(db, role_data)
         skills = seed_skills(db)
         roles = seed_roles(db, role_data, skills)
-        jobs = seed_jobs(db, roles, skills, role_data)
         tl = seed_translit(db)
         generated = seed_users(db, iu, inst)
         db.commit()
         snaps = seed_market(db) if "--no-market" not in sys.argv else 0
-    print(f"seeded: {len(inst)} institutions, {len(skills)} skills, {len(roles)} roles, {jobs} jobs, {tl} translit overrides, "
+    # Skill ids change when the taxonomy is re-seeded: drop the in-process alias and FreeHire slug caches.
+    from app.services import freehire, skills as skill_svc
+    skill_svc.invalidate_cache()
+    freehire._slug_cache.clear()
+    print(f"seeded: {len(inst)} institutions, {len(skills)} skills, {len(roles)} roles (no demo jobs: jobs come from FreeHire), {tl} translit overrides, "
           f"{snaps} sample market snapshots")
     if generated:
         print(f"demo accounts created with generated password: {generated}  (set SEED_DEMO_PASSWORD to choose one)")

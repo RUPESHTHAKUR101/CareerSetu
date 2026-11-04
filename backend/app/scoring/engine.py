@@ -16,7 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import texts
 from .checks import completeness_items, parseability_items, word_count
-from .match import haystack, mentions, tag_test
+from .match import haystack, tag_test
 
 COMPONENTS = (
     "skill_coverage", "evidence_strength", "recency_depth", "role_signals",
@@ -25,6 +25,24 @@ COMPONENTS = (
 MAX_CLARITY_WEIGHT = 0.10
 MUST_HAVE_PENALTY = 0.35         # coverage is scaled down by up to 35% as the share of missing must-haves rises
 MENTION_ONLY_CREDIT = 0.5        # a role skill only mentioned in the text (not confirmed) earns half weight
+# Coverage credit of a resume skill by its rubric evidence (0-5): used in a project/job (>=3) = full; used in
+# coursework (2) = 0.75; only listed (<=1) = 0.5, the same as a mention. Before, listing a skill earned full credit, so a
+# keyword list out-scored real evidence on coverage (docs/SCORING_REVIEW.md, F-1).
+def evidence_credit(e: int | None) -> float:
+    e = 2 if e is None else int(e)
+    return 1.0 if e >= 3 else (0.75 if e == 2 else 0.5)
+
+
+# Relevance gate: the resume-quality components (layout, completeness, clarity, recency) and role signals only count in
+# full once the resume covers RELEVANCE_FULL_AT% of the role's skills; at 0% they count a quarter. Before, a polished
+# resume with no relevant skill scored ~35/100 for an unrelated role (F-2). The gate is reported with the components.
+GATED = ("recency_depth", "role_signals", "parseability", "language_clarity", "completeness")
+RELEVANCE_FULL_AT = 40.0
+RELEVANCE_FLOOR = 0.25
+
+
+def relevance_gate(coverage: float) -> float:
+    return RELEVANCE_FLOOR + (1 - RELEVANCE_FLOOR) * min(1.0, max(0.0, coverage) / RELEVANCE_FULL_AT)
 
 DEFAULT_WEIGHTS = {
     "skill_coverage": 0.35, "evidence_strength": 0.20, "recency_depth": 0.10, "role_signals": 0.10,
@@ -64,6 +82,7 @@ class ResumeSkill:
     evidence_line: str | None = None
     level: int | None = None
     confirmed: bool = True
+    declared_only: bool = False      # typed in the profile, not shown on the resume: half credit, like "mentioned"
 
 
 @dataclass
@@ -129,12 +148,18 @@ def normalise_weights(weights: dict) -> dict:
 class ScoringEngine:
     def score(self, resume: ResumeFacts, role_profile: RoleProfile, lang: str = "en") -> ScoreResult:
         weights = normalise_weights(role_profile.weights or DEFAULT_WEIGHTS)
+        if not role_profile.config.get("signals"):
+            # No role signals configured: the component cannot be measured. It used to score 100 (free points for
+            # every student); its weight now goes to the other components instead (docs/SCORING_REVIEW.md, F-3).
+            weights = normalise_weights({**weights, "role_signals": 0.0})
         comps, matched, missing = self._components(resume, role_profile)
         total = self._total(comps, weights)
         fixes = self._top_fixes(resume, role_profile, weights, total)
+        gate = relevance_gate(comps["skill_coverage"]["score"])
         components = {
             k: {"score": _round2(comps[k]["score"]), "weight": round(weights[k], 4),
-                "points": _round2(comps[k]["score"] * weights[k]), "details": comps[k]["details"]}
+                "points": _round2(comps[k]["score"] * weights[k] * (gate if k in GATED else 1.0)),
+                "details": {**comps[k]["details"], **({"relevance_gate": round(gate, 3)} if k in GATED else {})}}
             for k in COMPONENTS
         }
         lines = texts.summary_lines(lang, total, role_profile, components, fixes)
@@ -147,7 +172,8 @@ class ScoringEngine:
     # ── totals ──────────────────────────────────────────────────────────────
     @staticmethod
     def _total(comps: dict, weights: dict) -> float:
-        raw = sum(comps[k]["score"] * weights[k] for k in COMPONENTS)
+        gate = relevance_gate(comps["skill_coverage"]["score"])
+        raw = sum(comps[k]["score"] * weights[k] * (gate if k in GATED else 1.0) for k in COMPONENTS)
         return _round2(min(100.0, max(0.0, raw)))
 
     def total_only(self, resume: ResumeFacts, role: RoleProfile, weights: dict) -> float:
@@ -164,8 +190,13 @@ class ScoringEngine:
         missing: list[dict] = []
         missing_must = 0
         for rs in role.skills:
-            if rs.skill_id in have:
-                got_w += rs.weight
+            if rs.skill_id in have and have[rs.skill_id].declared_only:
+                got_w += rs.weight * MENTION_ONLY_CREDIT
+                matched.append({"skill_id": rs.skill_id, "name_en": rs.name_en, "name_as": rs.name_as,
+                                "must_have": rs.must_have, "weight": rs.weight, "how": "declared",
+                                "evidence_line": None})
+            elif rs.skill_id in have:
+                got_w += rs.weight * evidence_credit(r.rubric.evidence.get(rs.skill_id))
                 matched.append({"skill_id": rs.skill_id, "name_en": rs.name_en, "name_as": rs.name_as,
                                 "must_have": rs.must_have, "weight": rs.weight, "how": "confirmed",
                                 "evidence_line": have[rs.skill_id].evidence_line})
@@ -189,7 +220,7 @@ class ScoringEngine:
         for m in matched:
             e = int(r.rubric.evidence.get(m["skill_id"], 1 if m["how"] == "mentioned" else 2))
             e = max(0, min(5, e))
-            if m["how"] == "mentioned":
+            if m["how"] in ("mentioned", "declared"):
                 e = min(e, 2)
             ev_num += m["weight"] * e
             ev_den += m["weight"]
@@ -204,7 +235,7 @@ class ScoringEngine:
             if sig.get("section"):
                 ok = sig["section"] in r.sections
             if not ok and sig.get("any"):
-                ok = mentions("\n".join(r.lines), sig["any"]) is not None
+                ok = any(n and tag_test(n)(hay) for n in sig["any"])
             sig_items.append({"key": sig["key"], "ok": ok, "points": float(sig.get("points", 1))})
         sig_total = sum(i["points"] for i in sig_items)
         signals = 100.0 * sum(i["points"] for i in sig_items if i["ok"]) / sig_total if sig_total else 100.0
@@ -237,7 +268,7 @@ class ScoringEngine:
                           "must_have": m["must_have"]})
         for m in matched:
             e = r.rubric.evidence.get(m["skill_id"], 2)
-            if m["how"] == "mentioned" or e < 3:
+            if m["how"] in ("mentioned", "declared") or e < 3:
                 cands.append({"code": "add_evidence", "skill_id": m["skill_id"], "skill": m["name_en"]})
         for it in comps["role_signals"]["details"]["items"]:
             if not it["ok"]:
@@ -258,7 +289,15 @@ class ScoringEngine:
 
     @staticmethod
     def _apply(r: ResumeFacts, role: RoleProfile, fix: dict) -> ResumeFacts:
-        s = copy.deepcopy(r)
+        # A shallow copy plus fresh copies of the containers a fix may change: the same result as a deep copy at a
+        # fraction of the cost (this runs once per candidate fix, ~20 times per score).
+        s = copy.copy(r)
+        s.skills = list(r.skills)
+        s.rubric = copy.copy(r.rubric)
+        s.rubric.evidence = dict(r.rubric.evidence)
+        s.sections = dict(r.sections)
+        s.lines = list(r.lines)
+        s.contact = dict(r.contact)
         code = fix["code"]
         if code == "learn_skill":
             s.skills.append(ResumeSkill(skill_id=fix["skill_id"], name_en=fix["skill"], evidence_line="(planned)", level=2))

@@ -1,4 +1,5 @@
-"""LLM providers behind the gateway: Google Gemini and Anthropic Claude. Keys come only from settings (env).
+"""LLM providers behind the gateway: OpenRouter (free models), Google Gemini and Anthropic Claude. Keys come only
+from settings (env) and never reach the browser.
 
 Swapping the model provider changes this module, not the app (spec 12).
 """
@@ -12,7 +13,12 @@ from ..core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Free OpenRouter models (checked against https://openrouter.ai/api/v1/models, Nov 2026). Override with
+# OPENROUTER_MODELS / LLM_MODEL_FAST / LLM_MODEL_SMART; "openrouter/free" lets OpenRouter pick any free model.
+OPENROUTER_FREE_DEFAULT = "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free"
+
 DEFAULT_MODELS = {
+    "openrouter": {"fast": OPENROUTER_FREE_DEFAULT, "smart": OPENROUTER_FREE_DEFAULT},
     "gemini": {"fast": "gemini-2.5-flash", "smart": "gemini-3.6-flash"},
     "anthropic": {"fast": "claude-haiku-5-5", "smart": "claude-opus-5-5"},
 }
@@ -33,10 +39,12 @@ class Completion:
 def models_for(tier: str) -> list[str]:
     """The ordered model chain for a tier: LLM_MODEL_FAST / LLM_MODEL_SMART accept "a,b,c"."""
     configured = settings.llm_model_fast if tier == "fast" else settings.llm_model_smart
+    if not configured and settings.llm_provider == "openrouter":
+        configured = settings.openrouter_models
     chain = [m.strip() for m in (configured or "").split(",") if m.strip()]
     if not chain:
         default = DEFAULT_MODELS.get(settings.llm_provider, {}).get(tier, "")
-        chain = [default] if default else []
+        chain = [m.strip() for m in default.split(",") if m.strip()]
     return chain
 
 
@@ -256,52 +264,150 @@ class AnthropicProvider:
 
 
 class OpenRouterProvider:
-    """Last-resort fallback through OpenRouter's OpenAI-compatible API (free models), only when OPENROUTER_API_KEY
-    is set. The gateway applies the same Pydantic validation and Bengali-drift check to its answers."""
+    """OpenRouter's OpenAI-compatible chat API (free models). Primary provider when LLM_PROVIDER=openrouter, else the
+    last-resort fallback behind Gemini/Claude. The gateway applies the same Pydantic validation and Bengali-drift
+    check to its answers.
+
+    * Model chain per tier; on 429 / 5xx / empty answers the next model is tried (free models are rate limited).
+    * JSON tasks ask for `response_format: json_object`; a model that rejects the parameter is retried without it.
+    * Streaming uses OpenRouter's SSE stream; models are never spliced once text has started arriving.
+    """
 
     name = "openrouter"
-    URL = "https://openrouter.ai/api/v1/chat/completions"
 
-    def __init__(self) -> None:
+    def __init__(self, primary: bool = False) -> None:
         import httpx
-        self._http = httpx.Client(timeout=float(settings.llm_timeout_seconds), headers={
-            "Authorization": f"Bearer {settings.openrouter_api_key}", "X-Title": "Career Setu"})
+        self.primary = primary
+        self._http = httpx.Client(base_url=settings.openrouter_base_url, timeout=float(settings.llm_timeout_seconds),
+                                  headers={"Authorization": f"Bearer {settings.openrouter_key}",
+                                           "HTTP-Referer": "https://github.com/RUPESHTHAKUR101/CareerSetu",
+                                           "X-Title": "Career Setu"})
+
+    # model -> unix time until which it is skipped after a 429
+    _cooldown: dict[str, float] = {}
+
+    def models(self, tier: str = "smart") -> list[str]:
+        if self.primary:
+            chain = models_for(tier)
+            for m in models_for("smart" if tier == "fast" else "fast"):
+                if m not in chain:
+                    chain.append(m)
+            return chain
+        return [m.strip() for m in (settings.openrouter_models or OPENROUTER_FREE_DEFAULT).split(",") if m.strip()]
+
+    def _usable(self, model: str) -> bool:
+        import time
+        return self._cooldown.get(model, 0) <= time.time()
 
     @staticmethod
-    def models() -> list[str]:
-        return [m.strip() for m in (settings.openrouter_models or "").split(",") if m.strip()]
+    def _body(model: str, system: str, user: str, tier: str, max_tokens: int, want_json: bool, stream: bool) -> dict:
+        body = {"model": model, "max_tokens": max_tokens, "temperature": 0.2 if tier == "smart" else 0.0,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        if want_json:
+            body["response_format"] = {"type": "json_object"}
+        if stream:
+            body["stream"] = True
+        return body
+
+    def _note_status(self, model: str, status: int, text: str) -> None:
+        import time
+        note_error("openrouter", model, f"{status}: {text[:160]}")
+        if status == 429:
+            self._cooldown[model] = time.time() + 60
+            STATUS["quota_hints"][model] = "rate_limited"
 
     def complete(self, system: str, user: str, *, tier: str, want_json: bool, max_tokens: int) -> Completion:
+        import time
         if want_json:
             system = system + "\n\nReturn only one JSON object. No prose, no markdown fences."
-        last: str = "no OPENROUTER_MODELS configured"
-        for model in self.models():
-            body = {"model": model, "max_tokens": max_tokens, "temperature": 0.2 if tier == "smart" else 0.0,
-                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-            try:
-                r = self._http.post(self.URL, json=body)
-            except Exception as exc:  # noqa: BLE001
-                last = f"{type(exc).__name__}: {exc}"
-                note_error("openrouter", model, last)
+        last = "no OpenRouter model configured"
+        for model in self.models(tier):
+            if not self._usable(model):
+                last = f"{model} cooling down after a rate limit"
                 continue
-            if r.status_code != 200:
-                last = f"{r.status_code}: {r.text[:200]}"
-                note_error("openrouter", model, last)
-                continue
-            data = r.json()
-            text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-            if not text.strip():
-                last = "empty answer"
-                continue
-            usage = data.get("usage") or {}
-            note_success("openrouter", model)
-            return Completion(text=text, model=f"openrouter:{model}", input_tokens=int(usage.get("prompt_tokens") or 0),
-                              output_tokens=int(usage.get("completion_tokens") or 0))
+            json_mode = want_json
+            for attempt in range(3):
+                try:
+                    r = self._http.post("/chat/completions", json=self._body(model, system, user, tier, max_tokens,
+                                                                             json_mode, False))
+                except Exception as exc:  # noqa: BLE001
+                    last = f"{model}: {type(exc).__name__}: {exc}"
+                    note_error("openrouter", model, last)
+                    time.sleep(1.0 + attempt)
+                    continue
+                if r.status_code == 400 and json_mode and "response_format" in r.text:
+                    json_mode = False          # this model does not support JSON mode: ask in the prompt only
+                    continue
+                if r.status_code in (502, 503, 504) and attempt < 2:
+                    last = f"{model}: {r.status_code}"
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+                if r.status_code != 200:
+                    last = f"{model}: {r.status_code}: {r.text[:200]}"
+                    self._note_status(model, r.status_code, r.text)
+                    break
+                data = r.json()
+                if data.get("error"):
+                    last = f"{model}: {str(data['error'])[:200]}"
+                    note_error("openrouter", model, last)
+                    break
+                choice = (data.get("choices") or [{}])[0]
+                text = (choice.get("message") or {}).get("content") or ""
+                if not text.strip():
+                    last = f"{model}: empty answer"
+                    break
+                usage = data.get("usage") or {}
+                used = data.get("model") or model
+                note_success("openrouter", used)
+                return Completion(text=text, model=f"openrouter:{used}",
+                                  input_tokens=int(usage.get("prompt_tokens") or 0),
+                                  output_tokens=int(usage.get("completion_tokens") or 0))
         raise ProviderError(f"openrouter: {last}")
 
     def stream(self, system: str, user: str, *, tier: str, max_tokens: int) -> Iterator[str]:
-        # Last resort only: one complete answer, yielded as a single piece.
-        yield self.complete(system, user, tier=tier, want_json=False, max_tokens=max_tokens).text
+        import json as _json
+        last = "no OpenRouter model configured"
+        for model in self.models(tier):
+            if not self._usable(model):
+                continue
+            started = False
+            try:
+                with self._http.stream("POST", "/chat/completions",
+                                       json=self._body(model, system, user, tier, max_tokens, False, True)) as r:
+                    if r.status_code != 200:
+                        body = r.read().decode("utf-8", "replace")
+                        last = f"{model}: {r.status_code}: {body[:200]}"
+                        self._note_status(model, r.status_code, body)
+                        continue
+                    for line in r.iter_lines():
+                        if not line.startswith("data: "):
+                            continue
+                        payload = line[6:].strip()
+                        if payload == "[DONE]":
+                            break
+                        try:
+                            ev = _json.loads(payload)
+                        except ValueError:
+                            continue
+                        if ev.get("error"):
+                            raise ProviderError(f"openrouter stream: {str(ev['error'])[:200]}")
+                        piece = ((ev.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
+                        if piece:
+                            started = True
+                            yield piece
+                if started:
+                    note_success("openrouter", model)
+                    return
+                last = f"{model}: empty answer"
+            except ProviderError:
+                if started:
+                    raise
+            except Exception as exc:  # noqa: BLE001
+                last = f"{model}: {type(exc).__name__}: {exc}"
+                note_error("openrouter", model, last)
+                if started:
+                    raise ProviderError(f"openrouter stream: {last}") from exc
+        raise ProviderError(f"openrouter stream: {last}")
 
 
 class ChainProvider:
@@ -346,7 +452,8 @@ def get_provider():
     if _PROVIDER is None:
         primary = None
         if settings.llm_enabled:
-            primary = GeminiProvider() if settings.llm_provider == "gemini" else AnthropicProvider()
+            primary = {"gemini": GeminiProvider, "anthropic": AnthropicProvider,
+                       "openrouter": lambda: OpenRouterProvider(primary=True)}[settings.llm_provider]()
         secondary = OpenRouterProvider() if settings.openrouter_enabled else None
         _PROVIDER = primary if (primary and not secondary) else ChainProvider(primary, secondary)
     return _PROVIDER

@@ -1,8 +1,13 @@
-"""Explore careers (PS-02 "career recommendations"): rank every role for this student, separate from scoring one role.
+"""Career recommendations: rank every role for this student, then explain the best ones.
 
-fit = 0.70 x weighted skill overlap (must-haves count double) + 0.30 x semantic similarity between the student
-(confirmed skills, degree, interests, bio) and the role (title, notes, skills), both 0-100, computed in code.
-The language model only writes the one-line reason per role, in the student's language.
+fit = 0.70 x skill compatibility + 0.30 x semantic similarity, both 0-100, computed in code:
+* skill compatibility (services/gap.py): weighted coverage of the role's skills, must-haves double; a skill with
+  resume evidence counts 1.0, a weakly evidenced or profile-only skill 0.5, a transferable related skill 0.4.
+* semantic similarity: multilingual-e5 cosine between the student (skills, degree, projects, interests, preferred
+  roles, bio) and the role (title, notes, skills), 0.70-0.90 stretched to 0-100.
+For the top roles the model (task `career_advice`) writes why the path fits, what the student has and lacks, what to
+learn next, projects, roles to search for and a timeline - from the computed gap only. The result is stored
+(career_recommendations) so the dashboard and counsellor can use it.
 """
 from __future__ import annotations
 
@@ -47,16 +52,20 @@ def overlap(have: set, skills: list[tuple]) -> tuple[float, list[str], list[str]
     return (100.0 * got / total if total else 0.0), matched, missing_must
 
 
-def recommend(db: Session, user: User, lang: str, limit: int = 5) -> dict:
+def recommend(db: Session, user: User, lang: str, limit: int = 5, *, refresh: bool = True) -> dict:
+    from ..models import CareerRecommendation
+    from . import gap as gap_svc
+    if not refresh:
+        prev = db.execute(select(CareerRecommendation).where(CareerRecommendation.user_id == user.id,
+                                                              CareerRecommendation.lang == lang)
+                          .order_by(CareerRecommendation.created_at.desc()).limit(1)).scalar_one_or_none()
+        if prev:
+            return prev.data | {"id": str(prev.id), "created_at": prev.created_at.isoformat()}
     prof = db.get(StudentProfile, user.id)
-    resume = resume_svc.current_resume(db, user.id)
-    have: set = set()
-    names: list[str] = []
-    if resume:
-        rows = db.execute(select(ResumeSkill.skill_id, SkillTaxonomy.name_en).join(SkillTaxonomy, SkillTaxonomy.id == ResumeSkill.skill_id)
-                          .where(ResumeSkill.resume_id == resume.id)).all()
-        have = {r[0] for r in rows}
-        names = sorted(r[1] for r in rows)
+    info = gap_svc.student_skills(db, user)
+    have = set(info["have"].keys())
+    names = sorted(v["name_en"] for v in info["have"].values())
+    d = (prof.details if prof else None) or {}
     roles = list(db.execute(select(Role)).scalars())
     rs = db.execute(select(RoleSkill.role_id, RoleSkill.skill_id, SkillTaxonomy.name_en, RoleSkill.weight, RoleSkill.must_have)
                     .join(SkillTaxonomy, SkillTaxonomy.id == RoleSkill.skill_id)).all()
@@ -65,41 +74,75 @@ def recommend(db: Session, user: User, lang: str, limit: int = 5) -> dict:
         by_role.setdefault(rid, []).append((sid, name, w, must))
 
     student_text = ". ".join(filter(None, [
-        ", ".join(names), prof.degree if prof else None, prof.branch if prof else None,
+        ", ".join(names + list(info["declared"].values())), prof.degree if prof else None, prof.branch if prof else None,
+        ", ".join(p.get("title", "") for p in d.get("projects") or []),
+        ", ".join(d.get("domains") or []), ", ".join(d.get("preferred_roles") or []),
         ", ".join(prof.interests or []) if prof else None, (prof.bio_text or "")[:400] if prof else None])) or "graduate"
     svec = embed_one(student_text, "query")
+    hpw = gap_svc._hours_per_week(db, user)
 
     ranked = []
     for r in roles:
         skills = by_role.get(r.id, [])
+        gap = gap_svc.compute_gap(db, user, r, info=info, hours_per_week=hpw)
         ov, matched, missing = overlap(have, skills)
         rtext = f"{r.title_en}. {(r.config or {}).get('notes_en', '')}. Skills: {', '.join(s[1] for s in skills)}"
         sem = max(0.0, _cos(svec, _role_vec(rtext)))
         # e5 cosine similarities sit roughly in 0.70-0.90; stretch that band to 0-100 so it can separate roles.
         sem100 = max(0.0, min(100.0, (sem - 0.70) / 0.20 * 100.0))
-        fit = _round2(OVERLAP_W * ov + SEMANTIC_W * sem100)
+        fit = _round2(OVERLAP_W * gap["skill_compatibility"] + SEMANTIC_W * sem100)
+        g = gap["groups"]
         ranked.append({"id": str(r.id), "title": r.title_as if lang == "as" else r.title_en, "title_en": r.title_en,
                        "title_alt": r.title_en if lang == "as" else r.title_as, "role_family": r.role_family,
-                       "fit": fit, "skill_overlap": _round2(ov), "semantic": _round2(sem100),
-                       "matched_skills": matched[:6], "missing_must_have": missing[:4],
+                       "fit": fit, "skill_overlap": _round2(ov), "skill_compatibility": gap["skill_compatibility"],
+                       "semantic": _round2(sem100),
+                       "matched_skills": [x["name_en"] for x in g["possessed"]][:6] or matched[:6],
+                       "partial_skills": [{"name": x["name_en"], "why": x["why"], "via": x.get("via")} for x in g["partial"]][:6],
+                       "missing_must_have": [x["name_en"] for x in g["missing"]][:5],
+                       "priorities": [x["name_en"] for x in gap["priorities"]][:5],
+                       "weeks_to_ready": gap["estimate"]["weeks_to_ready"], "hours_per_week": hpw,
                        "notes": (r.config or {}).get("notes_as" if lang == "as" else "notes_en", "")})
     ranked.sort(key=lambda x: (-x["fit"], x["title_en"]))
     top = ranked[:limit]
-    source = None
-    if top and have:
-        res = gateway.generate("career_reasons", {
-            "student": {"skills": names[:25], "degree": prof.degree if prof else None,
-                        "branch": prof.branch if prof else None, "interests": (prof.interests or []) if prof else []},
-            "roles": [{k: x[k] for k in ("id", "title", "fit", "matched_skills", "missing_must_have", "notes")} for x in top],
+    source, ai_error = None, None
+    if top and (have or info["declared"]):
+        res = gateway.generate("career_advice", {
+            "student": {"skills": names[:25], "declared_skills": list(info["declared"].values())[:15],
+                        "degree": prof.degree if prof else None, "branch": prof.branch if prof else None,
+                        "semester": prof.current_semester if prof else None,
+                        "grad_year": prof.grad_year if prof else None,
+                        "cgpa": f"{float(prof.cgpa)}/{float(prof.cgpa_scale or 10)}" if prof and prof.cgpa is not None else None,
+                        "projects": [p.get("title") for p in d.get("projects") or []][:5],
+                        "internships": [p.get("organization") for p in d.get("internships") or []][:3],
+                        "certifications": [p.get("name") for p in d.get("certifications") or []][:5],
+                        "interests": (prof.interests or []) if prof else [],
+                        "preferred_roles": d.get("preferred_roles") or [], "job_type": prof.job_type if prof else None},
+            "roles": [{"id": x["id"], "title": x["title"], "fit": x["fit"], "skill_compatibility": x["skill_compatibility"],
+                       "have": x["matched_skills"], "partial": [p["name"] for p in x["partial_skills"]],
+                       "missing_essential": x["missing_must_have"], "priorities": x["priorities"],
+                       "weeks_to_ready": x["weeks_to_ready"], "hours_per_week": hpw, "notes": x["notes"]} for x in top],
         }, lang, user_id=str(user.id))
         source = gateway.public_source(res.source)
-        valid = {x["id"] for x in top}
-        reasons = {r["id"]: r["reason"] for r in (res.output or {}).get("reasons", []) if r.get("id") in valid}
+        ai_error = res.error[:200] if res.error else None
+        valid = {x["id"]: x for x in top}
+        advice = {r["id"]: r for r in (res.output or {}).get("roles", []) if r.get("id") in valid}
         for x in top:
-            x["reason"] = reasons.get(x["id"], "")
-    return {"roles": top, "others": [{k: x[k] for k in ("id", "title", "fit")} for x in ranked[limit:]],
-            "skills_confirmed": len(have), "source": source,
+            a = advice.get(x["id"], {})
+            allowed = set(x["priorities"])
+            x["advice"] = {"why": a.get("why", ""), "have": a.get("have", ""), "missing": a.get("missing", ""),
+                           "learn_next": [s for s in a.get("learn_next", []) if s in allowed][:4] or x["priorities"][:3],
+                           "projects": a.get("projects", [])[:3], "target_roles": a.get("target_roles", [])[:4],
+                           "timeline": a.get("timeline", "")}
+            x["reason"] = x["advice"]["why"]
+    data = {"roles": top, "others": [{k: x[k] for k in ("id", "title", "fit")} for x in ranked[limit:]],
+            "skills_confirmed": len(have), "source": source, "ai_error": ai_error,
             "method": {"overlap_weight": OVERLAP_W, "semantic_weight": SEMANTIC_W}}
+    if top:
+        row = CareerRecommendation(user_id=user.id, lang=lang, data=data)
+        db.add(row)
+        db.commit()
+        return data | {"id": str(row.id), "created_at": row.created_at.isoformat() if row.created_at else None}
+    return data
 
 
 # ── Careers browse, detail and compare ─────────────────────────────────────

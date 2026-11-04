@@ -1,5 +1,6 @@
 """Mock interview: five questions for the student's target role in their language, then short feedback per answer.
-Stateless: the questions come back to the client, which sends each answer with its question for feedback."""
+The questions come back to the client, which sends each answer with its question for feedback; every AI-rated answer is
+stored (interview_attempts) and counts toward the interview-preparation part of readiness."""
 from __future__ import annotations
 
 import uuid
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..core.errors import AppError
 from ..llm import gateway
 from ..llm.language import input_kind
-from ..models import ResumeScore, Role, StudentProfile, User
+from ..models import InterviewAttempt, ResumeScore, Role, StudentProfile, User
 from ..translit.service import transliterate_sentence
 from . import resumes as resume_svc
 
@@ -48,6 +49,12 @@ def feedback(db: Session, user: User, lang: str, role_id: uuid.UUID | None, ques
     res = gateway.generate("interview_feedback", {"role": role.title_en, "question": question[:500], "tip": tip[:300],
                                                   "answer": converted or answer}, lang, user_id=str(user.id))
     out = res.output if isinstance(res.output, dict) else {}
+    if res.source in ("llm", "cache", "demo"):
+        # practice counts toward interview preparation only when a real AI assessment rated it
+        db.add(InterviewAttempt(user_id=user.id, role_id=role.id, lang=lang, question=question[:500],
+                                answer=(converted or answer)[:2000], rating=int(out.get("rating", 3)),
+                                feedback=(out.get("feedback") or "")[:2000]))
+        db.commit()
     return {"rating": int(out.get("rating", 3)), "feedback": out.get("feedback", ""),
             "better_answer": out.get("better_answer", ""), "converted_answer": converted,
             "source": gateway.public_source(res.source)}

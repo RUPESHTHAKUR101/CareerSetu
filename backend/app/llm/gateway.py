@@ -30,7 +30,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from . import demo_cache, fallbacks, schemas
-from .language import bengali_drift, repair_ra
+from .language import bengali_drift, language_problem, repair_ra
 from .providers import ProviderError, get_provider, model_for
 from .untrusted import wrap
 
@@ -51,12 +51,17 @@ class TaskSpec:
 
 
 TASKS: dict[str, TaskSpec] = {
-    "resume_extract": TaskSpec("fast", schemas.ResumeExtract, False, 3000, ("lines",)),
+    "resume_extract": TaskSpec("fast", schemas.ResumeExtractV2, False, 6000, ("lines",), version="v2"),
     "profile_from_text": TaskSpec("fast", schemas.ProfileFromText, False, 1500, ("text",)),
     "score_rubric": TaskSpec("fast", schemas.ScoreRubric, False, 1200, ("lines",)),
     "score_explain": TaskSpec("smart", None, True, 1200),
-    "roadmap": TaskSpec("smart", schemas.RoadmapOut, True, 6000),
-    "counsellor": TaskSpec("smart", None, True, 1500, ("question",)),
+    # Six-phase roadmap (roadmap_v2.md); the v1 week-by-week prompt stays for old rows only.
+    "roadmap": TaskSpec("smart", schemas.RoadmapV2, True, 8000, version="v2"),
+    "counsellor": TaskSpec("smart", None, True, 2000, ("question",), version="v2"),
+    # Skill-gap explanation, strategy and project ideas (groups and numbers come from code: services/gap.py)
+    "skill_gap": TaskSpec("smart", schemas.SkillGapOut, True, 3500),
+    # Personalised career recommendations: why, have, missing, learn next, projects, timeline (services/careers.py)
+    "career_advice": TaskSpec("smart", schemas.CareerAdvice, True, 5000),
     "job_reasons": TaskSpec("fast", schemas.JobReasons, True, 2500),
     "draft": TaskSpec("smart", schemas.DraftOut, True, 3000, ("resume_lines", "job")),
     "translit": TaskSpec("fast", schemas.TranslitOut, False, 300, ("text",)),
@@ -102,13 +107,18 @@ def _read_prompt(name: str, version: str = PROMPT_VERSION) -> str:
     return unicodedata.normalize("NFC", (PROMPTS / f"{name}_{version}.md").read_text(encoding="utf-8"))
 
 
-def build_system(task: str, lang: str, strict: bool = False) -> str:
+STRICT_PROMPTS = {"bengali": "_strict_as", "english": "_strict_as_mix", "assamese": "_strict_en"}
+
+
+def build_system(task: str, lang: str, strict: bool | str = False) -> str:
+    """strict: False, or the language problem found in the previous answer (bengali | english | assamese)."""
     spec = TASKS[task]
     parts = [_read_prompt("_base"), _read_prompt(spec.prompt or task, spec.version)]
     if spec.lang_sensitive:
         parts.append(_read_prompt("_lang_as" if lang == "as" else "_lang_en"))
-        if strict and lang == "as":
-            parts.append(_read_prompt("_strict_as"))
+        if strict:
+            kind = strict if isinstance(strict, str) else ("bengali" if lang == "as" else "assamese")
+            parts.append(_read_prompt(STRICT_PROMPTS.get(kind, "_strict_as")))
     return "\n\n".join(parts)
 
 
@@ -189,7 +199,18 @@ def assamese_text_of(task: str, output: Any) -> str:
         bits = [output.get("summary", "")]
         for w in output.get("plan", []):
             bits += w.get("goals", []) + [w.get("outcome", "")]
+        for ph in output.get("phases", []):
+            bits += [ph.get("title", "")] + ph.get("objectives", []) + ph.get("tasks", []) + ph.get("outcomes", [])
         return "\n".join(bits)
+    if task == "skill_gap":
+        bits = [output.get("summary", "")]
+        for x in output.get("strategy", []):
+            bits += [x.get("why", ""), x.get("how", ""), x.get("project", "")]
+        bits += [p.get("description", "") for p in output.get("projects", [])]
+        return "\n".join(bits)
+    if task == "career_advice":
+        return "\n".join(" ".join([r.get("why", ""), r.get("have", ""), r.get("missing", ""), r.get("timeline", "")])
+                         for r in output.get("roles", []))
     if task == "job_reasons":
         return "\n".join(r.get("reason", "") for r in output.get("reasons", []))
     if task in ("draft", "outreach"):
@@ -300,14 +321,17 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
         return _fallback(task, inputs, lang, "fallback", attempt_error)
 
     drift = False
-    if spec.lang_sensitive and lang == "as" and bengali_drift(assamese_text_of(task, output)):
-        retry = _regenerate_strict(task, inputs, schema, provider, spec, user_id)
+    problem = language_problem(assamese_text_of(task, output), lang) if spec.lang_sensitive else None
+    if problem:
+        retry = _regenerate_strict(task, inputs, schema, provider, spec, user_id, lang, problem)
         if retry is not None:
             output = retry
-        if bengali_drift(assamese_text_of(task, output)):
+        problem = language_problem(assamese_text_of(task, output), lang)
+        if problem:
             drift = True
-            output = _repair_output(task, output)
-            logger.warning("Assamese drift persisted for task %s", task)
+            if problem == "bengali":
+                output = _repair_output(task, output)
+            logger.warning("language problem (%s) persisted for task %s", problem, task)
             _log_call(user_id=user_id, task=task, provider=provider.name, model=model, lang=lang,
                       outcome="drift", drift_flag=True)
 
@@ -319,11 +343,11 @@ def generate(task: str, inputs: dict, lang: str, schema: type[BaseModel] | None 
     return GenResult(output=output, source="llm", drift_flag=drift, model=model)
 
 
-def _regenerate_strict(task, inputs, schema, provider, spec, user_id):
+def _regenerate_strict(task, inputs, schema, provider, spec, user_id, lang="as", problem="bengali"):
     try:
-        comp = provider.complete(build_system(task, "as", strict=True), build_user(task, inputs), tier=spec.tier,
+        comp = provider.complete(build_system(task, lang, strict=problem), build_user(task, inputs), tier=spec.tier,
                                  want_json=schema is not None, max_tokens=spec.max_tokens)
-        _log_call(user_id=user_id, task=task, provider=provider.name, model=comp.model, lang="as",
+        _log_call(user_id=user_id, task=task, provider=provider.name, model=comp.model, lang=lang,
                   input_tokens=comp.input_tokens, output_tokens=comp.output_tokens, outcome="strict_retry")
         if schema is None:
             return comp.text.strip() or None
@@ -369,19 +393,22 @@ def stream(task: str, inputs: dict, lang: str, *, user_id: str | None = None) ->
         text = fallbacks.FALLBACKS[task](inputs, lang)
         _note(task, "fallback")
         yield {"type": "replace", "text": text}
-        yield {"type": "done", "text": text, "drift_flag": False, "source": "fallback"}
+        yield {"type": "done", "text": text, "drift_flag": False, "source": "fallback", "error": str(exc)[:300]}
         return
     text = "".join(chunks).strip()
     _log_call(user_id=user_id, task=task, provider=provider.name, model=model_for(spec.tier), lang=lang,
               latency_ms=int((time.perf_counter() - t0) * 1000), outcome="ok", output_tokens=len(text) // 4)
     drift = False
-    if lang == "as" and bengali_drift(text):
-        retry = _regenerate_strict(task, inputs, None, provider, spec, user_id)
+    problem = language_problem(text, lang)
+    if problem:
+        retry = _regenerate_strict(task, inputs, None, provider, spec, user_id, lang, problem)
         if retry:
             text = retry
-        if bengali_drift(text):
+        problem = language_problem(text, lang)
+        if problem:
             drift = True
-            text = repair_ra(text)
+            if problem == "bengali":
+                text = repair_ra(text)
         yield {"type": "replace", "text": text}
     if text and not drift:
         _record(task, inputs, lang, text, model_for(spec.tier))
